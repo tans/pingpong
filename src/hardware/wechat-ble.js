@@ -1,0 +1,142 @@
+'use strict';
+
+const { decodeMotion } = require('./wt9011dcl');
+const DEFAULT_MODE = 'accel-gyro-angle';
+
+function shortUuid(value) {
+  const text = String(value || '').toLowerCase();
+  const match = /^0000([a-f0-9]{4})-0000-1000-8000-00805f9[ab]34fb$/.exec(text);
+  return match ? match[1] : text;
+}
+
+function selectStream(services, characteristics) {
+  const service = services.find(x => shortUuid(x.uuid) === 'ffe5');
+  const characteristic = characteristics.find(x => shortUuid(x.uuid) === 'ffe4' &&
+    x.properties && (x.properties.notify || x.properties.indicate));
+  return service && characteristic ? {serviceId: service.uuid, characteristicId: characteristic.uuid} : null;
+}
+
+function createProbe(wx, render, now = Date.now) {
+  let running = false, cancelled = false, cancelWait = null, selectedId = null;
+  const call = (name, args = {}) => new Promise((resolve, reject) => {
+    if (typeof wx[name] !== 'function') { reject(new Error('当前微信环境不支持 ' + name)); return; }
+    wx[name]({...args, success: resolve, fail: reject});
+  });
+  const quiet = (name, args) => call(name, args).catch(() => {});
+  const wait = ms => new Promise(resolve => {
+    const done = () => { clearTimeout(timer); cancelWait = null; resolve(); };
+    const timer = setTimeout(done, ms);
+    cancelWait = done;
+  });
+  function emit(phase, message) { render({phase, message}); }
+  function check() { if (cancelled) throw new Error('已停止'); }
+
+  async function scan(scanMs) {
+    const found = new Map();
+    function remember({devices = []}) {
+      for (const dev of devices) {
+        const name = [dev.localName, dev.name].find(label => /^WT901BLE/i.test(label || ''));
+        if (dev.deviceId && name) found.set(dev.deviceId, {deviceId: dev.deviceId, name, rssi: dev.RSSI});
+      }
+    }
+    wx.onBluetoothDeviceFound(remember);
+    try {
+      await call('startBluetoothDevicesDiscovery', {allowDuplicatesKey: false});
+      check();
+      await wait(scanMs);
+    } finally {
+      wx.offBluetoothDeviceFound(remember);
+      await quiet('stopBluetoothDevicesDiscovery');
+    }
+    return [...found.values()].sort((a,b) => (b.rssi || -110) - (a.rssi || -110));
+  }
+
+  async function start({scanMs = 4500, receiveMs = 8000} = {}) {
+    if (running) return null;
+    running = true;
+    cancelled = false;
+    let opened = false, connected = false, onValue = null, onConnection = null, disconnected = false;
+    try {
+      for (const name of ['BluetoothDeviceFound', 'BLEConnectionStateChange', 'BLECharacteristicValueChange']) {
+        if (typeof wx['on' + name] !== 'function' || typeof wx['off' + name] !== 'function') {
+          throw new Error('当前微信不支持完整蓝牙监听，请更新微信后用真机测试。');
+        }
+      }
+      emit('scan','正在找 WT901BLE…');
+      await call('openBluetoothAdapter');
+      opened = true;
+      check();
+      const found = await scan(scanMs);
+      check();
+      if (!found.length) throw new Error('未找到 WT901BLE。确认传感器已开机，关闭厂商 App 的连接后重试。');
+      const { tapIndex } = await call('showActionSheet', {itemList: found.slice(0,6).map(x => x.name)});
+      check();
+      if (!found[tapIndex]) throw new Error('未选中传感器');
+      const deviceId = found[tapIndex].deviceId;
+      selectedId = deviceId;
+      emit('connect','正在连接 ' + found[tapIndex].name + '…');
+      onConnection = event => {
+        if (event.deviceId !== selectedId || event.connected) return;
+        disconnected = true;
+        if (cancelWait) cancelWait();
+      };
+      wx.onBLEConnectionStateChange(onConnection);
+      await call('createBLEConnection', {deviceId, timeout: 8000});
+      connected = true;
+      check();
+      const {services} = await call('getBLEDeviceServices', {deviceId});
+      check();
+      const service = services.find(x => shortUuid(x.uuid) === 'ffe5');
+      if (!service) throw new Error('找不到 FFE5 服务');
+      const serviceId = service.uuid;
+      const {characteristics} = await call('getBLEDeviceCharacteristics', {deviceId, serviceId});
+      check();
+      const stream = selectStream(services, characteristics);
+      if (!stream) throw new Error('找不到可订阅的 FFE4');
+      let frames = 0, invalid = 0, first = 0, last = 0, normSum = 0, lastUpdate = -Infinity;
+      const report = () => ({frames, invalid, hz: frames > 1 && last > first ? 1000 * (frames - 1) / (last - first) : null,
+        estimatedG: frames ? normSum / frames : null});
+      onValue = event => {
+        if (cancelled || disconnected || event.deviceId !== deviceId ||
+          shortUuid(event.serviceId) !== 'ffe5' || shortUuid(event.characteristicId) !== 'ffe4') return;
+        const motion = decodeMotion(event.value, DEFAULT_MODE);
+        if (!motion) { invalid += 1; return; }
+        const t = now();
+        if (!frames) first = t;
+        last = t; frames += 1;
+        const a = motion.accelerationG;
+        normSum += Math.hypot(a.x, a.y, a.z);
+        if (t - lastUpdate >= 250) { lastUpdate = t; render({phase:'sample', message:'静放球拍，正在收包…', ...report()}); }
+      };
+      wx.onBLECharacteristicValueChange(onValue);
+      emit('sample','静放球拍，正在收包…');
+      await call('notifyBLECharacteristicValueChange', {deviceId, ...stream, state: true});
+      check();
+      if (!disconnected) await wait(receiveMs);
+      check();
+      if (disconnected) throw new Error('收包期间设备已断开，请重试。');
+      if (!frames) throw new Error('已订阅，但没有收到符合格式的 20 字节运动帧。');
+      const data = report();
+      render({phase:'done', message:'收包完成；请核对静止时约 1 g', ...data});
+      return data;
+    } catch (err) {
+      emit(cancelled ? 'stopped' : 'error', cancelled ? '已停止' : err.message || err.errMsg || '蓝牙测试失败');
+      return null;
+    } finally {
+      if (onValue) wx.offBLECharacteristicValueChange(onValue);
+      if (onConnection) wx.offBLEConnectionStateChange(onConnection);
+      if (connected && !disconnected) await quiet('closeBLEConnection', {deviceId: selectedId});
+      if (opened) await quiet('closeBluetoothAdapter');
+      selectedId = null;
+      running = false;
+    }
+  }
+  function stop() {
+    if (!running) return;
+    cancelled = true;
+    if (cancelWait) cancelWait();
+  }
+  return {start, stop, isRunning: () => running};
+}
+
+module.exports = {createProbe, selectStream, shortUuid};
