@@ -26,12 +26,10 @@
       : 0.14 * Math.sin(u * Math.PI * 0.76);
     return {x: x, depth: depth, y: y};
   }
+  var HIT_WINDOW_MS = 90;
   function createGame() {
     var state = {clock: 0, start: 850, paddle: 0, index: 0, total: 0, hits: 0, streak: 0,
       phase: 'waiting', previous: '', swingEnd: -1, reaction: null};
-    function aim(lane) {
-      if (typeof lane === 'number' && Number.isFinite(lane)) state.paddle = clamp(lane, -1, 1);
-    }
     function finish(outcome, reaction) {
       state.phase = outcome === '击中' ? 'return' : 'result';
       state.previous = outcome;
@@ -45,15 +43,16 @@
       if (state.phase !== 'flight') return false;
       var drill = DRILLS[state.index];
       var progress = (state.clock - state.start) / drill.time;
-      if (progress < 0.70) { state.previous = '太早，等球靠近'; return false; }
-      var ball = ballAt(drill, progress);
-      if (progress >= 0.78 && Math.abs(ball.x - state.paddle) <= 0.20) {
-        state.contact = ball;
-        finish('击中', Math.round(state.clock - (state.start + drill.time * 0.9)));
-        return true;
+      var offset = state.clock - (state.start + drill.time * 0.9);
+      var reaction = Math.round(offset);
+      if (Math.abs(offset) > HIT_WINDOW_MS) {
+        finish(offset < 0 ? '过早' : '过晚', reaction);
+        return false;
       }
-      state.previous = progress < 0.78 ? '再等一下' : '移向来球落点';
-      return false;
+      state.contact = ballAt(drill, progress);
+      state.paddle = state.contact.x;
+      finish('击中', reaction);
+      return true;
     }
     function tick(ms) {
       state.clock += clamp(ms || 0, 0, 50);
@@ -67,6 +66,7 @@
         state.index = (state.index + 1) % DRILLS.length;
         state.start = state.clock + 500;
         state.phase = 'waiting';
+        state.paddle = 0;
       }
     }
     function view() {
@@ -84,7 +84,7 @@
         drill: drill.name, outcome: state.previous, timing: state.reaction,
         total: state.total, hits: state.hits, streak: state.streak};
     }
-    return {aim: aim, swing: swing, tick: tick, view: view};
+    return {swing: swing, tick: tick, view: view};
   }
-  return {DRILLS: DRILLS, ballAt: ballAt, createGame: createGame};
+  return {DRILLS: DRILLS, HIT_WINDOW_MS: HIT_WINDOW_MS, ballAt: ballAt, createGame: createGame};
 });

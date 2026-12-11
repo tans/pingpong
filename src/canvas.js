@@ -61,10 +61,10 @@
       label('PINGPONG / 反应训练', 18, 42, '#f7f2df', 19, true);
       label(view.drill, 18, 66, '#a9cfbf', 14, false);
       label('命中 ' + view.hits + '/' + view.total + ' · 连击 ' + view.streak, 18, 87, '#c8d6d2', 13, false);
-      if (view.outcome) label(view.outcome + (view.phase === 'return' && view.timing !== null ?
+      if (view.outcome) label(view.outcome + ((view.phase === 'return' || view.phase === 'result') && view.timing !== null ?
         '  ' + (view.timing <= 0 ? '早 ' : '晚 ') + Math.abs(view.timing) + ' ms（相对理想时机）' : ''),
         18, H - 53, view.phase === 'return' ? '#bbe9bb' : '#fff0d0', 15, true);
-      label('移动瞄准 · 点按 / 空格击球', 18, H - 25, '#d7e3db', 13, false);
+      label('等球靠近 · 点按 / 空格击球', 18, H - 25, '#d7e3db', 13, false);
     };
   }
   return renderer;

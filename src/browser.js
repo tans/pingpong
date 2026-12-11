@@ -11,13 +11,8 @@
     canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
     ctx.scale(ratio, ratio);
   }
-  function aim(event) {
-    game.aim((event.clientX / width - 0.5) / 0.42);
-  }
   resize(); window.addEventListener('resize', resize);
-  canvas.addEventListener('pointermove', aim);
   canvas.addEventListener('pointerdown', function (event) {
-    aim(event);
     touchStart = {id:event.pointerId, x:event.clientX, y:event.clientY, when:performance.now()};
     canvas.setPointerCapture(event.pointerId);
   });
@@ -30,8 +25,6 @@
   window.addEventListener('keydown', function (event) {
     if (event.code === 'Space') {
       event.preventDefault(); if (!event.repeat) game.swing();
-    } else if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
-      event.preventDefault(); game.aim(game.view().paddle + (event.code === 'ArrowLeft' ? -0.14 : 0.14));
     }
   });
   function frame(now) {

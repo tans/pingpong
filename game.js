@@ -15,17 +15,11 @@ function resize(info) {
 }
 resize();
 if (typeof wx.onWindowResize === 'function') wx.onWindowResize(resize);
-function aim(event) {
-  var touch = event.touches[0] || event.changedTouches[0];
-  if (touch) game.aim((touch.clientX / width - 0.5) / 0.42);
-}
 var touchStart;
 wx.onTouchStart(function (event) {
-  aim(event);
   var t = event.touches[0];
   touchStart = t ? {x: t.clientX, y: t.clientY, when: Date.now()} : null;
 });
-wx.onTouchMove(aim);
 wx.onTouchEnd(function (event) {
   var end = event.changedTouches[0];
   if (touchStart && end && Date.now() - touchStart.when <= 310 &&
