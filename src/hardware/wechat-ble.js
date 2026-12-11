@@ -1,6 +1,6 @@
 'use strict';
 
-const {decodeMotion, DEFAULT_MODE, MOTION_TIMEOUT_MS} = require('./wt9011dcl');
+const {createNotificationReader, pollQuaternion, MOTION_TIMEOUT_MS} = require('./wt9011dcl');
 
 function shortUuid(value) {
   const text = String(value || '').toLowerCase();
@@ -55,7 +55,7 @@ function createProbe(wx, render, now = Date.now) {
     running = true;
     cancelled = false;
     let opened = false, connected = false, onValue = null, onConnection = null, disconnected = false;
-    let motionTimer = null, timedOut = false;
+    let motionTimer = null, stopQuaternion = null, timedOut = false;
     function watchMotion() {
       clearTimeout(motionTimer);
       motionTimer = setTimeout(() => {
@@ -107,17 +107,13 @@ function createProbe(wx, render, now = Date.now) {
       let frames = 0, invalid = 0, first = 0, last = 0, normSum = 0, lastUpdate = -Infinity;
       const report = () => ({frames, invalid, hz: frames > 1 && last > first ? 1000 * (frames - 1) / (last - first) : null,
         estimatedG: frames ? normSum / frames : null});
-      onValue = event => {
-        if (cancelled || disconnected || event.deviceId !== deviceId ||
-          shortUuid(event.serviceId) !== 'ffe5' || shortUuid(event.characteristicId) !== 'ffe4') return;
-        const motion = decodeMotion(event.value, DEFAULT_MODE);
+      const read = createNotificationReader((motion, t, packet) => {
         if (!motion) { invalid += 1; return; }
-        const t = now();
         if (onMotion) {
           if (timedOut) return;
           if (!frames++) emit('ready', '蓝牙已连接 · 等球靠近后挥拍');
           watchMotion();
-          onMotion(motion, t, event.value);
+          onMotion(motion, t, packet);
           return;
         }
         if (!frames) first = t;
@@ -125,12 +121,28 @@ function createProbe(wx, render, now = Date.now) {
         const a = motion.accelerationG;
         normSum += Math.hypot(a.x, a.y, a.z);
         if (t - lastUpdate >= 250) { lastUpdate = t; render({phase:'sample', message:'静放球拍，正在收包…', ...report()}); }
+      });
+      onValue = event => {
+        if (cancelled || disconnected || event.deviceId !== deviceId ||
+          shortUuid(event.serviceId) !== 'ffe5' || shortUuid(event.characteristicId) !== 'ffe4') return;
+        read(event.value, now());
       };
       wx.onBLECharacteristicValueChange(onValue);
       emit('sample', onMotion ? '等待球拍数据…' : '静放球拍，正在收包…');
       if (onMotion) watchMotion();
       await call('notifyBLECharacteristicValueChange', {deviceId, ...stream, state: true});
       check();
+      if (onMotion && !disconnected && !timedOut) {
+        const writer = characteristics.find(characteristic => shortUuid(characteristic.uuid) === 'ffe9' &&
+          (characteristic.properties?.write || characteristic.properties?.writeDefault || characteristic.properties?.writeNoResponse));
+        if (writer) {
+          const writeType = writer.properties.writeDefault ? 'write' :
+            writer.properties.writeNoResponse ? 'writeNoResponse' : undefined;
+          stopQuaternion = pollQuaternion(bytes => call('writeBLECharacteristicValue', {
+            deviceId, serviceId, characteristicId: writer.uuid, value: bytes.buffer, writeType
+          }));
+        }
+      }
       if (!disconnected && !timedOut) await wait(onMotion ? undefined : receiveMs);
       check();
       if (disconnected) throw new Error('球拍已断开，请重新连接。');
@@ -144,6 +156,7 @@ function createProbe(wx, render, now = Date.now) {
       return null;
     } finally {
       clearTimeout(motionTimer);
+      if (stopQuaternion) stopQuaternion();
       if (onValue) wx.offBLECharacteristicValueChange(onValue);
       if (onConnection) wx.offBLEConnectionStateChange(onConnection);
       if (connected && !disconnected) await quiet('closeBLEConnection', {deviceId: selectedId});

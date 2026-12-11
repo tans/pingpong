@@ -8,6 +8,7 @@
   const gravity = byId('gravity');
   const goodCount = byId('good-frames');
   const otherCount = byId('other-frames');
+  const attitudeCount = byId('attitude-packets');
   const clearButton = byId('clear-data');
   const exportButton = byId('export-data');
   const canvas = byId('gyro-chart');
@@ -26,7 +27,7 @@
   });
   const samples = [];
   const chartWindow = 8000;
-  let deviceId = null, good = 0, other = 0, lastAction = '', pendingDraw = false, previousLines = null;
+  let deviceId = null, good = 0, other = 0, attitude = 0, lastAction = '', pendingDraw = false, previousLines = null;
 
   function drawChart() {
     pendingDraw = false;
@@ -109,7 +110,7 @@
         row.cells[index + 1].textContent = values ? values[axis].toFixed(row.dataset.reading === 'accelerationG' ? 3 : 1) : '—';
       });
     }
-    clearButton.disabled = good + other === 0;
+    clearButton.disabled = good + other + attitude === 0;
     exportButton.disabled = !samples.length;
     chartEmpty.hidden = !!samples.length;
     queueDraw();
@@ -144,7 +145,8 @@
   }
 
   function clear() {
-    good = other = 0;
+    good = other = attitude = 0;
+    attitudeCount.textContent = '四元数回复 0 帧';
     samples.length = 0;
     lastAction = '';
     updateReadings();
@@ -181,6 +183,10 @@
       if (deviceId !== device.id) clear();
       deviceId = device.id;
       paddle.select(device.id, device.name);
+    },
+    onQuaternion() {
+      attitudeCount.textContent = '四元数回复 ' + ++attitude + ' 帧';
+      clearButton.disabled = false;
     },
     onFrame(motion, time, packet) {
       if (!motion) {

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>设备检测 · Pingpong</title>
   <link rel="stylesheet" href="/src/tools/ui.css">
+  <script defer src="/src/hardware/paddle-orientation.js"></script>
   <script defer src="/src/hardware/wt9011dcl.js"></script>
   <script defer src="/src/hardware/browser-ble.js"></script>
   <script defer src="/src/hardware/paddle-session.js"></script>
@@ -56,7 +57,9 @@
       </section>
 
       <section class="card tool-panel sensor-readings" aria-labelledby="readings-title">
-        <div class="panel-heading"><h2 id="readings-title">三轴读数</h2></div>
+        <div class="panel-heading">
+          <div><h2 id="readings-title">三轴读数</h2><p id="attitude-packets">四元数回复 0 帧</p></div>
+        </div>
         <table class="table table-sm">
           <thead><tr><th scope="col">数据</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr></thead>
           <tbody>

@@ -107,7 +107,7 @@
     function resetTracker(saved) {
       tracker = sensor.createPaddleControl(saved);
       playing = false;
-      panel = {title: '球拍归中', detail: saved ? '已载入动作校准，朝向球台中央持稳半秒' : '朝向球台中央，持稳半秒'};
+      panel = {title: '球拍归中', detail: sensor.CENTER_PADDLE_HINT};
     }
 
     function select(id, deviceName) {
@@ -193,7 +193,7 @@
         panel = null;
       } else {
         capture = {start: null, record: {version: 1, deviceId: profileId, name, frames: []}};
-        panel = {title: '动作自检 1 / 5 · 静止', detail: '朝向球台中央，持稳 4 秒', hint: '自检时暂停发球'};
+        panel = {title: '动作自检 1 / 5 · 静止', detail: '拍柄朝下，传感器面朝自己，持稳 4 秒', hint: '自检时暂停发球'};
       }
     }
 
@@ -223,7 +223,7 @@
       const {x, y, z} = motion.angularVelocityDps;
       const hz = elapsed ? ((record.frames.length - 1) * 1000 / elapsed).toFixed(1) : '—';
       panel = {title: '动作自检 ' + (index + 1) + ' / 5 · ' + steps[index],
-        detail: (index ? '按平时力度做一次，收拍停住' : '朝向球台中央，保持静止') + ' · ' + remaining + ' 秒',
+        detail: (index ? '按平时力度做一次，收拍停住' : '拍柄朝下，传感器面朝自己，保持静止') + ' · ' + remaining + ' 秒',
         meter: '收包 ' + hz + ' Hz　角速度 ' + Math.round(Math.hypot(x, y, z)) + ' °/s',
         hint: '自检时暂停发球'};
     }

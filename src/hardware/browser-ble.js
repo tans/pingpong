@@ -1,7 +1,7 @@
 'use strict';
 
-window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOffline, onManualConnect}) {
-  const {decodeMotion, DEFAULT_MODE, BLE_SERVICE, BLE_NOTIFY, MOTION_TIMEOUT_MS} = PingpongSensor;
+window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOffline, onManualConnect, onQuaternion}) {
+  const {createNotificationReader, pollQuaternion, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE, MOTION_TIMEOUT_MS} = PingpongSensor;
   const bluetooth = navigator.bluetooth;
   const key = 'pingpong.paddle-device';
   let selected = null, connection = null, retryTimer = null;
@@ -29,6 +29,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
     if (connection !== session) return;
     connection = null;
     clearTimeout(session.watchdog);
+    session.stopQuaternion?.();
     const {device, stream, receive, disconnected} = session;
     if (stream) stream.removeEventListener('characteristicvaluechanged', receive);
     if (device) {
@@ -53,6 +54,17 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
     const session = {device: null, stream: null, watchdog: null, live: false, receive, disconnected};
     connection = session;
     if (!selected) status('connecting', '请选择蓝牙球拍…', true);
+    const read = createNotificationReader((motion, time, packet) => {
+      if (motion) {
+        retryDelay = 1500;
+        watch();
+        if (!session.live) {
+          session.live = true;
+          status('live', (session.device.name || '蓝牙球拍') + ' · 正在收包');
+        }
+      }
+      onFrame(motion, time, packet);
+    }, onQuaternion);
 
     function disconnected() {
       close(session, '球拍暂时断开。', true);
@@ -65,17 +77,20 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
 
     function receive(event) {
       if (connection !== session) return;
-      const packet = event.target.value;
-      const motion = decodeMotion(packet, DEFAULT_MODE);
-      if (motion) {
-        retryDelay = 1500;
-        watch();
-        if (!session.live) {
-          session.live = true;
-          status('live', (session.device.name || '蓝牙球拍') + ' · 正在收包');
-        }
+      read(event.target.value, performance.now());
+    }
+
+    async function readAttitude(service) {
+      try {
+        const writer = await service.getCharacteristic(BLE_WRITE);
+        if (connection !== session) return;
+        const properties = writer.properties;
+        const write = properties?.write ? writer.writeValueWithResponse || writer.writeValue :
+          properties?.writeWithoutResponse ? writer.writeValueWithoutResponse || writer.writeValue : null;
+        if (write) session.stopQuaternion = pollQuaternion(bytes => write.call(writer, bytes));
+      } catch (_) {
+        // The normal motion stream also carries an attitude when register reads are unavailable.
       }
-      onFrame(motion, performance.now(), packet);
     }
 
     try {
@@ -103,7 +118,9 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
       stream.addEventListener('characteristicvaluechanged', receive);
       watch();
       await stream.startNotifications();
-      if (connection === session && !session.live) status('waiting', '等待球拍数据…');
+      if (connection !== session) return;
+      if (!session.live) status('waiting', '等待球拍数据…');
+      readAttitude(service);
     } catch (error) {
       if (connection !== session) return;
       const permanent = !session.device || error.name === 'SecurityError' || error.name === 'NotSupportedError' ||
