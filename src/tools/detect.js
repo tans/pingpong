@@ -24,7 +24,7 @@
   const paddle = createPaddleSession({
     get: key => localStorage.getItem(key),
     set: (key, value) => localStorage.setItem(key, value)
-  });
+  }, PingpongMotionStorage.createRecorder('设备检测'));
   const samples = [];
   const chartWindow = 8000;
   let deviceId = null, good = 0, other = 0, attitude = 0, lastAction = '', pendingDraw = false, previousLines = null;

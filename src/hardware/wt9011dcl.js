@@ -46,8 +46,10 @@
     return { accelerationG: axes(2, 16), angularVelocityDps: axes(8, 2000), eulerDeg: axes(14, 180) };
   }
 
-  function decodeQuaternion(view) {
-    if (view.getUint16(2, true) !== QUATERNION_REGISTER) return null;
+  function decodeQuaternion(packet) {
+    const view = packetView(packet);
+    if (!view || view.byteLength !== FRAME_SIZE || view.getUint8(0) !== 0x55 || view.getUint8(1) !== 0x71 ||
+        view.getUint16(2, true) !== QUATERNION_REGISTER) return null;
     const values = [4, 6, 8, 10].map(offset => view.getInt16(offset, true) / 32768);
     const norm = Math.hypot(...values);
     if (norm < 0.85 || norm > 1.15) return null;
@@ -77,9 +79,9 @@
         if (used !== FRAME_SIZE) continue;
         used = 0;
         if (frame[1] === 0x71) {
-          const quaternion = decodeQuaternion(packetView(frame));
+          const quaternion = decodeQuaternion(frame);
           if (quaternion) {
-            latest = {quaternion, time};
+            latest = {quaternion, time, packet: frame.slice()};
             onQuaternion?.();
           } else onFrame(null, time, frame.slice());
           continue;
@@ -94,6 +96,7 @@
         // or the paddle could have rotated appreciably since the reply.
         if (age >= 0 && age <= MAX_QUATERNION_AGE_MS && travelDeg <= MAX_QUATERNION_TRAVEL_DEG) {
           motion.quaternion = latest.quaternion;
+          motion.attitudeReply = {packet: latest.packet, ageMs: age};
         }
         previousSpeed = speed;
         onFrame(motion, time, frame.slice());
@@ -237,7 +240,7 @@
       previous = sample;
       if (profiles.length < WARMUP_ACTIONS.length) {
         const index = profiles.length;
-        return {aim, warmup: {title: '热身 ' + (index + 1) + ' / ' + WARMUP_ACTIONS.length + '  ·  ' + WARMUP_ACTIONS[index],
+        return {aim, warmup: {expected: WARMUP_ACTIONS[index], title: '热身 ' + (index + 1) + ' / ' + WARMUP_ACTIONS.length + '  ·  ' + WARMUP_ACTIONS[index],
           detail: candidate ? '继续完成动作，收拍后停一下' : prompt}};
       }
       if (calibrating) {
@@ -247,6 +250,6 @@
     };
   }
 
-  return {decodeMotion, createNotificationReader, pollQuaternion, createPaddleControl, isCalibration, WARMUP_ACTIONS,
+  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl, isCalibration, WARMUP_ACTIONS,
     CENTER_PADDLE_HINT, DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });

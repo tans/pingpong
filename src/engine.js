@@ -68,6 +68,12 @@
       finish('击中', reaction);
       return true;
     }
+    function swingWithResult(stroke) {
+      var inFlight = state.phase === 'flight';
+      swing(stroke);
+      return {drill: DRILLS[state.index].name, outcome: inFlight ? state.previous : '来球间隔',
+        timingMs: inFlight ? state.reaction : null};
+    }
     function tick(ms) {
       var before = state.clock;
       state.clock += clamp(ms || 0, 0, 50);
@@ -106,7 +112,7 @@
         drill: drill.name, outcome: state.previous, timing: state.reaction,
         total: state.total, hits: state.hits, streak: state.streak};
     }
-    return {aim: aim, swing: swing, tick: tick, view: view};
+    return {aim: aim, swing: swing, swingWithResult: swingWithResult, tick: tick, view: view};
   }
   return {DRILLS: DRILLS, HIT_WINDOW_MS: HIT_WINDOW_MS, ballAt: ballAt, createGame: createGame};
 });

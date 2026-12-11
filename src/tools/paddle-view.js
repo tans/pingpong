@@ -17,17 +17,13 @@
   const moveInputs = inputs('move');
   const turnInputs = inputs('turn');
   const angles = inputs('angle');
-  const {rotation, trackPose} = PingpongPaddlePose;
+  const {rotation, trackPose, matrixCss} = PingpongPaddlePose;
   const zero = {x: 0, y: 0, z: 0};
   const neutral = rotation(zero);
   const tracker = trackPose();
+  const recorder = PingpongMotionStorage.createRecorder('虚拟球拍');
   const instructions = '传感器贴合拍面。拍柄朝下，装有传感器的一面朝自己，持稳片刻。';
   let mode = 'sensor', livePose = null, liveAngles = null, drag = null;
-
-  function matrixCss([[a, b, c], [d, e, f], [g, h, i]]) {
-    // CSS stores columns and its Y axis points down.
-    return 'matrix3d(' + [a, -d, g, 0, -b, e, -h, 0, c, -f, i, 0, 0, 0, 0, 1].join(',') + ')';
-  }
 
   function travel() {
     return [Math.max(0, (stage.clientWidth - racket.offsetWidth) / 2 - 15),
@@ -72,6 +68,7 @@
   function selectMode(source) {
     mode = source;
     stage.dataset.mode = source;
+    if (source === 'manual') recorder.finish();
     sensorControls.hidden = mode !== 'sensor';
     manualControls.hidden = mode !== 'manual';
     drag = null;
@@ -122,14 +119,18 @@
       linkStatus.textContent = message;
       linkStatus.dataset.state = phase;
     },
-    onDevice() { tracker.reset(); },
-    onFrame(motion, time) {
+    onDevice(device) { tracker.reset(); recorder.select(device.id, device.name); },
+    onFrame(motion, time, packet) {
       if (!motion) return;
       liveAngles = motion.eulerDeg;
       livePose = tracker.sample(motion, time);
-      if (mode === 'sensor') render();
+      if (mode === 'sensor') {
+        recorder.feed(motion, time, packet);
+        render();
+      }
     },
     onOffline() {
+      recorder.finish('连接结束');
       tracker.reset();
       livePose = liveAngles = null;
       if (mode === 'sensor') render();

@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="/src/tools/ui.css">
   <script defer src="/src/hardware/paddle-orientation.js"></script>
   <script defer src="/src/hardware/wt9011dcl.js"></script>
+  <script defer src="/src/hardware/motion-records.js"></script>
+  <script defer src="/src/tools/motion-storage.js"></script>
   <script defer src="/src/hardware/browser-ble.js"></script>
   <script defer src="/src/hardware/paddle-session.js"></script>
   <script defer src="/src/tools/detect.js"></script>
@@ -32,8 +34,10 @@
       <div class="connection-controls">
         <p id="ble-status" class="connection-state" role="status">等待连接</p>
         <button id="connect-paddle" class="btn btn-primary" type="button" disabled>连接蓝牙球拍</button>
+        <a href="/history" class="btn btn-ghost">动作记录</a>
       </div>
     </div>
+    <p id="motion-storage-error" class="tool-note" role="alert" hidden>动作记录无法保存，请检查浏览器存储。</p>
 
     <dl class="reading-grid grid grid-cols-2 md:grid-cols-4">
       <div class="reading"><dt>收包频率</dt><dd><span id="rate">—</span> <small>Hz</small></dd></div>

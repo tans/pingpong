@@ -4,10 +4,35 @@ var sensor = require('./src/hardware/wt9011dcl.js');
 var sound = require('./src/sound.js')(function () { return wx.createWebAudioContext(); });
 var trainingOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
 var game = Pingpong.createGame(trainingOptions);
+var motionRecords = require('./src/hardware/motion-records.js');
+var motionPrefix = 'pingpong.motion-record.';
+function motionKeys() {
+  try { return wx.getStorageInfoSync().keys.filter(function (key) { return key.startsWith(motionPrefix); }); }
+  catch (_) { return []; }
+}
+var motionCount = motionKeys().length;
+function motionMessage(title) {
+  if (typeof wx.showToast === 'function') wx.showToast({title: title, icon: 'none'});
+}
+var recorder = motionRecords.createRecorder({source: '微信训练', save: function (records) {
+  for (var record of records) {
+    wx.setStorageSync(motionPrefix + record.id, record);
+    motionCount++;
+  }
+}, onError: function () { motionMessage('动作记录保存失败'); }});
 var paddle = require('./src/hardware/paddle-session.js')({
   get: function (key) { return wx.getStorageSync(key); },
   set: function (key, value) { wx.setStorageSync(key, value); }
-});
+}, recorder);
+
+function copyMotionRecords() {
+  try {
+    var records = motionKeys().map(function (key) { return wx.getStorageSync(key); }).filter(Boolean);
+    wx.setClipboardData({data: JSON.stringify(motionRecords.bundle(records)),
+      success: function () { motionMessage('已复制动作 JSON'); },
+      fail: function () { motionMessage('复制动作记录失败'); }});
+  } catch (_) { motionMessage('读取动作记录失败'); }
+}
 var bluetoothStatus = '等待连接';
 var deviceKey = 'pingpong.paddle-device';
 var selected = null;
@@ -45,10 +70,11 @@ async function connectBluetooth() {
     onMotion: function (motion, now, packet) {
       retryDelay = 1500;
       var wasReady = paddle.ready;
-      var control = paddle.receive(motion, now, packet);
-      if (control && control.aim) game.aim(control.aim);
+      paddle.receive(motion, now, packet, function (control) {
+        if (control.aim) game.aim(control.aim);
+        if (control.stroke) return game.swingWithResult(control.stroke);
+      });
       if (!wasReady && paddle.ready) bluetoothStatus = selected.name + ' · ' + (paddle.notice || '可以开始');
-      if (control && control.stroke) game.swing(control.stroke);
     }
   });
   if (!shouldConnect || !selected || !foreground) return;
@@ -112,7 +138,8 @@ wx.onTouchEnd(function (event) {
         connectBluetooth();
       }
     } else if (action && action === touchStart.action) {
-      paddle.act(action);
+      if (action === 'records') copyMotionRecords();
+      else paddle.act(action);
     }
   }
   touchStart = null;
@@ -124,7 +151,8 @@ function buttons() {
   var items = [
     {id: 'connect', label: connect, enabled: true},
     {id: 'calibrate', label: labels.calibrate || '重新校准', enabled: !!labels.calibrate},
-    {id: 'check', label: labels.check || '动作自检', enabled: !!labels.check}
+    {id: 'check', label: labels.check || '动作自检', enabled: !!labels.check},
+    {id: 'records', label: '复制动作记录', enabled: motionCount > 0}
   ];
   if (labels.reuse) items.push({id: 'reuse', label: labels.reuse, enabled: true});
   if (labels.replay) items.push({id: 'replay', label: labels.replay, enabled: true});

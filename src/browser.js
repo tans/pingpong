@@ -12,7 +12,7 @@
   const paddle = createPaddleSession({
     get: key => localStorage.getItem(key),
     set: (key, value) => localStorage.setItem(key, value)
-  });
+  }, PingpongMotionStorage.createRecorder('网页训练'));
   let linkMessage = '等待连接', swings = 0;
   let width, height, previous;
 
@@ -62,13 +62,14 @@
     onFrame(motion, now, packet) {
       if (!motion) return;
       const wasReady = paddle.ready;
-      const control = paddle.receive(motion, now, packet);
-      if (control?.aim) game.aim(control.aim);
-      if (!wasReady && paddle.ready) linkMessage = deviceName + ' · ' + (paddle.notice || '可以开始');
-      if (control?.stroke) {
-        game.swing(control.stroke);
+      paddle.receive(motion, now, packet, control => {
+        if (control.aim) game.aim(control.aim);
+        if (!control.stroke) return;
+        const contact = game.swingWithResult(control.stroke);
         linkMessage = control.stroke.action + ' · 累计挥拍 ' + ++swings + ' 次';
-      }
+        return contact;
+      });
+      if (!wasReady && paddle.ready) linkMessage = deviceName + ' · ' + (paddle.notice || '可以开始');
       refreshControls();
     },
     onOffline: keepProgress => paddle.offline(keepProgress),

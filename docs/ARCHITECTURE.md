@@ -13,6 +13,7 @@
 | 拍面坐标 | `src/hardware/paddle-orientation.js` | 用设备姿态、拍面和重力建立归中坐标，供瞄准和三维球拍共用 |
 | 球拍会话 | `src/hardware/paddle-session.js` | 按设备读取完整校准，管理重新采集、独立动作自检与实测记录回放 |
 | 浏览器工具 | `detect.html`、`paddle.html`、`src/tools/` | 检测页显示和导出近期数据。球拍页按原厂姿态顺序旋转模型，用去重力加速度估计短时平移 |
+| 动作记录 | `src/hardware/motion-records.js`、`src/tools/motion-storage.js`、`history.html` | 运动片段与自检提示窗口保存原始帧和当时识别、计分结果。回放从帧解码，人工标注单独保存 |
 | 验证 | `test/` | 模拟来球、时机、微信 Canvas 入口和协议样本 |
 
 ## BLE 接入顺序

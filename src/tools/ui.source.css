@@ -1,9 +1,10 @@
 @import "tailwindcss" source(none);
 @source "../../detect.html";
 @source "../../paddle.html";
+@source "../../history.html";
 @plugin "daisyui" {
   themes: dark --default;
-  include: properties, rootcolor, button, card, join, range, table;
+  include: properties, rootcolor, button, card, join, range, select, table;
 }
 
 :root[data-theme="dark"] {
@@ -279,6 +280,59 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
 #manual-controls legend { margin-block-end: 4px; font-size: .95rem; font-weight: 650; }
 #manual-controls label { display: flex; justify-content: space-between; gap: 8px; color: var(--tool-muted); font-size: .8rem; }
 #manual-controls .range { width: 100%; margin-block-end: .25rem; }
+
+.history-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, .55fr) minmax(0, 1.45fr);
+  gap: 16px;
+  align-items: start;
+  margin-block-start: 12px;
+}
+.history-list-heading { align-items: center; }
+.history-list { display: grid; gap: 6px; max-height: 650px; overflow: auto; padding: 2px; }
+.history-item {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  gap: 3px;
+  padding: 10px 11px;
+  border: 1px solid var(--color-base-300);
+  border-radius: .65rem;
+  color: var(--color-base-content);
+  cursor: pointer;
+}
+.history-item:hover { background: var(--color-base-100); }
+.history-item[aria-pressed="true"] { background: #24423b; border-color: #719e8a; }
+.history-item strong { font-size: .92rem; }
+.history-item small { color: var(--tool-muted); font-size: .78rem; }
+.history-item .history-difference, #record-differences:not(:empty) { color: var(--trace-y); }
+#load-older { margin-top: 9px; }
+.history-detail-heading { flex-wrap: wrap; align-items: center; }
+.history-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.history-facts > div { padding: 9px; background: var(--color-base-100); border-radius: .6rem; }
+.history-facts dt { color: var(--tool-muted); font-size: .76rem; }
+.history-facts dd { margin-top: 3px; font-size: .9rem; overflow-wrap: anywhere; }
+.history-analysis { margin-top: 15px; }
+.history-analysis h3, .history-timeline h3 { font-size: .9rem; font-weight: 650; }
+#record-differences { font-size: .84rem; margin-bottom: .3rem; }
+.history-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; font-size: .88rem; }
+.history-confirm .select { width: auto; max-width: 100%; }
+.history-replay { display: grid; grid-template-columns: minmax(135px, .65fr) minmax(0, 1.35fr); gap: 13px; margin-top: 16px; }
+.replay-stage { --racket-width: clamp(82px, 10vw, 118px); min-height: 205px; }
+.history-timeline canvas { display: block; width: 100%; height: 105px; }
+.replay-controls { display: flex; align-items: center; gap: 9px; margin-top: 7px; }
+.replay-controls .range { flex: 1; min-width: 60px; }
+
+@media (max-width: 760px) {
+  .history-grid { grid-template-columns: minmax(0, 1fr); }
+  .history-list { max-height: 280px; }
+  .history-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 430px) {
+  .history-replay { grid-template-columns: minmax(0, 1fr); }
+  .replay-stage { min-height: 170px; }
+}
 
 @media (max-width: 760px) {
   .tool-wrap { width: calc(100% - 30px); }
