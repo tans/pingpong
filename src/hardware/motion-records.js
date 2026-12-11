@@ -46,8 +46,8 @@
   }
 
   function eventAt(stroke, game, triggerMs) {
-    const {action, ageMs, x, lift, power} = stroke;
-    return {action, atMs: triggerMs - ageMs, triggerMs, x, lift, power, game: game || null};
+    const {action, ageMs, x, lift, power, rotation} = stroke;
+    return {action, atMs: triggerMs - ageMs, triggerMs, x, lift, power, rotation, game: game || null};
   }
 
   function newRecord(device, source, fields) {
@@ -109,7 +109,8 @@
         if (details.stroke) clip.events.push(eventAt(details.stroke, details.game, time));
         if (time - clip.activeUntil >= QUIET_MS) {
           finish();
-        } else if (time - clip.firstTime >= CLIP_MS || clip.frames.length >= FRAME_LIMIT) {
+        } else if (clip.frames.length >= FRAME_LIMIT || (time - clip.firstTime >= CLIP_MS &&
+          !clip.events.some(event => event.game?.outcome === '判定中'))) {
           finish('连续运动分段');
         }
       }

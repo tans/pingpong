@@ -22,12 +22,13 @@
     try {
       const now = context.currentTime;
       const paddle = surface === 'paddle';
+      const net = surface === 'net';
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.type = paddle ? 'triangle' : 'sine';
-      oscillator.frequency.setValueAtTime(paddle ? 790 : 1180, now);
-      oscillator.frequency.exponentialRampToValueAtTime(paddle ? 285 : 680, now + 0.036);
-      gain.gain.setValueAtTime((paddle ? 0.16 : 0.095) * (0.55 + strength * 0.45), now);
+      oscillator.frequency.setValueAtTime(paddle ? 790 : net ? 320 : 1180, now);
+      oscillator.frequency.exponentialRampToValueAtTime(paddle ? 285 : net ? 160 : 680, now + 0.036);
+      gain.gain.setValueAtTime((paddle ? 0.16 : net ? 0.055 : 0.095) * (0.55 + strength * 0.45), now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
       oscillator.connect(gain);
       gain.connect(context.destination);

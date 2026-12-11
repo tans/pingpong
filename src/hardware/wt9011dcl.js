@@ -128,7 +128,8 @@
     const degrees = 180 / Math.PI;
     return {
       x: heading(Math.atan2(towardsCourt * x, Math.abs(z)) * degrees, 55) * faceOn,
-      lift: heading(Math.atan2(towardsCourt * y, Math.hypot(x, z)) * degrees, 42) * faceOn
+      lift: heading(Math.atan2(towardsCourt * y, Math.hypot(x, z)) * degrees, 42) * faceOn,
+      rotation: reference.rotation(turn)
     };
   }
 

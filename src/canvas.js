@@ -1,19 +1,24 @@
 (function (root, make) {
-  var api = make();
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.PingpongCanvas = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  if (typeof module !== 'undefined' && module.exports) module.exports = make(require('./physics/court').COURT);
+  else root.PingpongCanvas = make(root.PingpongCourt.COURT);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (court) {
   'use strict';
   function renderer(ctx) {
     var W, H, table;
-    var displayedX = 0, displayedLift = 0;
-    var floor = -0.54;
-    var netDepth = 0.52;
+    var floor = court.floor;
+    var netDepth = 0.5;
+    var netWidth = court.netHalfWidth / court.halfWidth;
+
+    function perspective(depth) { return 1 / (1 + Math.max(-0.3, depth) * 1.62); }
 
     function p(x, d, height) {
-      var z = 1 / (1 + Math.max(-0.3, d) * 1.62);
-      return [W / 2 + x * table * z, H * 0.24 + H * 0.48 * z - (height || 0) * H * z * 0.67];
+      var scale = perspective(d);
+      return [W / 2 + x * table * scale, H * 0.24 + H * 0.48 * scale - (height || 0) * table / court.halfWidth * scale];
     }
+
+    function depthAt(z) { return (court.halfLength - z) / (2 * court.halfLength); }
+
+    function worldPoint(point) { return p(point[0] / court.halfWidth, depthAt(point[2]), point[1]); }
 
     function linear(y1, y2, top, bottom) {
       var gradient = ctx.createLinearGradient(0, y1, 0, Math.max(y2, y1 + 1));
@@ -83,7 +88,7 @@
       });
       var nearLeft = p(-1, 0), nearRight = p(1, 0);
       var farLeft = p(-1, 1), farRight = p(1, 1);
-      polygon([nearLeft, nearRight, p(1, 0, -0.048), p(-1, 0, -0.048)], '#193d43');
+      polygon([nearLeft, nearRight, p(1, 0, -court.tableThickness), p(-1, 0, -court.tableThickness)], '#193d43');
       polygon([nearLeft, farLeft, farRight, nearRight], linear(farLeft[1], nearLeft[1], '#267d77', '#105959'));
       line([p(-0.97, 0.012), p(-0.97, 0.986), p(0.97, 0.986), p(0.97, 0.012), p(-0.97, 0.012)],
         '#e8f0d8', 1.8);
@@ -92,42 +97,58 @@
     }
 
     function net() {
-      var bottom = 0.008, top = 0.105;
-      polygon([p(-1.035, netDepth, bottom), p(1.035, netDepth, bottom),
-        p(1.035, netDepth, top), p(-1.035, netDepth, top)], '#15292dc9');
-      for (var mesh = -1; mesh <= 1.02; mesh += 0.048) {
+      var bottom = 0, top = court.netHeight;
+      polygon([p(-netWidth, netDepth, bottom), p(netWidth, netDepth, bottom),
+        p(netWidth, netDepth, top), p(-netWidth, netDepth, top)], '#15292dc9');
+      for (var mesh = -netWidth; mesh <= netWidth; mesh += 0.048) {
         line([p(mesh, netDepth, bottom), p(mesh, netDepth, top)], '#839d9160', 0.7);
       }
       for (var thread = 1; thread < 5; thread++) {
         var height = bottom + (top - bottom) * thread / 5;
-        line([p(-1.035, netDepth, height), p(1.035, netDepth, height)], '#839d9159', 0.7);
+        line([p(-netWidth, netDepth, height), p(netWidth, netDepth, height)], '#839d9159', 0.7);
       }
-      line([p(-1.04, netDepth, top), p(1.04, netDepth, top)], '#e4e8d5', 2);
-      [-1.05, 1.05].forEach(function (x) {
-        line([p(x, netDepth, -0.025), p(x, netDepth, 0.116)], '#b3c1bd', 3);
+      line([p(-netWidth, netDepth, top), p(netWidth, netDepth, top)], '#e4e8d5', 2);
+      [-netWidth, netWidth].forEach(function (x) {
+        line([p(x, netDepth, -court.tableThickness), p(x, netDepth, top)], '#b3c1bd', 3);
       });
     }
 
-    function paddle(x, depth, height, close, active) {
-      var point = p(x, depth, height);
-      var size = Math.max(close ? 24 : 13, table * (close ? 0.14 : 0.075));
-      var handle = linear(size * 0.4, size * 1.7, '#e0ba81', '#9b6540');
-      var face = close ? linear(-size, size, '#d66350', '#92382f') : linear(-size, size, '#dfb679', '#9d5737');
+    function opponent(position) {
+      var point = p(position.x, position.depth, position.y);
+      var size = court.bladeHalfWidth * table / court.halfWidth * perspective(position.depth);
       ctx.save();
       ctx.translate(point[0], point[1]);
-      ctx.rotate((close ? -0.31 : 0.38) + x * 0.19 + (active ? 0.44 : 0));
-      ctx.fillStyle = handle;
+      ctx.rotate(0.38 + position.x * 0.19);
+      ctx.fillStyle = '#b58355';
       ctx.fillRect(-size * 0.19, size * 0.54, size * 0.38, size * 0.96);
-      ellipse(2, 3, size, size * 0.81, '#42342b');
-      ellipse(0, 0, size, size * 0.81, face);
+      ellipse(0, 0, size, size * 1.08, '#bd8757');
       ctx.strokeStyle = '#e6c596';
-      ctx.lineWidth = close ? 1.8 : 1.2;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
     }
 
+    function racket(shape) {
+      var front = shape.front.map(worldPoint);
+      var back = shape.back.map(worldPoint);
+      var face = shape.frontVisible ? front : back;
+      var far = shape.frontVisible ? back : front;
+      polygon(shape.handle.map(worldPoint), '#b58150');
+      polygon(far, '#5f3c27');
+      for (var i = 0; i < front.length; i++) {
+        var j = (i + 1) % front.length;
+        polygon([front[i], front[j], back[j], back[i]], i % 2 ? '#c69467' : '#ae774e');
+      }
+      var ys = face.map(function (point) { return point[1]; });
+      polygon(face, shape.frontVisible ? linear(Math.min.apply(null, ys), Math.max.apply(null, ys), '#da6a50', '#96342c') :
+        linear(Math.min.apply(null, ys), Math.max.apply(null, ys), '#3d4540', '#1d2421'));
+      ctx.strokeStyle = '#e7bc91';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
     function ballShadow(ball, radius) {
-      if (ball.depth < 0 || ball.depth > 1) return;
+      if (Math.abs(ball.x) > 1 || ball.depth < 0 || ball.depth > 1 || ball.y < 0) return;
       var shadow = p(ball.x, ball.depth, 0);
       ellipse(shadow[0] + ball.y * 12, shadow[1], radius * (0.95 + ball.y),
         radius * 0.33, 'rgba(8, 28, 29, ' + Math.max(0.1, 0.48 - ball.y) + ')');
@@ -158,9 +179,10 @@
       label('命中 ' + view.hits + ' / ' + view.total + '    连击 ' + view.streak, 21, 83, '#e4e9dc', 13, false);
       if (view.outcome && !panel) {
         var timing = view.timing === null ? '' : '   ' + (view.timing <= 0 ? '早 ' : '晚 ') + Math.abs(view.timing) + ' ms';
-        label(view.outcome + timing, 21, H - 49, view.phase === 'return' ? '#b9e8c0' : '#f8e7ca', 19, true);
+        var feedback = view.feedback ? ' · ' + view.feedback : '';
+        label(view.outcome + feedback + timing, 21, H - 49, view.outcome === '击中' ? '#b9e8c0' : '#f8e7ca', 19, true);
       }
-      var hint = ready ? '球靠近时挥拍，转动拍面控制回球'
+      var hint = ready ? '用拍面对准来球，球靠近时挥拍'
         : panel ? panel.hint || '热身完成后自动开始训练' : '连接球拍，朝向球台中央';
       label(hint, 21, H - 22, '#e4e9dc', 13, false);
       if (panel) {
@@ -179,25 +201,26 @@
       }
     }
 
-    return function draw(width, height, view, ready, panel, elapsed) {
+    return function draw(width, height, view, ready, panel) {
       W = width;
       H = height;
       table = Math.min(W * 0.44, H * 0.70);
       room();
-      tableTop();
-      paddle(view.opponent, 1.14, 0.17, false, false);
       var ball = view.ball;
-      var radius = ball && Math.max(3, Math.min(10, Math.min(9, table * 0.029) / (1 + Math.max(-0.2, ball.depth) * 1.6)));
-      if (ball) {
+      var radius = ball && court.radius * table / court.halfWidth * perspective(ball.depth);
+      var below = ball && ball.y < -court.radius && Math.abs(ball.x) <= 1 && ball.depth >= 0 && ball.depth <= 1;
+      if (below) drawBall(ball, radius);
+      tableTop();
+      opponent(view.opponent);
+      if (ball && !below) {
         ballShadow(ball, radius);
         if (ball.depth >= netDepth) drawBall(ball, radius);
       }
       net();
-      var follow = 1 - Math.exp(-Math.max(0, Math.min(elapsed || 0, 100)) / (view.swing ? 48 : 115));
-      displayedX += (view.paddle - displayedX) * follow;
-      displayedLift += (view.lift - displayedLift) * follow;
-      paddle(displayedX, -0.22, 0.18 + displayedLift * 0.12, true, view.swing);
-      if (ball && ball.depth < netDepth) drawBall(ball, radius);
+      var paddleDepth = depthAt(view.racket.center[2]);
+      if (ball && !below && ball.depth < netDepth && ball.depth >= paddleDepth) drawBall(ball, radius);
+      racket(view.racket);
+      if (ball && !below && ball.depth < paddleDepth) drawBall(ball, radius);
       hud(view, ready, panel);
     };
   }

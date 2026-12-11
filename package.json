@@ -5,11 +5,14 @@
   "scripts": {
     "start": "node scripts/serve.cjs",
     "build:tools": "tailwindcss -i src/tools/ui.source.css -o src/tools/ui.css --minify",
-    "test": "node --test"
+    "test": "node --test",
+    "build:physics": "node scripts/build-physics.cjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
+    "cannon-es": "0.20.0",
     "daisyui": "5.8.3",
+    "esbuild": "0.28.2",
     "tailwindcss": "4.3.5"
   }
 }

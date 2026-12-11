@@ -9,6 +9,8 @@ const pages = Object.freeze({
   '/paddle': ['paddle.html', 'text/html'],
   '/history': ['history.html', 'text/html'],
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
+  '/src/physics/vendor/cannon.js': ['src/physics/vendor/cannon.js', 'text/javascript'],
+  '/src/physics/court.js': ['src/physics/court.js', 'text/javascript'],
   '/src/canvas.js': ['src/canvas.js', 'text/javascript'],
   '/src/hardware/paddle-orientation.js': ['src/hardware/paddle-orientation.js', 'text/javascript'],
   '/src/hardware/wt9011dcl.js': ['src/hardware/wt9011dcl.js', 'text/javascript'],

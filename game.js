@@ -48,7 +48,10 @@ if (typeof wx.getStorageSync === 'function') {
 }
 shouldConnect = !!selected;
 var bluetooth = require('./src/hardware/wechat-ble.js').createProbe(wx, function (status) {
-  if (status.phase === 'error' || status.phase === 'stopped') paddle.offline(shouldConnect);
+  if (status.phase === 'error' || status.phase === 'stopped') {
+    game.interruptSwing();
+    paddle.offline(shouldConnect);
+  }
   bluetoothStatus = status.message;
 });
 function rememberDevice(device) {
@@ -86,6 +89,7 @@ async function connectBluetooth() {
   retryDelay = Math.min(retryDelay * 2, 10000);
 }
 function pauseBluetooth() {
+  game.interruptSwing();
   paddle.offline(shouldConnect);
   bluetoothStatus = '球拍已断开，训练暂停。';
   clearTimeout(retryTimer);
@@ -139,7 +143,10 @@ wx.onTouchEnd(function (event) {
       }
     } else if (action && action === touchStart.action) {
       if (action === 'records') copyMotionRecords();
-      else paddle.act(action);
+      else {
+        game.interruptSwing();
+        paddle.act(action);
+      }
     }
   }
   touchStart = null;
@@ -186,7 +193,7 @@ function frame(now) {
   var elapsed = previous === undefined ? 0 : now - previous;
   if (paddle.ready) game.tick(elapsed);
   previous = now;
-  draw(width, height, game.view(), paddle.ready, paddle.panel, elapsed);
+  draw(width, height, game.view(), paddle.ready, paddle.panel);
   drawBluetooth();
   requestAnimationFrame(frame);
 }

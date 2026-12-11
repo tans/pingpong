@@ -42,6 +42,7 @@
 
   for (const control of controls) {
     control.addEventListener('click', () => {
+      game.interruptSwing();
       paddle.act(control.dataset.action);
       refreshControls();
     });
@@ -72,7 +73,10 @@
       if (!wasReady && paddle.ready) linkMessage = deviceName + ' · ' + (paddle.notice || '可以开始');
       refreshControls();
     },
-    onOffline: keepProgress => paddle.offline(keepProgress),
+    onOffline(keepProgress) {
+      game.interruptSwing();
+      paddle.offline(keepProgress);
+    },
     onManualConnect() {
       swings = 0;
       game = Pingpong.createGame(trainingOptions);
@@ -83,7 +87,7 @@
     const elapsed = previous === undefined ? 0 : now - previous;
     if (paddle.ready) game.tick(elapsed);
     previous = now;
-    draw(width, height, game.view(), paddle.ready, paddle.panel, elapsed);
+    draw(width, height, game.view(), paddle.ready, paddle.panel);
     requestAnimationFrame(frame);
   }
   resize();

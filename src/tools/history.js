@@ -120,11 +120,13 @@
       return item;
     }));
     const {samples, gap, hz, peak, linearPeak, sweep, flip} = report;
+    const contact = record.events.find(event => Number.isFinite(event.game?.contact?.relativeSpeedMps))?.game.contact;
     const metrics = [samples.length + ' 帧', hz === null ? null : hz.toFixed(1) + ' Hz',
       gap > 0 ? '最长帧间隔 ' + Math.round(gap) + ' ms' : null, peak ? '峰值 ' + Math.round(peak.speed) + ' °/s' : null,
       samples.length ? '去重力加速度峰值 ' + linearPeak.toFixed(2) + ' g' : null,
       samples.length > 1 ? '累计转角 ' + Math.round(sweep) + '°' : null,
-      samples.length > 1 ? '拍面最大偏转 ' + Math.round(flip) + '°' : null];
+      samples.length > 1 ? '拍面最大偏转 ' + Math.round(flip) + '°' : null,
+      contact ? '相对触球速度 ' + contact.relativeSpeedMps.toFixed(2) + ' m/s' : null];
     byId('record-metrics').textContent = metrics.filter(Boolean).join(' · ');
     const reference = byId('record-reference');
     reference.hidden = !report.reference || !report.activeFrames;
