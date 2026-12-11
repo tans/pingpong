@@ -1,7 +1,6 @@
 'use strict';
 
-const { decodeMotion } = require('./wt9011dcl');
-const DEFAULT_MODE = 'accel-gyro-angle';
+const {decodeMotion, DEFAULT_MODE, MOTION_TIMEOUT_MS} = require('./wt9011dcl');
 
 function shortUuid(value) {
   const text = String(value || '').toLowerCase();
@@ -25,7 +24,7 @@ function createProbe(wx, render, now = Date.now) {
   const quiet = (name, args) => call(name, args).catch(() => {});
   const wait = ms => new Promise(resolve => {
     const done = () => { clearTimeout(timer); cancelWait = null; resolve(); };
-    const timer = setTimeout(done, ms);
+    const timer = ms === undefined ? null : setTimeout(done, ms);
     cancelWait = done;
   });
   function emit(phase, message) { render({phase, message}); }
@@ -35,7 +34,7 @@ function createProbe(wx, render, now = Date.now) {
     const found = new Map();
     function remember({devices = []}) {
       for (const dev of devices) {
-        const name = [dev.localName, dev.name].find(label => /^WT901BLE/i.test(label || ''));
+        const name = [dev.localName, dev.name].find(label => /^WT901(?:BLE|1DCL)/i.test(label || ''));
         if (dev.deviceId && name) found.set(dev.deviceId, {deviceId: dev.deviceId, name, rssi: dev.RSSI});
       }
     }
@@ -51,11 +50,19 @@ function createProbe(wx, render, now = Date.now) {
     return [...found.values()].sort((a,b) => (b.rssi || -110) - (a.rssi || -110));
   }
 
-  async function start({scanMs = 4500, receiveMs = 8000} = {}) {
+  async function start({scanMs = 4500, receiveMs = 8000, onMotion} = {}) {
     if (running) return null;
     running = true;
     cancelled = false;
     let opened = false, connected = false, onValue = null, onConnection = null, disconnected = false;
+    let motionTimer = null, timedOut = false;
+    function watchMotion() {
+      clearTimeout(motionTimer);
+      motionTimer = setTimeout(() => {
+        timedOut = true;
+        if (cancelWait) cancelWait();
+      }, MOTION_TIMEOUT_MS);
+    }
     try {
       for (const name of ['BluetoothDeviceFound', 'BLEConnectionStateChange', 'BLECharacteristicValueChange']) {
         if (typeof wx['on' + name] !== 'function' || typeof wx['off' + name] !== 'function') {
@@ -102,6 +109,13 @@ function createProbe(wx, render, now = Date.now) {
         const motion = decodeMotion(event.value, DEFAULT_MODE);
         if (!motion) { invalid += 1; return; }
         const t = now();
+        if (onMotion) {
+          if (timedOut) return;
+          if (!frames++) emit('ready', '蓝牙已连接 · 等球靠近后挥拍');
+          watchMotion();
+          onMotion(motion, t);
+          return;
+        }
         if (!frames) first = t;
         last = t; frames += 1;
         const a = motion.accelerationG;
@@ -109,20 +123,23 @@ function createProbe(wx, render, now = Date.now) {
         if (t - lastUpdate >= 250) { lastUpdate = t; render({phase:'sample', message:'静放球拍，正在收包…', ...report()}); }
       };
       wx.onBLECharacteristicValueChange(onValue);
-      emit('sample','静放球拍，正在收包…');
+      emit('sample', onMotion ? '等待球拍数据…' : '静放球拍，正在收包…');
+      if (onMotion) watchMotion();
       await call('notifyBLECharacteristicValueChange', {deviceId, ...stream, state: true});
       check();
-      if (!disconnected) await wait(receiveMs);
+      if (!disconnected && !timedOut) await wait(onMotion ? undefined : receiveMs);
       check();
-      if (disconnected) throw new Error('收包期间设备已断开，请重试。');
+      if (disconnected) throw new Error('球拍已断开，请重新连接。');
+      if (timedOut) throw new Error('未收到球拍数据，请重新连接。');
       if (!frames) throw new Error('已订阅，但没有收到符合格式的 20 字节运动帧。');
       const data = report();
       render({phase:'done', message:'收包完成；请核对静止时约 1 g', ...data});
       return data;
     } catch (err) {
-      emit(cancelled ? 'stopped' : 'error', cancelled ? '已停止' : err.message || err.errMsg || '蓝牙测试失败');
+      emit(cancelled ? 'stopped' : 'error', cancelled ? '球拍已断开，训练暂停。' : err.message || err.errMsg || '蓝牙连接失败');
       return null;
     } finally {
+      clearTimeout(motionTimer);
       if (onValue) wx.offBLECharacteristicValueChange(onValue);
       if (onConnection) wx.offBLEConnectionStateChange(onConnection);
       if (connected && !disconnected) await quiet('closeBLEConnection', {deviceId: selectedId});

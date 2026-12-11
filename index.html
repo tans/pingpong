@@ -2,10 +2,23 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pingpong · 反应训练</title>
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111c22}canvas{display:block;width:100%;height:100%;touch-action:none}</style></head>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111c22}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#bluetooth{position:absolute;top:12px;right:12px;max-width:calc(100% - 24px);text-align:right;color:#f7f2df;font:14px sans-serif}
+#bluetooth .btn{min-height:42px;padding:0 12px;border:1px solid #a9cfbf;border-radius:5px;background:#273f3e;color:inherit;font:inherit}
+#bluetooth .btn:disabled{opacity:.65}
+#bluetooth p{margin:6px 0 0;padding:4px 6px;background:#111c22}
+@media (max-width:480px){#bluetooth{top:auto;bottom:82px}}
+</style></head>
 <body><canvas aria-label="第一视角乒乓球反应训练"></canvas>
+<div id="bluetooth">
+<button type="button" class="btn" disabled>连接蓝牙球拍</button>
+<p role="status">等待连接</p>
+</div>
 <script src="./src/engine.js"></script>
 <script src="./src/canvas.js"></script>
+<script src="./src/hardware/wt9011dcl.js"></script>
 <script src="./src/browser.js"></script>
 </body>
 </html>

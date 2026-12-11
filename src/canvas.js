@@ -34,7 +34,7 @@
       ctx.fillStyle = color;
       ctx.fillText(str, x, y);
     }
-    return function draw(width, height, view) {
+    return function draw(width, height, view, ready) {
       W = width; H = height; table = Math.min(W * 0.36, H * 0.62);
       ctx.fillStyle = '#111c22'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#192930'; ctx.fillRect(0, H * 0.44, W, H * 0.56);
@@ -64,7 +64,7 @@
       if (view.outcome) label(view.outcome + ((view.phase === 'return' || view.phase === 'result') && view.timing !== null ?
         '  ' + (view.timing <= 0 ? '早 ' : '晚 ') + Math.abs(view.timing) + ' ms（相对理想时机）' : ''),
         18, H - 53, view.phase === 'return' ? '#bbe9bb' : '#fff0d0', 15, true);
-      label('等球靠近 · 点按 / 空格击球', 18, H - 25, '#d7e3db', 13, false);
+      label(ready ? '等球靠近 · 挥动球拍击球' : '连接蓝牙球拍后开始训练', 18, H - 25, '#d7e3db', 13, false);
     };
   }
   return renderer;

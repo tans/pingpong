@@ -7,6 +7,7 @@ const pages = Object.freeze({
   '/index.html': ['index.html', 'text/html'],
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
   '/src/canvas.js': ['src/canvas.js', 'text/javascript'],
+  '/src/hardware/wt9011dcl.js': ['src/hardware/wt9011dcl.js', 'text/javascript'],
   '/src/browser.js': ['src/browser.js', 'text/javascript']
 });
 const port = Number(process.env.PORT || 4173);
