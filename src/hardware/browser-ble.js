@@ -1,0 +1,164 @@
+'use strict';
+
+window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOffline, onManualConnect}) {
+  const {decodeMotion, DEFAULT_MODE, BLE_SERVICE, BLE_NOTIFY, MOTION_TIMEOUT_MS} = PingpongSensor;
+  const bluetooth = navigator.bluetooth;
+  const key = 'pingpong.paddle-device';
+  let selected = null, connection = null, retryTimer = null;
+  let retryDelay = 1500, wanted = false, suspended = false;
+
+  function status(phase, message, busy = false) {
+    button.disabled = busy || !bluetooth;
+    button.textContent = phase === 'retry' ? '停止重连' : busy ? '连接中…' : connection ? '断开球拍' : '连接蓝牙球拍';
+    onStatus(message, phase);
+  }
+
+  function remember(id) {
+    try {
+      if (id) localStorage.setItem(key, id);
+      else localStorage.removeItem(key);
+    } catch (_) {}
+  }
+
+  function stopRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+
+  function close(session, message, retry = false) {
+    if (connection !== session) return;
+    connection = null;
+    clearTimeout(session.watchdog);
+    const {device, stream, receive, disconnected} = session;
+    if (stream) stream.removeEventListener('characteristicvaluechanged', receive);
+    if (device) {
+      device.removeEventListener('gattserverdisconnected', disconnected);
+      if (device.gatt.connected) device.gatt.disconnect();
+    }
+    const reconnect = retry && wanted && !suspended && !!selected;
+    onOffline(reconnect || suspended);
+    if (!reconnect) {
+      status('idle', message);
+      return;
+    }
+    status('retry', message + ' 正在自动重连…');
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (wanted && !suspended && !connection) connect();
+    }, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 10000);
+  }
+
+  async function connect() {
+    const session = {device: null, stream: null, watchdog: null, live: false, receive, disconnected};
+    connection = session;
+    if (!selected) status('connecting', '请选择蓝牙球拍…', true);
+
+    function disconnected() {
+      close(session, '球拍暂时断开。', true);
+    }
+
+    function watch() {
+      clearTimeout(session.watchdog);
+      session.watchdog = setTimeout(() => close(session, '未收到球拍数据。', true), MOTION_TIMEOUT_MS);
+    }
+
+    function receive(event) {
+      if (connection !== session) return;
+      const packet = event.target.value;
+      const motion = decodeMotion(packet, DEFAULT_MODE);
+      if (motion) {
+        retryDelay = 1500;
+        watch();
+        if (!session.live) {
+          session.live = true;
+          status('live', (session.device.name || '蓝牙球拍') + ' · 正在收包');
+        }
+      }
+      onFrame(motion, performance.now(), packet);
+    }
+
+    try {
+      const device = selected || await bluetooth.requestDevice({
+        filters: [{namePrefix: 'WT901BLE'}, {namePrefix: 'WT9011DCL'}],
+        optionalServices: [BLE_SERVICE]
+      });
+      if (connection !== session) return;
+      session.device = selected = device;
+      remember(device.id);
+      onDevice(device);
+      status('connecting', '正在连接 ' + (device.name || '蓝牙球拍') + '…', true);
+      const gatt = await device.gatt.connect();
+      if (connection !== session) {
+        if (connection?.device?.id !== device.id) gatt.disconnect();
+        return;
+      }
+      device.addEventListener('gattserverdisconnected', disconnected);
+      const service = await gatt.getPrimaryService(BLE_SERVICE);
+      if (connection !== session) return;
+      const stream = await service.getCharacteristic(BLE_NOTIFY);
+      if (connection !== session) return;
+      session.stream = stream;
+      status('waiting', '等待球拍数据…', true);
+      stream.addEventListener('characteristicvaluechanged', receive);
+      watch();
+      await stream.startNotifications();
+      if (connection === session && !session.live) status('waiting', '等待球拍数据…');
+    } catch (error) {
+      if (connection !== session) return;
+      const permanent = !session.device || error.name === 'SecurityError' || error.name === 'NotSupportedError' ||
+        (session.device.gatt.connected && error.name === 'NotFoundError');
+      if (permanent) {
+        wanted = false;
+        selected = null;
+        remember(null);
+      }
+      close(session, '连接未完成 · ' + error.message, !permanent);
+    }
+  }
+
+  async function restore() {
+    if (!bluetooth?.getDevices) return;
+    try {
+      const id = localStorage.getItem(key);
+      if (!id) return;
+      const devices = await bluetooth.getDevices();
+      if (wanted || connection || suspended || localStorage.getItem(key) !== id) return;
+      selected = devices.find(device => device.id === id);
+      if (selected) {
+        wanted = true;
+        connect();
+      }
+    } catch (_) {}
+  }
+
+  button.addEventListener('click', () => {
+    if (connection || retryTimer !== null) {
+      wanted = false;
+      selected = null;
+      remember(null);
+      stopRetry();
+      if (connection) close(connection, '球拍已断开。');
+      else {
+        onOffline(false);
+        status('idle', '已停止自动重连');
+      }
+      return;
+    }
+    wanted = true;
+    retryDelay = 1500;
+    onManualConnect?.();
+    connect();
+  });
+  window.addEventListener('pagehide', () => {
+    suspended = true;
+    stopRetry();
+    if (connection) close(connection, '球拍已断开。');
+  });
+  window.addEventListener('pageshow', event => {
+    suspended = false;
+    if (event.persisted && wanted && selected && !connection) connect();
+  });
+  status(bluetooth ? 'idle' : 'unsupported', bluetooth ? '等待连接' : '当前浏览器不支持 Web Bluetooth，请使用 Chrome。');
+  restore();
+};

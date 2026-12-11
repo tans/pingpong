@@ -9,8 +9,9 @@
 | 平台入口 | `game.js`（微信）、`src/browser.js`（浏览器） | 平台 API、输入采集、帧循环；不定义得分 |
 | 训练内核 | `src/engine.js` | 通过 `swing()`、`tick(dtMs)` 驱动；输出 `view()`。不依赖 Canvas、蓝牙和网络 |
 | 呈现 | `src/canvas.js` | 画第一视角、球、双方球拍和反馈；只读训练状态 |
-| 硬件 | `src/hardware/wt9011dcl.js`、`src/hardware/wechat-ble.js` | 协议解码和挥拍检测由两个入口共用，微信适配器负责扫描和持续订阅 |
+| 硬件 | `src/hardware/wt9011dcl.js`、`src/hardware/browser-ble.js`、`src/hardware/wechat-ble.js` | 协议解码和挥拍检测由两个平台共用。浏览器适配器也服务于检测和虚拟球拍页 |
 | 球拍会话 | `src/hardware/paddle-session.js` | 按设备读取完整校准，管理重新采集、独立动作自检与实测记录回放 |
+| 浏览器工具 | `detect.html`、`paddle.html`、`src/tools/` | 检测页显示和导出近期数据。球拍页按原厂姿态顺序旋转模型，用去重力加速度估计短时平移 |
 | 验证 | `test/` | 模拟来球、时机、微信 Canvas 入口和协议样本 |
 
 ## BLE 接入顺序

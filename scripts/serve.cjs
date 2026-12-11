@@ -5,12 +5,19 @@ const path = require('node:path');
 const pages = Object.freeze({
   '/': ['index.html', 'text/html'],
   '/index.html': ['index.html', 'text/html'],
+  '/detect': ['detect.html', 'text/html'],
+  '/paddle': ['paddle.html', 'text/html'],
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
   '/src/canvas.js': ['src/canvas.js', 'text/javascript'],
   '/src/hardware/wt9011dcl.js': ['src/hardware/wt9011dcl.js', 'text/javascript'],
+  '/src/hardware/browser-ble.js': ['src/hardware/browser-ble.js', 'text/javascript'],
   '/src/hardware/paddle-session.js': ['src/hardware/paddle-session.js', 'text/javascript'],
   '/src/sound.js': ['src/sound.js', 'text/javascript'],
-  '/src/browser.js': ['src/browser.js', 'text/javascript']
+  '/src/browser.js': ['src/browser.js', 'text/javascript'],
+  '/src/tools/ui.css': ['src/tools/ui.css', 'text/css'],
+  '/src/tools/detect.js': ['src/tools/detect.js', 'text/javascript'],
+  '/src/tools/paddle-pose.js': ['src/tools/paddle-pose.js', 'text/javascript'],
+  '/src/tools/paddle-view.js': ['src/tools/paddle-view.js', 'text/javascript']
 });
 const port = Number(process.env.PORT || 4173);
 http.createServer((req, res) => {

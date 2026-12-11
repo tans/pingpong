@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>虚拟球拍 · Pingpong</title>
+  <link rel="stylesheet" href="/src/tools/ui.css">
+  <script defer src="/src/hardware/wt9011dcl.js"></script>
+  <script defer src="/src/hardware/browser-ble.js"></script>
+  <script defer src="/src/tools/paddle-pose.js"></script>
+  <script defer src="/src/tools/paddle-view.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="tool-wrap topbar-inner">
+      <a class="wordmark" href="/"><i aria-hidden="true"></i>Pingpong</a>
+      <nav aria-label="页面导航">
+        <a href="/">反应训练</a>
+        <a href="/detect">设备检测</a>
+        <a href="/paddle" aria-current="page">虚拟球拍</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="tool-wrap">
+    <div class="tool-heading">
+      <div>
+        <h1>虚拟球拍</h1>
+        <p>查看球拍的平移、倾斜和正反面翻转。</p>
+      </div>
+      <div class="connection-controls">
+        <p id="ble-status" class="connection-state" role="status">等待连接</p>
+        <button id="connect-paddle" class="btn btn-primary" type="button" disabled>连接蓝牙球拍</button>
+      </div>
+    </div>
+
+    <div class="sim-grid">
+      <div class="paddle-stage" id="paddle-stage" data-mode="sensor" aria-label="三维球拍预览">
+        <div class="stage-floor" aria-hidden="true"></div>
+        <div class="stage-origin" aria-hidden="true"></div>
+        <div class="paddle-shadow" aria-hidden="true"></div>
+        <div class="paddle-position" aria-hidden="true">
+          <div class="racket">
+            <div class="blade blade-edge"></div>
+            <div class="blade blade-edge-horizontal"></div>
+            <div class="blade blade-rim"></div>
+            <div class="blade blade-front"></div>
+            <div class="blade blade-back"></div>
+            <div class="grip grip-side"></div>
+            <div class="grip grip-front"></div>
+            <div class="grip grip-back"></div>
+          </div>
+        </div>
+        <p class="stage-note" id="stage-note">连接球拍后开始跟随</p>
+      </div>
+
+      <section class="card tool-panel sim-controls" aria-label="球拍控制">
+        <div class="mode-buttons join" role="group" aria-label="输入方式">
+          <button class="btn join-item btn-active" type="button" data-mode="sensor" aria-pressed="true">蓝牙跟随</button>
+          <button class="btn join-item" type="button" data-mode="manual" aria-pressed="false">手动演示</button>
+        </div>
+
+        <div id="sensor-controls">
+          <h2>传感器姿态</h2>
+          <dl class="angle-readings">
+            <div><dt>横滚 X</dt><dd id="angle-x">—</dd></div>
+            <div><dt>俯仰 Y</dt><dd id="angle-y">—</dd></div>
+            <div><dt>偏航 Z</dt><dd id="angle-z">—</dd></div>
+          </dl>
+          <p class="tool-note" id="reference-status" role="status">传感器贴合拍面。连接后，拍柄朝下，装有传感器的一面朝自己，持稳片刻。</p>
+          <button class="btn" id="recenter" type="button" disabled>归零球拍</button>
+          <p class="tool-note">平移为短时估算，停稳后会逐步归中。</p>
+        </div>
+
+        <div id="manual-controls" hidden>
+          <div class="button-row demo-actions">
+            <button id="flip-paddle" class="btn btn-sm" type="button">翻面 180°</button>
+            <button id="reset-demo" class="btn btn-sm btn-ghost" type="button">恢复居中</button>
+          </div>
+          <fieldset>
+            <legend>移动</legend>
+            <label for="move-x">左右 <output for="move-x">0</output></label>
+            <input class="range range-sm" type="range" id="move-x" min="-100" max="100" value="0">
+            <label for="move-y">上下 <output for="move-y">0</output></label>
+            <input class="range range-sm" type="range" id="move-y" min="-100" max="100" value="0">
+            <label for="move-z">远近 <output for="move-z">0</output></label>
+            <input class="range range-sm" type="range" id="move-z" min="-100" max="100" value="0">
+          </fieldset>
+          <fieldset>
+            <legend>转动</legend>
+            <label for="turn-x">绕横轴 <output for="turn-x">0°</output></label>
+            <input class="range range-sm" type="range" id="turn-x" min="-180" max="180" value="0">
+            <label for="turn-y">绕竖轴 <output for="turn-y">0°</output></label>
+            <input class="range range-sm" type="range" id="turn-y" min="-180" max="180" value="0">
+            <label for="turn-z">绕拍面法线 <output for="turn-z">0°</output></label>
+            <input class="range range-sm" type="range" id="turn-z" min="-180" max="180" value="0">
+          </fieldset>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
