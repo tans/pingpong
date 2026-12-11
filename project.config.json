@@ -1,0 +1,7 @@
+{
+  "description": "First-person ping-pong training prototype",
+  "projectname": "pingpong",
+  "compileType": "game",
+  "appid": "touristappid",
+  "setting": {"es6": true}
+}
