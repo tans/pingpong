@@ -27,8 +27,11 @@
     return {x: x, depth: depth, y: y};
   }
   var HIT_WINDOW_MS = 90;
-  function createGame() {
-    var state = {clock: 0, start: 850, paddle: 0, index: 0, total: 0, hits: 0, streak: 0,
+  var RETURN_BOUNCE = 0.73;
+  function createGame(options) {
+    var strokeAgeMs = options && options.strokeAgeMs || 0;
+    var onContact = options && options.onContact || function () {};
+    var state = {clock: 0, start: 850, paddle: 0, lift: 0, index: 0, total: 0, hits: 0, streak: 0,
       phase: 'waiting', previous: '', swingEnd: -1, reaction: null};
     function finish(outcome, reaction) {
       state.phase = outcome === '击中' ? 'return' : 'result';
@@ -38,35 +41,51 @@
       if (outcome === '击中') { state.hits++; state.streak++; } else state.streak = 0;
       state.end = state.clock + 850;
     }
-    function swing() {
+    function aim(position) {
+      state.paddle = position.x;
+      state.lift = position.lift;
+    }
+    function swing(stroke) {
       state.swingEnd = state.clock + 180;
       if (state.phase !== 'flight') return false;
       var drill = DRILLS[state.index];
-      var progress = (state.clock - state.start) / drill.time;
-      var offset = state.clock - (state.start + drill.time * 0.9);
+      var hitClock = state.clock - (stroke ? clamp(stroke.ageMs, 0, strokeAgeMs) : 0);
+      var progress = (hitClock - state.start) / drill.time;
+      var offset = hitClock - (state.start + drill.time * 0.9);
       var reaction = Math.round(offset);
       if (Math.abs(offset) > HIT_WINDOW_MS) {
         finish(offset < 0 ? '过早' : '过晚', reaction);
         return false;
       }
       state.contact = ballAt(drill, progress);
-      state.paddle = state.contact.x;
+      var power = stroke ? stroke.power : 0.5;
+      var lift = stroke ? stroke.lift : 0;
+      state.returnTo = stroke ? clamp(stroke.x * 0.72 + (state.contact.x - stroke.x) * 0.5, -0.87, 0.87) : -drill.landing;
+      state.returnArc = 0.27 + lift * 0.12 + power * 0.08;
+      state.returnMs = 680 - power * 230;
+      state.returnStart = state.clock;
+      onContact('paddle', power);
       finish('击中', reaction);
       return true;
     }
     function tick(ms) {
+      var before = state.clock;
       state.clock += clamp(ms || 0, 0, 50);
       var drill = DRILLS[state.index];
       if (state.phase === 'waiting' && state.clock >= state.start) {
         state.phase = 'flight';
         state.previous = '';
-      } else if (state.phase === 'flight' && state.clock >= state.start + drill.time) {
-        finish('漏球', null);
+      } else if (state.phase === 'flight') {
+        var bounceAt = state.start + drill.time * drill.bounce;
+        if (before < bounceAt && state.clock >= bounceAt) onContact('table', 0.5);
+        if (state.clock >= state.start + drill.time + strokeAgeMs) finish('漏球', null);
       } else if ((state.phase === 'return' || state.phase === 'result') && state.clock >= state.end) {
         state.index = (state.index + 1) % DRILLS.length;
         state.start = state.clock + 500;
         state.phase = 'waiting';
-        state.paddle = 0;
+      } else if (state.phase === 'return') {
+        var returnBounceAt = state.returnStart + state.returnMs * RETURN_BOUNCE;
+        if (before < returnBounceAt && state.clock >= returnBounceAt) onContact('table', 0.32);
       }
     }
     function view() {
@@ -74,17 +93,20 @@
       var progress = (state.clock - state.start) / drill.time;
       var ball = ballAt(drill, progress);
       if (state.phase === 'return') {
-        var u = clamp((state.clock - state.end + 850) / 620, 0, 1);
-        ball = u < 1 ? {x: lerp(state.contact.x, -drill.landing, u), depth: lerp(state.contact.depth, 1, u),
-          y: lerp(state.contact.y, 0.12, u) + Math.sin(u * Math.PI) * 0.32} : null;
-      } else if (state.phase === 'result') ball = null;
+        var u = clamp((state.clock - state.returnStart) / state.returnMs, 0, 1);
+        var arc = u / RETURN_BOUNCE;
+        var rebound = (u - RETURN_BOUNCE) / (1 - RETURN_BOUNCE);
+        var height = u <= RETURN_BOUNCE ? state.contact.y * (1 - arc) + 4 * state.returnArc * arc * (1 - arc)
+          : state.returnArc * 0.4 * Math.sin(rebound * Math.PI * 0.7);
+        ball = u < 1 ? {x: lerp(state.contact.x, state.returnTo, u), depth: lerp(state.contact.depth, 1, u), y: height} : null;
+      } else if (state.phase === 'result' || (state.phase === 'flight' && progress > 1)) ball = null;
       else if (state.phase === 'waiting') ball = ballAt(drill, 0);
-      return {phase: state.phase, ball: ball, paddle: state.paddle, swing: state.swingEnd > state.clock,
+      return {phase: state.phase, ball: ball, paddle: state.paddle, lift: state.lift, swing: state.swingEnd > state.clock,
         opponent: clamp(-drill.landing * 0.46 + Math.sin(state.clock / 450) * 0.10, -0.8, 0.8),
         drill: drill.name, outcome: state.previous, timing: state.reaction,
         total: state.total, hits: state.hits, streak: state.streak};
     }
-    return {swing: swing, tick: tick, view: view};
+    return {aim: aim, swing: swing, tick: tick, view: view};
   }
   return {DRILLS: DRILLS, HIT_WINDOW_MS: HIT_WINDOW_MS, ballAt: ballAt, createGame: createGame};
 });

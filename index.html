@@ -5,10 +5,13 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111c22}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#bluetooth{position:absolute;top:12px;right:12px;max-width:calc(100% - 24px);text-align:right;color:#f7f2df;font:14px sans-serif}
-#bluetooth .btn{min-height:42px;padding:0 12px;border:1px solid #a9cfbf;border-radius:5px;background:#273f3e;color:inherit;font:inherit}
+#bluetooth{position:absolute;top:18px;right:20px;max-width:min(320px,calc(100% - 40px));text-align:right;color:#f7f3e6;font:14px sans-serif}
+#bluetooth .btn{min-height:42px;padding:0 15px;border:1px solid #90b8a8;border-radius:5px;background:#21443f;color:inherit;font:inherit;cursor:pointer}
+#bluetooth .btn:hover:not(:disabled){background:#2e554d}
+#bluetooth .btn:focus-visible{outline:2px solid #f0dfb0;outline-offset:3px}
 #bluetooth .btn:disabled{opacity:.65}
-#bluetooth p{margin:6px 0 0;padding:4px 6px;background:#111c22}
+#bluetooth p{display:table;margin:7px 0 0 auto;padding:5px 7px;border-radius:3px;background:#111c22eb}
+#bluetooth .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:480px){#bluetooth{top:auto;bottom:82px}}
 </style></head>
 <body><canvas aria-label="第一视角乒乓球反应训练"></canvas>
@@ -19,6 +22,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <script src="./src/engine.js"></script>
 <script src="./src/canvas.js"></script>
 <script src="./src/hardware/wt9011dcl.js"></script>
+<script src="./src/sound.js"></script>
 <script src="./src/browser.js"></script>
 </body>
 </html>

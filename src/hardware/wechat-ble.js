@@ -50,7 +50,7 @@ function createProbe(wx, render, now = Date.now) {
     return [...found.values()].sort((a,b) => (b.rssi || -110) - (a.rssi || -110));
   }
 
-  async function start({scanMs = 4500, receiveMs = 8000, onMotion} = {}) {
+  async function start({scanMs = 4500, receiveMs = 8000, onMotion, device, onDevice} = {}) {
     if (running) return null;
     running = true;
     cancelled = false;
@@ -69,19 +69,23 @@ function createProbe(wx, render, now = Date.now) {
           throw new Error('当前微信不支持完整蓝牙监听，请更新微信后用真机测试。');
         }
       }
-      emit('scan','正在找 WT901BLE…');
       await call('openBluetoothAdapter');
       opened = true;
       check();
-      const found = await scan(scanMs);
-      check();
-      if (!found.length) throw new Error('未找到 WT901BLE。确认传感器已开机，关闭厂商 App 的连接后重试。');
-      const { tapIndex } = await call('showActionSheet', {itemList: found.slice(0,6).map(x => x.name)});
-      check();
-      if (!found[tapIndex]) throw new Error('未选中传感器');
-      const deviceId = found[tapIndex].deviceId;
+      if (!device) {
+        emit('scan','正在找 WT901BLE…');
+        const found = await scan(scanMs);
+        check();
+        if (!found.length) throw new Error('未找到 WT901BLE。确认传感器已开机，关闭厂商 App 的连接后重试。');
+        const {tapIndex} = await call('showActionSheet', {itemList: found.slice(0,6).map(x => x.name)});
+        check();
+        device = found[tapIndex];
+        if (!device) throw new Error('未选中传感器');
+      }
+      const deviceId = device.deviceId;
       selectedId = deviceId;
-      emit('connect','正在连接 ' + found[tapIndex].name + '…');
+      if (onDevice) onDevice(device);
+      emit('connect','正在连接 ' + device.name + '…');
       onConnection = event => {
         if (event.deviceId !== selectedId || event.connected) return;
         disconnected = true;
