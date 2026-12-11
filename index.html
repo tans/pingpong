@@ -1,35 +1,57 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Pingpong · 反应训练</title>
+<title>乒乓对打 · 人机 11 分赛</title>
+<link rel="stylesheet" href="./src/tools/ui.css">
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111c22}
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{min-height:0;background:#2f2475}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#bluetooth{position:absolute;top:18px;right:20px;max-width:calc(100% - 40px);text-align:right;color:#f7f3e6;font:14px sans-serif}
-#paddle-controls{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
-#bluetooth .btn{min-height:42px;padding:0 15px;border:1px solid #90b8a8;border-radius:5px;background:#21443f;color:inherit;font:inherit;cursor:pointer}
-#bluetooth .btn:hover:not(:disabled){background:#2e554d}
-#bluetooth .btn:focus-visible{outline:2px solid #f0dfb0;outline-offset:3px}
-#bluetooth .btn:disabled{opacity:.65}
-#bluetooth p{display:table;margin:7px 0 0 auto;padding:5px 7px;border-radius:3px;background:#111c22eb}
-#bluetooth p[hidden]{display:none}
-#bluetooth .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.game-tools{position:absolute;right:20px;bottom:20px;display:flex;gap:6px;font:14px sans-serif}
-.game-tools a{padding:10px 12px;border:1px solid #90b8a8;border-radius:5px;background:#182c2c;color:#f7f3e6;text-decoration:none}
-.game-tools a:hover,.game-tools a:focus-visible{background:#2e554d}
-@media (max-width:660px){#bluetooth{top:auto;bottom:76px}#bluetooth .btn{padding:0 10px}}
-@media (max-width:660px){.game-tools{top:100px;bottom:auto;left:20px;right:auto}}
-@media (max-height:460px) and (min-width:481px){#bluetooth{top:10px;bottom:auto;max-width:calc(100% - 210px)}}
+canvas:focus-visible{outline:2px solid #f9fc56;outline-offset:-4px}
+#match-controls{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));inset-inline:12px;display:grid;justify-items:center;gap:6px;pointer-events:none;color:#dfd6fb;text-align:center;font-size:13px}
+#play-match{pointer-events:auto;background:#f9fc56;color:#211651;border:0;min-width:132px}
+#play-match:focus-visible{outline:2px solid #fff9ff;outline-offset:3px}
+#match-controls [hidden]{display:none}
+#match-hint{margin:0}
+#bluetooth{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));max-width:calc(100% - 32px);color:#ebf0e7;font-size:13px}
+.connection-actions{display:flex;align-items:flex-start;justify-content:flex-end;gap:7px}
+#bluetooth .btn{min-height:40px;padding-inline:11px;white-space:nowrap;box-shadow:none}
+#bluetooth .btn-ghost:not(:hover){background:#241953}
+#bluetooth .btn:focus-visible{outline:2px solid #f3cc94;outline-offset:2px}
+#bluetooth p{max-width:min(280px,calc(100vw - 32px));margin:6px 0 0 auto;text-align:right;color:#b2cbc4;line-height:1.35}
+#bluetooth [hidden]{display:none}
+#bluetooth .sr-only,#match-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#paddle-tools summary{list-style:none}
+#paddle-tools summary::-webkit-details-marker{display:none}
+#paddle-tools summary::after{content:"";width:6px;height:6px;margin:-4px 0 0 2px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+#paddle-tools[open] summary::after{margin-top:2px;transform:rotate(225deg)}
+.tool-menu{position:absolute;z-index:1;right:0;top:46px;display:grid;gap:4px;min-width:162px;padding:7px;background:#10232a;border:1px solid #385550;border-radius:9px}
+.tool-menu nav{display:grid;gap:4px;margin-top:3px;padding-top:6px;border-top:1px solid #385550}
+.tool-menu .btn{justify-content:flex-start}
 </style></head>
-<body><canvas aria-label="第一视角乒乓球反应训练"></canvas>
-<nav class="game-tools" aria-label="球拍工具"><a href="/detect">设备检测</a><a href="/paddle">虚拟球拍</a><a href="/history">动作记录</a></nav>
+<body><canvas tabindex="0" aria-label="第一视角人机乒乓球球台，方向键移动球拍"></canvas>
+<div id="match-controls">
+<button id="play-match" type="button" class="btn">开始对打</button>
+<p id="match-hint">移动鼠标、滑动屏幕或按方向键接球</p>
+<p id="match-status" role="status" aria-atomic="true">你 0 比 0 电脑</p>
+</div>
 <div id="bluetooth">
-<div id="paddle-controls">
-<button id="connect-paddle" type="button" class="btn" disabled>连接蓝牙球拍</button>
-<button type="button" class="btn" data-action="calibrate" data-label="重新校准" disabled>重新校准</button>
-<button type="button" class="btn" data-action="reuse" data-label="沿用同名校准" hidden>沿用同名校准</button>
-<button type="button" class="btn" data-action="check" data-label="动作自检" disabled>动作自检</button>
-<button type="button" class="btn" data-action="replay" data-label="回放上次自检" hidden>回放上次自检</button>
+<div class="connection-actions">
+<button id="connect-paddle" type="button" class="btn btn-primary" disabled>连接蓝牙球拍</button>
+<details id="paddle-tools">
+<summary class="btn btn-ghost">球拍工具</summary>
+<div class="tool-menu">
+<button type="button" class="btn btn-ghost" data-action="calibrate" data-label="重新校准" disabled>重新校准</button>
+<button type="button" class="btn btn-ghost" data-action="reuse" data-label="沿用同名校准" hidden>沿用同名校准</button>
+<button type="button" class="btn btn-ghost" data-action="check" data-label="动作自检" disabled>动作自检</button>
+<button type="button" class="btn btn-ghost" data-action="replay" data-label="回放上次自检" hidden>回放上次自检</button>
+<nav aria-label="球拍页面">
+<a class="btn btn-ghost" href="/detect">设备检测</a>
+<a class="btn btn-ghost" href="/paddle">虚拟球拍</a>
+<a class="btn btn-ghost" href="/history">动作记录</a>
+</nav>
+</div>
+</details>
 </div>
 <p role="status">等待连接</p>
 <p id="motion-storage-error" role="alert" hidden>动作记录无法保存，请检查浏览器存储。</p>

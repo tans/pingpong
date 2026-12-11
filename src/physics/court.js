@@ -88,7 +88,9 @@
     surface('table', new Box(new Vec3(halfWidth, tableThickness / 2, halfLength)), [0, -tableThickness / 2, 0], 0.887, 0.18);
     surface('net', new Box(new Vec3(netHalfWidth, netHeight / 2, netHalfThickness)), [0, netHeight / 2, 0], 0.16, 0.18);
     surface('floor', new Plane(), [0, floor, 0], 0.4, 0.26).quaternion.setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
-    const paddle = surface('paddle', bladeShape(), [0, 0, 0], 0.82, 0.75, Body.KINEMATIC);
+    const blade = bladeShape();
+    const paddle = surface('paddle', blade, [0, 0, 0], 0.82, 0.75, Body.KINEMATIC);
+    const opponent = surface('opponent', blade, [0, 0, 0], 0.57, 0.28, Body.KINEMATIC);
     const air = new Vec3();
 
     function restore({position, velocity, spin}) {
@@ -107,21 +109,27 @@
       return {position: ball.position.toArray(), velocity: ball.velocity.toArray(), spin: ball.angularVelocity.toArray()};
     }
 
-    function step(dt, swing) {
+    function step(dt, swing, reply) {
       const contacts = [];
       const seen = new Set();
-      paddle.collisionFilterMask = swing ? BALL_GROUP : 0;
-      if (swing) {
-        paddle.quaternion.set(...swing.rotation);
-        paddle.velocity.set(...swing.to.map((value, index) => (value - swing.from[index]) / dt));
-      } else paddle.velocity.setZero();
+      const active = [];
+      for (const [body, motion] of [[paddle, swing], [opponent, reply]]) {
+        body.collisionFilterMask = motion ? BALL_GROUP : 0;
+        if (motion) {
+          body.quaternion.set(...motion.rotation);
+          body.velocity.set(...motion.to.map((value, index) => (value - motion.from[index]) / dt));
+          active.push({body, from: motion.from});
+        } else body.velocity.setZero();
+      }
       const speed = Math.min(MAX_BALL_SPEED, ball.velocity.length());
-      const parts = Math.max(1, Math.ceil((speed + paddle.velocity.length()) * dt / MAX_TRAVEL_METERS));
+      const bladeSpeed = Math.max(paddle.velocity.length(), opponent.velocity.length());
+      const parts = Math.max(1, Math.ceil((speed + bladeSpeed) * dt / MAX_TRAVEL_METERS));
       const part = dt / parts;
       for (let i = 0; i < parts; i++) {
-        if (swing) {
-          paddle.position.set(...swing.from.map((value, index) => value + (swing.to[index] - value) * i / parts));
-          paddle.aabbNeedsUpdate = true;
+        for (const {body, from} of active) {
+          body.position.set(...from);
+          body.position.addScaledVector(i * part, body.velocity, body.position);
+          body.aabbNeedsUpdate = true;
         }
         const velocity = ball.velocity;
         const drag = 0.075 * velocity.length();
@@ -146,7 +154,7 @@
           const name = names.get(other.id);
           contacts.push({surface: name === 'table' && direction * normal.y >= -0.55 ? 'table-edge' : name,
             at: i * part * 1000, position: [bx + offset.x, by + offset.y, bz + offset.z], impact});
-          if (other === paddle) paddle.collisionFilterMask = 0;
+          if (other.type === Body.KINEMATIC) other.collisionFilterMask = 0;
         }
         const nextSpeed = ball.velocity.length();
         if (nextSpeed > MAX_BALL_SPEED) ball.velocity.scale(MAX_BALL_SPEED / nextSpeed, ball.velocity);

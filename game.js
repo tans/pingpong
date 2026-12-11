@@ -2,8 +2,8 @@
 var Pingpong = require('./src/engine.js');
 var sensor = require('./src/hardware/wt9011dcl.js');
 var sound = require('./src/sound.js')(function () { return wx.createWebAudioContext(); });
-var trainingOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
-var game = Pingpong.createGame(trainingOptions);
+var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
+var game = Pingpong.createGame(gameOptions);
 var motionRecords = require('./src/hardware/motion-records.js');
 var motionPrefix = 'pingpong.motion-record.';
 function motionKeys() {
@@ -74,6 +74,10 @@ async function connectBluetooth() {
       retryDelay = 1500;
       var wasReady = paddle.ready;
       paddle.receive(motion, now, packet, function (control) {
+        if (!paddle.ready) return;
+        if (pointerMode) game = Pingpong.createGame(gameOptions);
+        pointerMode = false;
+        started = true;
         if (control.aim) game.aim(control.aim);
         if (control.stroke) return game.swingWithResult(control.stroke);
       });
@@ -108,10 +112,20 @@ var canvas = wx.createCanvas();
 var ctx = canvas.getContext('2d');
 var draw = require('./src/canvas.js')(ctx);
 var width, height, previous;
+var insetLeft = 0, insetRight = 0, insetBottom = 0, toolsOpen = false;
+var pointerMode = false, started = false, matchFinished = false;
 function resize(info) {
   var windowInfo = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync();
   width = info && info.windowWidth || windowInfo.windowWidth;
   height = info && info.windowHeight || windowInfo.windowHeight;
+  var safeArea = windowInfo.safeArea;
+  insetLeft = safeArea ? Math.max(0, safeArea.left) : 0;
+  insetRight = safeArea ? Math.max(0, width - safeArea.right) : 0;
+  insetBottom = safeArea ? Math.max(0, height - safeArea.bottom) : 0;
+  if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
+    var menu = wx.getMenuButtonBoundingClientRect();
+    if (menu && menu.left > width / 2 && menu.left < width) insetRight = Math.max(insetRight, width - menu.left + 6);
+  }
   var ratio = Math.min(3, windowInfo.pixelRatio || 1);
   canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
   ctx.scale(ratio, ratio);
@@ -119,16 +133,34 @@ function resize(info) {
 resize();
 if (typeof wx.onWindowResize === 'function') wx.onWindowResize(resize);
 var touchStart;
+function movePaddle(t) {
+  if (!t || !pointerMode || !touchStart || touchStart.action || toolsOpen || paddle.panel) return;
+  var point = draw.aimAt(t.clientX, t.clientY);
+  game.pointAt(point.x, point.y);
+}
 wx.onTouchStart(function (event) {
   var t = event.touches[0];
   touchStart = t ? {x: t.clientX, y: t.clientY, when: Date.now(), action: buttonAt(t.clientX, t.clientY)} : null;
+  movePaddle(t);
 });
+if (typeof wx.onTouchMove === 'function') wx.onTouchMove(function (event) { movePaddle(event.touches[0]); });
 wx.onTouchEnd(function (event) {
   var end = event.changedTouches[0];
   if (touchStart && end && Date.now() - touchStart.when <= 310 &&
       Math.hypot(end.clientX - touchStart.x, end.clientY - touchStart.y) < 20) {
     var action = buttonAt(end.clientX, end.clientY);
-    if (action && action === touchStart.action && action === 'connect') {
+    if (action === 'play' && action === touchStart.action) {
+      toolsOpen = false;
+      sound.unlock();
+      game = Pingpong.createGame(gameOptions);
+      started = true;
+      matchFinished = false;
+      pointerMode = !paddle.ready;
+      if (pointerMode) game.pointAt(0, 0.235);
+    } else if (action === 'tools' && action === touchStart.action) {
+      toolsOpen = !toolsOpen;
+    } else if (action === 'connect' && action === touchStart.action) {
+      toolsOpen = false;
       if (bluetooth.isRunning() || retryTimer !== null) {
         shouldConnect = false;
         selected = null;
@@ -138,16 +170,20 @@ wx.onTouchEnd(function (event) {
         sound.unlock();
         shouldConnect = true;
         retryDelay = 1500;
-        game = Pingpong.createGame(trainingOptions);
+        if (!pointerMode) {
+          game = Pingpong.createGame(gameOptions);
+          started = false;
+        }
         connectBluetooth();
       }
     } else if (action && action === touchStart.action) {
+      toolsOpen = false;
       if (action === 'records') copyMotionRecords();
       else {
         game.interruptSwing();
         paddle.act(action);
       }
-    }
+    } else if (!action && !touchStart.action) toolsOpen = false;
   }
   touchStart = null;
 });
@@ -155,45 +191,65 @@ if (typeof wx.onTouchCancel === 'function') wx.onTouchCancel(function () { touch
 function buttons() {
   var labels = paddle.actions();
   var connect = retryTimer !== null ? '停止重连' : bluetooth.isRunning() ? '断开球拍' : '连接蓝牙球拍';
+  var right = width - insetRight - 12;
+  var primary = [
+    {id: 'connect', label: connect, enabled: true, left: right - 194, top: 12, width: 108},
+    {id: 'tools', label: '球拍工具', enabled: true, left: right - 80, top: 12, width: 80}
+  ];
+  if (!toolsOpen) {
+    if (!paddle.panel && (matchFinished || !paddle.ready && !pointerMode)) {
+      primary.push({id: 'play', label: matchFinished ? '再来一局' : started ? '用触屏开新局' : '开始对打',
+        enabled: true, left: (width - 132) / 2, top: height - insetBottom - 59, width: 132});
+    }
+    return primary;
+  }
   var items = [
-    {id: 'connect', label: connect, enabled: true},
     {id: 'calibrate', label: labels.calibrate || '重新校准', enabled: !!labels.calibrate},
     {id: 'check', label: labels.check || '动作自检', enabled: !!labels.check},
     {id: 'records', label: '复制动作记录', enabled: motionCount > 0}
   ];
   if (labels.reuse) items.push({id: 'reuse', label: labels.reuse, enabled: true});
   if (labels.replay) items.push({id: 'replay', label: labels.replay, enabled: true});
-  var columns = Math.max(1, Math.min(items.length, Math.floor((width - 174) / 102)));
   items.forEach(function (item, i) {
-    item.left = width - 108 - (i % columns) * 102;
-    item.top = 12 + Math.floor(i / columns) * 46;
+    item.width = 140;
+    item.left = right - item.width;
+    item.top = 58 + i * 42;
   });
-  return items;
+  return primary.concat(items);
 }
 function buttonAt(x, y) {
   var item = buttons().find(function (b) {
-    return b.enabled && x >= b.left && x < b.left + 96 && y >= b.top && y < b.top + 42;
+    return b.enabled && x >= b.left && x < b.left + b.width && y >= b.top && y < b.top + 38;
   });
   return item && item.id;
 }
 function drawBluetooth() {
-  ctx.font = '14px sans-serif';
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'center';
   buttons().forEach(function (b) {
-    ctx.fillStyle = '#273f3e';
-    ctx.fillRect(b.left, b.top, 96, 42);
-    ctx.fillStyle = b.enabled ? '#f7f2df' : '#a4b2ac';
-    ctx.fillText(b.label, b.left + 6, b.top + 27, 84);
+    var connect = b.id === 'connect' && !bluetooth.isRunning();
+    ctx.fillStyle = b.id === 'play' ? '#f9fc56' : connect ? '#9ce0b8' : '#241953';
+    ctx.fillRect(b.left, b.top, b.width, 38);
+    ctx.fillStyle = b.id === 'play' || connect ? '#211651' : b.enabled ? '#fff9ff' : '#c6b8ee';
+    ctx.fillText(b.label, b.left + b.width / 2, b.top + 24, b.width - 10);
   });
-  if (paddle.panel) return;
-  ctx.fillStyle = '#182c2c'; ctx.fillRect(12, height - 100, width - 24, 30);
-  ctx.fillStyle = '#f7f2df';
-  ctx.fillText(bluetoothStatus, 20, height - 80, width - 40);
+  if (!paddle.panel && !toolsOpen && (!started || pointerMode && !matchFinished)) {
+    ctx.fillStyle = '#dfd6fb';
+    ctx.fillText('滑动屏幕移动球拍', width / 2, height - insetBottom - 7);
+  }
+  if (paddle.panel || toolsOpen || bluetoothStatus === '等待连接') return;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#a5c2be';
+  ctx.fillText(bluetoothStatus, width - insetRight - 12, 69, Math.min(260, width - insetRight - 30));
 }
 function frame(now) {
   var elapsed = previous === undefined ? 0 : now - previous;
-  if (paddle.ready) game.tick(elapsed);
+  var ready = !paddle.panel && (pointerMode || paddle.ready);
+  if (foreground && ready) game.tick(elapsed);
   previous = now;
-  draw(width, height, game.view(), paddle.ready, paddle.panel);
+  var view = game.view();
+  matchFinished = view.phase === 'finished';
+  draw(width, height, view, ready, paddle.panel, insetLeft, started);
   drawBluetooth();
   requestAnimationFrame(frame);
 }

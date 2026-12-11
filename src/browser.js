@@ -3,18 +3,55 @@
   const canvas = document.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const sound = PingpongSound(() => new AudioContext());
-  const trainingOptions = {strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
-  let game = Pingpong.createGame(trainingOptions);
+  const gameOptions = {strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
+  let game = Pingpong.createGame(gameOptions);
   const draw = PingpongCanvas(ctx);
   const button = document.querySelector('#connect-paddle');
+  const tools = document.querySelector('#paddle-tools');
   const controls = document.querySelectorAll('#bluetooth [data-action]');
   const status = document.querySelector('#bluetooth [role="status"]');
+  const play = document.querySelector('#play-match');
+  const matchHint = document.querySelector('#match-hint');
+  const matchStatus = document.querySelector('#match-status');
   const paddle = createPaddleSession({
     get: key => localStorage.getItem(key),
     set: (key, value) => localStorage.setItem(key, value)
   }, PingpongMotionStorage.createRecorder('网页训练'));
-  let linkMessage = '等待连接', swings = 0;
+  let linkMessage = '等待连接';
   let width, height, previous;
+  let pointerMode = false, started = false;
+  let pointer = {x: 0, y: 0.235};
+
+  function movePointer(x, y) {
+    pointer = {x: Math.max(-0.88, Math.min(0.88, x)), y: Math.max(0.07, Math.min(0.62, y))};
+    game.pointAt(pointer.x, pointer.y);
+  }
+
+  play.addEventListener('click', () => {
+    sound.unlock();
+    game = Pingpong.createGame(gameOptions);
+    started = true;
+    pointerMode = !paddle.ready;
+    if (pointerMode) movePointer(0, 0.235);
+    canvas.focus();
+  });
+  function aimPointer(event) {
+    if (!pointerMode || event.pointerType !== 'mouse' && !event.buttons) return;
+    const bounds = canvas.getBoundingClientRect();
+    const point = draw.aimAt(event.clientX - bounds.left, event.clientY - bounds.top);
+    movePointer(point.x, point.y);
+  }
+  canvas.addEventListener('pointermove', aimPointer);
+  canvas.addEventListener('pointerdown', event => {
+    if (pointerMode) canvas.setPointerCapture(event.pointerId);
+    aimPointer(event);
+  });
+  canvas.addEventListener('keydown', event => {
+    const delta = {ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, 0.06], ArrowDown: [0, -0.06]}[event.key];
+    if (!pointerMode || !delta) return;
+    event.preventDefault();
+    movePointer(pointer.x + delta[0], pointer.y + delta[1]);
+  });
 
   function resize() {
     width = canvas.clientWidth;
@@ -35,7 +72,9 @@
       if (control.textContent !== text) control.textContent = text;
     }
     const panel = paddle.panel;
-    status.classList.toggle('sr-only', !!panel);
+    status.classList.toggle('sr-only', !!panel || linkMessage === '等待连接');
+    button.classList.toggle('btn-primary', !paddle.ready);
+    button.classList.toggle('btn-ghost', paddle.ready);
     const text = panel ? [panel.title, panel.detail, ...(panel.lines || [])].join('。') : linkMessage;
     if (status.textContent !== text) status.textContent = text;
   }
@@ -44,10 +83,20 @@
     control.addEventListener('click', () => {
       game.interruptSwing();
       paddle.act(control.dataset.action);
+      tools.open = false;
       refreshControls();
     });
   }
 
+  document.addEventListener('pointerdown', event => {
+    if (tools.open && !tools.contains(event.target)) tools.open = false;
+  });
+  tools.addEventListener('keydown', event => {
+    if (tools.open && event.key === 'Escape') {
+      tools.open = false;
+      tools.querySelector('summary').focus();
+    }
+  });
   window.addEventListener('pointerdown', sound.unlock, {once: true});
   button.addEventListener('click', sound.unlock);
   let deviceName = '';
@@ -64,11 +113,12 @@
       if (!motion) return;
       const wasReady = paddle.ready;
       paddle.receive(motion, now, packet, control => {
+        if (!paddle.ready) return;
+        if (pointerMode) game = Pingpong.createGame(gameOptions);
+        pointerMode = false;
+        started = true;
         if (control.aim) game.aim(control.aim);
-        if (!control.stroke) return;
-        const contact = game.swingWithResult(control.stroke);
-        linkMessage = control.stroke.action + ' · 累计挥拍 ' + ++swings + ' 次';
-        return contact;
+        if (control.stroke) return game.swingWithResult(control.stroke);
       });
       if (!wasReady && paddle.ready) linkMessage = deviceName + ' · ' + (paddle.notice || '可以开始');
       refreshControls();
@@ -78,16 +128,28 @@
       paddle.offline(keepProgress);
     },
     onManualConnect() {
-      swings = 0;
-      game = Pingpong.createGame(trainingOptions);
+      if (!pointerMode) {
+        game = Pingpong.createGame(gameOptions);
+        started = false;
+      }
     }
   });
 
   function frame(now) {
     const elapsed = previous === undefined ? 0 : now - previous;
-    if (paddle.ready) game.tick(elapsed);
+    const ready = !paddle.panel && (pointerMode || paddle.ready);
+    if (ready) game.tick(elapsed);
     previous = now;
-    draw(width, height, game.view(), paddle.ready, paddle.panel);
+    const view = game.view();
+    draw(width, height, view, ready, paddle.panel, 0, started);
+    const finished = view.phase === 'finished';
+    play.hidden = !!paddle.panel || (ready && !finished);
+    const action = finished ? '再来一局' : started ? '用鼠标或触屏开新局' : '开始对打';
+    if (play.textContent !== action) play.textContent = action;
+    matchHint.hidden = !!paddle.panel || (started && !(pointerMode && view.countdown));
+    const score = '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
+      (finished ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '');
+    if (matchStatus.textContent !== score) matchStatus.textContent = score;
     requestAnimationFrame(frame);
   }
   resize();
