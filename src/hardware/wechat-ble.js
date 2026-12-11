@@ -117,7 +117,7 @@ function createProbe(wx, render, now = Date.now) {
           if (timedOut) return;
           if (!frames++) emit('ready', '蓝牙已连接 · 等球靠近后挥拍');
           watchMotion();
-          onMotion(motion, t);
+          onMotion(motion, t, event.value);
           return;
         }
         if (!frames) first = t;

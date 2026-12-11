@@ -1,14 +1,19 @@
 'use strict';
 (function () {
-  const {decodeMotion, createPaddleControl, DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY} = PingpongSensor;
+  const {decodeMotion, DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY} = PingpongSensor;
   var canvas = document.querySelector('canvas');
   var ctx = canvas.getContext('2d');
   const sound = PingpongSound(() => new AudioContext());
   const trainingOptions = {strokeAgeMs: MAX_STROKE_AGE_MS, onContact: sound.contact};
   var game = Pingpong.createGame(trainingOptions);
   var draw = PingpongCanvas(ctx);
-  const button = document.querySelector('#bluetooth button');
+  const button = document.querySelector('#connect-paddle');
+  const controls = document.querySelectorAll('#bluetooth [data-action]');
   const status = document.querySelector('#bluetooth [role="status"]');
+  const paddle = createPaddleSession({
+    get: key => localStorage.getItem(key),
+    set: (key, value) => localStorage.setItem(key, value)
+  });
   const bluetooth = navigator.bluetooth;
   const deviceKey = 'pingpong.paddle-device';
   let knownDevice = null;
@@ -17,9 +22,7 @@
   let retryTimer = null;
   let retryDelay = 1500;
   let connection = null;
-  let ready = false;
-  let warmup = null;
-  let trackPaddle = createPaddleControl();
+  let linkMessage = '等待连接';
   let swings = 0;
   var width, height, previous;
   function resize() {
@@ -30,6 +33,33 @@
   }
   resize(); window.addEventListener('resize', resize);
 
+  function refreshControls() {
+    const actions = paddle.actions();
+    for (const control of controls) {
+      const label = actions[control.dataset.action];
+      control.disabled = !label;
+      control.hidden = !label && (control.dataset.action === 'replay' || control.dataset.action === 'reuse');
+      const text = label || control.dataset.label;
+      if (control.textContent !== text) control.textContent = text;
+    }
+    const panel = paddle.panel;
+    status.classList.toggle('sr-only', !!panel);
+    const text = panel ? [panel.title, panel.detail, ...(panel.lines || [])].join('。') : linkMessage;
+    if (status.textContent !== text) status.textContent = text;
+  }
+
+  function setMessage(message) {
+    linkMessage = message;
+    refreshControls();
+  }
+
+  for (const control of controls) {
+    control.addEventListener('click', function () {
+      paddle.act(control.dataset.action);
+      refreshControls();
+    });
+  }
+
   function rememberDevice(id) {
     try {
       if (id) localStorage.setItem(deviceKey, id);
@@ -39,7 +69,7 @@
 
   function retry(message) {
     if (!shouldConnect || suspended || !knownDevice) return;
-    status.textContent = message + ' 正在自动重连…';
+    setMessage(message + ' 正在自动重连…');
     button.textContent = '停止重连';
     retryTimer = setTimeout(() => {
       retryTimer = null;
@@ -52,21 +82,19 @@
     let device, stream, timer;
     connection = close;
     button.disabled = true;
-    if (!selected) status.textContent = '请选择蓝牙球拍…';
+    if (!selected) setMessage('请选择蓝牙球拍…');
 
     function close(message, reconnect = false) {
       if (connection !== close) return;
       connection = null;
-      ready = false;
-      warmup = null;
-      status.classList.remove('sr-only');
+      paddle.offline(reconnect || suspended);
       clearTimeout(timer);
       if (stream) stream.removeEventListener('characteristicvaluechanged', receive);
       if (device) {
         device.removeEventListener('gattserverdisconnected', disconnected);
         if (device.gatt.connected) device.gatt.disconnect();
       }
-      status.textContent = message;
+      setMessage(message);
       button.textContent = '连接蓝牙球拍';
       button.disabled = false;
       if (reconnect) retry(message);
@@ -87,24 +115,15 @@
       if (!motion) return;
       retryDelay = 1500;
       watchMotion();
-      const control = trackPaddle(motion, performance.now());
-      warmup = control.warmup;
-      if (control.aim) game.aim(control.aim);
-      if (warmup) {
-        const step = warmup.title + '。' + warmup.detail;
-        status.classList.add('sr-only');
-        if (status.textContent !== step) status.textContent = step;
-        return;
-      }
-      if (!ready) {
-        status.classList.remove('sr-only');
-        status.textContent = device.name + ' 已连接 · 可以开始';
-      }
-      ready = true;
-      if (control.stroke) {
+      const wasReady = paddle.ready;
+      const control = paddle.receive(motion, performance.now(), event.target.value);
+      if (control && control.aim) game.aim(control.aim);
+      if (!wasReady && paddle.ready) linkMessage = device.name + ' · ' + (paddle.notice || '可以开始');
+      if (control && control.stroke) {
         game.swing(control.stroke);
-        status.textContent = device.name + ' · 检测到挥拍 ' + ++swings + ' 次';
+        linkMessage = control.stroke.action + ' · 累计挥拍 ' + ++swings + ' 次';
       }
+      refreshControls();
     }
 
     try {
@@ -115,15 +134,16 @@
       if (connection !== close) return;
       device = chosen;
       knownDevice = device;
+      paddle.select(device.id, device.name);
       rememberDevice(device.id);
-      status.textContent = '正在连接 ' + device.name + '…';
+      setMessage('正在连接 ' + device.name + '…');
       const gatt = await device.gatt.connect();
       if (connection !== close) { gatt.disconnect(); return; }
       device.addEventListener('gattserverdisconnected', disconnected);
       const service = await gatt.getPrimaryService(BLE_SERVICE);
       stream = await service.getCharacteristic(BLE_NOTIFY);
       if (connection !== close) return;
-      status.textContent = '等待球拍数据…';
+      setMessage('等待球拍数据…');
       stream.addEventListener('characteristicvaluechanged', receive);
       await stream.startNotifications();
       if (connection !== close) return;
@@ -131,6 +151,7 @@
       button.textContent = '断开球拍';
       button.disabled = false;
     } catch (error) {
+      if (connection !== close) return;
       const permanent = error.name === 'SecurityError' || error.name === 'NotSupportedError' ||
         (device && device.gatt.connected && error.name === 'NotFoundError');
       if (permanent || !device) {
@@ -157,24 +178,26 @@
   }
 
   if (bluetooth) button.disabled = false;
-  else status.textContent = '当前浏览器不支持 Web Bluetooth，请使用 Chrome。';
+  else linkMessage = '当前浏览器不支持 Web Bluetooth，请使用 Chrome。';
+  refreshControls();
   button.addEventListener('click', function () {
     sound.unlock();
     if (connection || retryTimer !== null) {
       shouldConnect = false;
       rememberDevice(null);
+      knownDevice = null;
       clearTimeout(retryTimer);
       retryTimer = null;
       if (connection) connection('球拍已断开，训练暂停。');
       else {
+        paddle.offline(false);
         button.textContent = '连接蓝牙球拍';
-        status.textContent = '已停止自动重连';
+        setMessage('已停止自动重连');
       }
       return;
     }
     shouldConnect = true;
     retryDelay = 1500;
-    trackPaddle = createPaddleControl();
     swings = 0;
     game = Pingpong.createGame(trainingOptions);
     connect(knownDevice);
@@ -194,9 +217,9 @@
 
   function frame(now) {
     const elapsed = previous === undefined ? 0 : now - previous;
-    if (ready) game.tick(elapsed);
+    if (paddle.ready) game.tick(elapsed);
     previous = now;
-    draw(width, height, game.view(), ready, warmup, elapsed);
+    draw(width, height, game.view(), paddle.ready, paddle.panel, elapsed);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

@@ -5,23 +5,32 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111c22}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-#bluetooth{position:absolute;top:18px;right:20px;max-width:min(320px,calc(100% - 40px));text-align:right;color:#f7f3e6;font:14px sans-serif}
+#bluetooth{position:absolute;top:18px;right:20px;max-width:calc(100% - 40px);text-align:right;color:#f7f3e6;font:14px sans-serif}
+#paddle-controls{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 #bluetooth .btn{min-height:42px;padding:0 15px;border:1px solid #90b8a8;border-radius:5px;background:#21443f;color:inherit;font:inherit;cursor:pointer}
 #bluetooth .btn:hover:not(:disabled){background:#2e554d}
 #bluetooth .btn:focus-visible{outline:2px solid #f0dfb0;outline-offset:3px}
 #bluetooth .btn:disabled{opacity:.65}
 #bluetooth p{display:table;margin:7px 0 0 auto;padding:5px 7px;border-radius:3px;background:#111c22eb}
 #bluetooth .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:480px){#bluetooth{top:auto;bottom:82px}}
+@media (max-width:660px){#bluetooth{top:auto;bottom:76px}#bluetooth .btn{padding:0 10px}}
+@media (max-height:460px) and (min-width:481px){#bluetooth{top:10px;bottom:auto;max-width:calc(100% - 210px)}}
 </style></head>
 <body><canvas aria-label="第一视角乒乓球反应训练"></canvas>
 <div id="bluetooth">
-<button type="button" class="btn" disabled>连接蓝牙球拍</button>
+<div id="paddle-controls">
+<button id="connect-paddle" type="button" class="btn" disabled>连接蓝牙球拍</button>
+<button type="button" class="btn" data-action="calibrate" data-label="重新校准" disabled>重新校准</button>
+<button type="button" class="btn" data-action="reuse" data-label="沿用同名校准" hidden>沿用同名校准</button>
+<button type="button" class="btn" data-action="check" data-label="动作自检" disabled>动作自检</button>
+<button type="button" class="btn" data-action="replay" data-label="回放上次自检" hidden>回放上次自检</button>
+</div>
 <p role="status">等待连接</p>
 </div>
 <script src="./src/engine.js"></script>
 <script src="./src/canvas.js"></script>
 <script src="./src/hardware/wt9011dcl.js"></script>
+<script src="./src/hardware/paddle-session.js"></script>
 <script src="./src/sound.js"></script>
 <script src="./src/browser.js"></script>
 </body>

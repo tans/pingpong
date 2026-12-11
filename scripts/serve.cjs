@@ -8,6 +8,7 @@ const pages = Object.freeze({
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
   '/src/canvas.js': ['src/canvas.js', 'text/javascript'],
   '/src/hardware/wt9011dcl.js': ['src/hardware/wt9011dcl.js', 'text/javascript'],
+  '/src/hardware/paddle-session.js': ['src/hardware/paddle-session.js', 'text/javascript'],
   '/src/sound.js': ['src/sound.js', 'text/javascript'],
   '/src/browser.js': ['src/browser.js', 'text/javascript']
 });

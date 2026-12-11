@@ -50,10 +50,10 @@
       ctx.fill();
     }
 
-    function label(str, x, y, color, size, bold) {
+    function label(str, x, y, color, size, bold, maxWidth) {
       ctx.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
       ctx.fillStyle = color;
-      ctx.fillText(str, x, y);
+      ctx.fillText(str, x, y, maxWidth || Math.max(1, W - x - 12));
     }
 
     function room() {
@@ -148,7 +148,7 @@
       ctx.fill();
     }
 
-    function hud(view, ready, warmup) {
+    function hud(view, ready, panel) {
       ctx.fillStyle = linear(0, 112, '#101a20dc', '#101a2000');
       ctx.fillRect(0, 0, W, 112);
       ctx.fillStyle = linear(H - 108, H, '#121d2100', '#111b20ee');
@@ -156,25 +156,30 @@
       label('乒乓球反应训练', 20, 35, '#f7f3e6', 20, true);
       label(view.drill, 21, 61, '#cfdfd6', 14, false);
       label('命中 ' + view.hits + ' / ' + view.total + '    连击 ' + view.streak, 21, 83, '#e4e9dc', 13, false);
-      if (view.outcome) {
+      if (view.outcome && !panel) {
         var timing = view.timing === null ? '' : '   ' + (view.timing <= 0 ? '早 ' : '晚 ') + Math.abs(view.timing) + ' ms';
         label(view.outcome + timing, 21, H - 49, view.phase === 'return' ? '#b9e8c0' : '#f8e7ca', 19, true);
       }
       var hint = ready ? '球靠近时挥拍，转动拍面控制回球'
-        : warmup ? '热身完成后自动开始训练' : '连接球拍，朝向球台中央';
+        : panel ? panel.hint || '热身完成后自动开始训练' : '连接球拍，朝向球台中央';
       label(hint, 21, H - 22, '#e4e9dc', 13, false);
-      if (warmup) {
-        var panel = Math.min(W - 36, 365);
-        var left = (W - panel) / 2;
-        var top = Math.max(96, H * 0.25);
+      if (panel) {
+        var lines = panel.lines || (panel.meter ? [panel.meter] : []);
+        var boxWidth = Math.min(W - 36, 365);
+        var boxHeight = 66 + lines.length * 20;
+        var left = (W - boxWidth) / 2;
+        var top = Math.max(8, Math.min(Math.max(102, H * 0.25), H - boxHeight - 44));
         ctx.fillStyle = '#101c20ed';
-        ctx.fillRect(left, top, panel, 66);
-        label(warmup.title, left + 16, top + 26, '#f7f3e6', 18, true);
-        label(warmup.detail, left + 16, top + 49, '#cfdfd6', 14, false);
+        ctx.fillRect(left, top, boxWidth, boxHeight);
+        label(panel.title, left + 16, top + 26, '#f7f3e6', 18, true, boxWidth - 32);
+        label(panel.detail, left + 16, top + 49, '#cfdfd6', 14, false, boxWidth - 32);
+        lines.forEach(function (entry, i) {
+          label(entry, left + 16, top + 70 + i * 20, '#f7f3e6', 14, false, boxWidth - 32);
+        });
       }
     }
 
-    return function draw(width, height, view, ready, warmup, elapsed) {
+    return function draw(width, height, view, ready, panel, elapsed) {
       W = width;
       H = height;
       table = Math.min(W * 0.44, H * 0.70);
@@ -193,7 +198,7 @@
       displayedLift += (view.lift - displayedLift) * follow;
       paddle(displayedX, -0.22, 0.18 + displayedLift * 0.12, true, view.swing);
       if (ball && ball.depth < netDepth) drawBall(ball, radius);
-      hud(view, ready, warmup);
+      hud(view, ready, panel);
     };
   }
   return renderer;
