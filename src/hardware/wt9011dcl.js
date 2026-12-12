@@ -117,42 +117,12 @@
     return () => { stopped = true; clearTimeout(timer); };
   }
 
-  function isLegacyCalibration(record) {
-    return !!record && record.version === 1 && Array.isArray(record.samples) &&
-      record.samples.length === STROKE_ACTIONS.length && record.samples.every((sample, index) => {
-        if (!sample || sample.action !== STROKE_ACTIONS[index]) return false;
-        const axes = [sample.x, sample.y, sample.z];
-        return axes.every(n => Number.isFinite(n) && Math.abs(n) <= 2000) &&
-          Math.hypot(...axes) >= 75 && Number.isFinite(sample.sweep) && sample.sweep >= 9 && sample.sweep <= 2500;
-      });
-  }
-
-  function profileFor(sample) {
-    const speed = Math.hypot(sample.x, sample.y, sample.z);
-    return {sample, speed, minSpeed: clamp(speed * 0.66, 72, 440), minSweep: clamp(sample.sweep * 0.48, 7, 24)};
-  }
-
-  function closestProfile(profiles, gesture) {
-    let best = null;
-    let bestAlignment = -Infinity;
-    for (const profile of profiles) {
-      if (gesture.peak.speed < profile.minSpeed || gesture.sweep < profile.minSweep) continue;
-      const alignment = dot(profile.sample, gesture.peak) / (profile.speed * gesture.peak.speed);
-      if (alignment >= 0.55 && alignment > bestAlignment) {
-        best = profile;
-        bestAlignment = alignment;
-      }
-    }
-    return best;
-  }
-
-  function createPaddleControl(calibration) {
+  function createPaddleControl() {
     const pose = orientation.trackPose();
     let previous = null;
     let candidate = null;
     let armed = true;
     let lastSwing = -Infinity;
-    const profiles = isLegacyCalibration(calibration) ? calibration.samples.map(profileFor) : null;
 
     return function track(motion, now) {
       const {x, y, z} = motion.angularVelocityDps;
@@ -180,11 +150,9 @@
         }
         if (candidate) {
           const peak = candidate.peak;
-          const profile = profiles && closestProfile(profiles, candidate);
-          const detected = profiles ? !!profile : candidate.translated && peak.speed >= 75 && candidate.sweep >= 9;
-          if (detected && now - peak.time <= MAX_STROKE_AGE_MS) {
-            stroke = {...peak.aim, action: profile?.sample.action || '挥拍', ageMs: now - peak.time,
-              power: clamp((peak.speed / (profile?.speed || 240) - 0.6) / 0.8, 0, 1)};
+          if (candidate.translated && peak.speed >= 75 && candidate.sweep >= 9 && now - peak.time <= MAX_STROKE_AGE_MS) {
+            stroke = {...peak.aim, action: '挥拍', ageMs: now - peak.time,
+              power: clamp((peak.speed / 240 - 0.6) / 0.8, 0, 1)};
             armed = false;
             lastSwing = now;
             candidate = null;
@@ -197,6 +165,6 @@
   }
 
   return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl,
-    isLegacyCalibration, STROKE_ACTIONS,
+    STROKE_ACTIONS,
     DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });

@@ -26,6 +26,12 @@ Mac Chrome 已在独立测试页验证实际 BLE 收包。微信手机和投屏�
 
 同型号、同输出模式的模块使用相同的帧格式和单位。三轴读数跟随传感器外壳标示的轴向，因此传感器在球拍上的安装方向会影响同一挥拍的三轴分量。挥拍速度和扫过角度也因人而异。
 
-传感器平贴拍面、装有传感器的一面朝玩家。连接后自动建立参考，不需要任何校准动作。游戏与虚拟球拍共用三维姿态和短时位置估计。无外部定位时，去重力的加速度只用来估算短程移动，停稳后位置会逐渐回中。官方 Unity 示例也会把设备角度转换到模型坐标。[官方 Unity 示例](https://github.com/WITMOTION/WitBluetooth_BWT901BLE5_0/blob/9efaab0fdd6a06dc807bf80402e58aa91b431c6f/Unity_C%23/Android/Assets/Scenes/Bwt901ble5/UI/Scripts/Box.cs#L34-L53)
+传感器平贴拍面、装有传感器的一面朝玩家。连接后自动建立参考，不需要任何校准动作。游戏使用三维姿态和短时位置估计。无外部定位时，去重力的加速度只用来估算短程移动，停稳后位置会逐渐回中。官方 Unity 示例也会把设备角度转换到模型坐标。[官方 Unity 示例](https://github.com/WITMOTION/WitBluetooth_BWT901BLE5_0/blob/9efaab0fdd6a06dc807bf80402e58aa91b431c6f/Unity_C%23/Android/Assets/Scenes/Bwt901ble5/UI/Scripts/Box.cs#L34-L53)
 
 连续 3 秒没有有效运动帧时，比赛暂停并尝试重连原设备；恢复后自动继续。
+
+## 原厂 SDK 里可用的部分
+
+- [原厂 SDK 索引](https://wit-motion.yuque.com/wumwnr/ltst03/stpd3x5zp7075l8g)的手机示例可用来核对拆包和寄存器读写，Unity 示例可参考姿态坐标转换。浏览器和微信已有各自的 BLE 接入，不需要移植原生 SDK。
+- [蓝牙 5.0 协议说明](https://wit-motion.yuque.com/wumwnr/ltst03/vzgagcihb0yrg2t4)给出了 `55 61` 运动帧、`0x51` 四元数读取及回传频率配置。前两项已使用。下一步可在实体设备上试 50 Hz，再用设备检测页对比实际收包频率、帧间隔和挥拍漏采；协议列出的档位不等于该型号能稳定达到的 BLE 吞吐。本次不向设备写配置。
+- 设角度参考和 Z 轴归零只改变姿态基准，不提供屏幕坐标。型号手册的位移/速度模式同样不能当作外部绝对定位；若要球拍停在实体位置时仍保持准确画面位置，需要摄像头等外部参考。

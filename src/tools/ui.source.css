@@ -1,10 +1,9 @@
 @import "tailwindcss" source(none);
 @source "../../detect.html";
-@source "../../paddle.html";
 @source "../../history.html";
 @plugin "daisyui" {
   themes: dark --default;
-  include: properties, rootcolor, button, card, join, range, select, table;
+  include: properties, rootcolor, button, card, range, select, table;
 }
 
 :root[data-theme="dark"] {
@@ -117,11 +116,9 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
 .reading dt { font-size: .85rem; color: var(--tool-muted); }
 .reading dd { margin-top: .2rem; font-size: clamp(1.55rem, 3.2vw, 2.25rem); line-height: 1.2; font-weight: 720; }
 .reading small, .sensor-readings small { font-weight: 450; font-size: .8rem; color: var(--tool-muted); }
-.reading dd, .sensor-readings td, .angle-readings dd, output { font-variant-numeric: tabular-nums; }
+.reading dd, .sensor-readings td { font-variant-numeric: tabular-nums; }
 
-.detect-grid, .sim-grid { display: grid; gap: 16px; align-items: stretch; }
-.detect-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
-.sim-grid { grid-template-columns: minmax(0, 1fr) minmax(300px, .48fr); }
+.detect-grid { display: grid; gap: 16px; align-items: stretch; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
 .tool-panel { padding: clamp(15px, 2.2vw, 23px); }
 .panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
 .tool-panel h2 { font-size: 1.13rem; font-weight: 690; }
@@ -154,23 +151,11 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
   --racket-height: calc(var(--racket-width) * 1.57);
   position: relative;
   overflow: hidden;
-  min-height: 490px;
   border: 1px solid #35554f;
   border-radius: var(--radius-box);
   perspective: 850px;
   background: radial-gradient(ellipse at 50% 37%, #284b44 0%, #192f31 55%, #13252b 100%);
   isolation: isolate;
-}
-.paddle-stage[data-mode="manual"] { cursor: grab; touch-action: none; user-select: none; }
-.paddle-stage[data-mode="manual"]:active { cursor: grabbing; }
-.stage-floor {
-  position: absolute;
-  inset: 55% -50% -60%;
-  transform: perspective(370px) rotateX(62deg);
-  transform-origin: center 28%;
-  background: repeating-linear-gradient(0deg, transparent 0 43px, #8ac9aa37 44px 45px),
-              repeating-linear-gradient(90deg, transparent 0 43px, #8ac9aa37 44px 45px);
-  mask-image: linear-gradient(transparent 3%, black 34%, transparent 94%);
 }
 .stage-origin {
   position: absolute;
@@ -184,16 +169,6 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
   background: linear-gradient(transparent calc(50% - .5px), #9cceb137 calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
               linear-gradient(90deg, transparent calc(50% - .5px), #9cceb137 calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px));
 }
-.paddle-shadow {
-  position: absolute;
-  left: calc(50% - 67px);
-  top: 79%;
-  width: 134px;
-  height: 29px;
-  background: #081412d9;
-  filter: blur(11px);
-  border-radius: 50%;
-}
 .paddle-position {
   position: absolute;
   left: calc(50% - var(--racket-width) / 2);
@@ -206,7 +181,6 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
   height: var(--racket-height);
   transform-style: preserve-3d;
 }
-.paddle-stage[data-mode="sensor"] :is(.paddle-position, .paddle-shadow, .racket) { transition: transform 95ms linear; }
 .blade, .grip { position: absolute; }
 .blade {
   inset: 0 0 auto;
@@ -265,22 +239,6 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
   border-radius: .5rem;
   font-size: .78rem;
 }
-.sim-controls { gap: 18px; }
-.mode-buttons { width: 100%; display: flex; }
-.mode-buttons .btn { flex: 1; }
-.mode-buttons .btn-active { color: var(--color-primary); border-color: #80b59e; }
-.angle-readings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-block: 11px 18px; }
-.angle-readings > div { padding: 8px 7px; border-radius: .55rem; background: #111c2280; }
-.angle-readings dt { font-size: .76rem; color: var(--tool-muted); }
-.angle-readings dd { margin-top: .25rem; font-size: 1.04rem; }
-#sensor-controls .btn { margin-block: 12px; }
-.demo-actions { margin-block-end: 12px; }
-#manual-controls fieldset { display: grid; gap: 2px; margin-block-end: 11px; }
-#manual-controls fieldset:last-child { margin-bottom: 0; }
-#manual-controls legend { margin-block-end: 4px; font-size: .95rem; font-weight: 650; }
-#manual-controls label { display: flex; justify-content: space-between; gap: 8px; color: var(--tool-muted); font-size: .8rem; }
-#manual-controls .range { width: 100%; margin-block-end: .25rem; }
-
 .history-grid {
   display: grid;
   grid-template-columns: minmax(250px, .55fr) minmax(0, 1.45fr);
@@ -342,14 +300,5 @@ main.tool-wrap { padding-block: clamp(28px, 5vw, 54px) 44px; }
   .topbar nav { gap: clamp(8px, 2.5vw, 16px); }
   .topbar nav a { font-size: .81rem; }
   .detect-grid { grid-template-columns: minmax(0, 1fr); }
-  .sim-grid { display: block; --preview-height: clamp(260px, 42svh, 335px); }
-  .paddle-stage { min-height: var(--preview-height); }
-  .paddle-stage[data-mode="manual"] { position: sticky; z-index: 1; top: 8px; }
-  .sim-controls { margin-block-start: 16px; }
-  #manual-controls :is(button, input) { scroll-margin-top: calc(var(--preview-height) + 16px); }
   .check-panel { flex-wrap: wrap; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .paddle-stage[data-mode="sensor"] :is(.paddle-position, .paddle-shadow, .racket) { transition: none; }
 }

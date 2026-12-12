@@ -6,7 +6,6 @@ const pages = Object.freeze({
   '/': ['index.html', 'text/html'],
   '/index.html': ['index.html', 'text/html'],
   '/detect': ['detect.html', 'text/html'],
-  '/paddle': ['paddle.html', 'text/html'],
   '/history': ['history.html', 'text/html'],
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
   '/src/physics/vendor/cannon.js': ['src/physics/vendor/cannon.js', 'text/javascript'],
@@ -23,8 +22,7 @@ const pages = Object.freeze({
   '/src/tools/detect.js': ['src/tools/detect.js', 'text/javascript'],
   '/src/tools/motion-storage.js': ['src/tools/motion-storage.js', 'text/javascript'],
   '/src/tools/history.js': ['src/tools/history.js', 'text/javascript'],
-  '/src/tools/paddle-pose.js': ['src/tools/paddle-pose.js', 'text/javascript'],
-  '/src/tools/paddle-view.js': ['src/tools/paddle-view.js', 'text/javascript']
+  '/src/tools/paddle-pose.js': ['src/tools/paddle-pose.js', 'text/javascript']
 });
 const port = Number(process.env.PORT || 4173);
 http.createServer((req, res) => {

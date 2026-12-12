@@ -71,7 +71,7 @@
   function emptyMessage() {
     empty.hidden = [...entries.values()].some(entry => !entry.item.hidden);
     empty.textContent = onlyDifferences.checked && entries.size ? '当前加载的记录暂无差异条目。' :
-      '还没有动作记录。在训练、虚拟球拍或设备检测里连上球拍做一个动作后再查看。';
+      '还没有动作记录。在游戏或设备检测里连上球拍做一个动作后再查看。';
   }
 
   async function load(reset = false) {
@@ -128,12 +128,6 @@
       samples.length > 1 ? '拍面最大偏转 ' + Math.round(flip) + '°' : null,
       contact ? '相对触球速度 ' + contact.relativeSpeedMps.toFixed(2) + ' m/s' : null];
     byId('record-metrics').textContent = metrics.filter(Boolean).join(' · ');
-    const reference = byId('record-reference');
-    reference.hidden = !report.reference || !report.activeFrames;
-    if (!reference.hidden) {
-      const {action, difference, directionDeg} = report.reference;
-      reference.textContent = '对照「' + action + '」校准，峰值差 ' + signed(difference) + ' °/s，转动方向差 ' + Math.round(directionDeg) + '°。';
-    }
   }
 
   function select(entry) {

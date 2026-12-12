@@ -8,7 +8,6 @@
   const stepMs = 4000;
   const duration = steps.length * stepMs;
   const lastCheckKey = 'pingpong.last-motion-check.v1';
-  const bindingKey = id => 'pingpong.paddle-binding.' + id;
 
   // Store the notification bytes and original host timing. Replay goes through the game decoder.
   function packetBytes(packet) {
@@ -31,9 +30,8 @@
     });
   }
 
-  function evaluate(record, calibration) {
-    const legacy = sensor.isLegacyCalibration(calibration);
-    const track = sensor.createPaddleControl(calibration);
+  function evaluate(record) {
+    const track = sensor.createPaddleControl();
     const phases = steps.map(expected => ({expected, count: 0, detected: [], gap: false}));
     let previous = 0;
     function markGap(end) {
@@ -70,8 +68,7 @@
       else if (i === 0) outcome = '误触 ' + phase.detected.length + ' 次';
       else if (!phase.detected.length) outcome = '未识别';
       else if (phase.detected.length > 1) outcome = '触发 ' + phase.detected.length + ' 次';
-      else if (!legacy) outcome = '已触发挥拍';
-      else outcome = phase.detected[0].action === steps[i] ? '识别正确' : '识别为' + phase.detected[0].action;
+      else outcome = '已触发挥拍';
       return steps[i] + '　' + outcome;
     });
     return {phases, panel: {title: '动作自检结果', detail: record.name + ' · ' + frames.length + ' 帧 · ' + hz + ' Hz', lines,
@@ -85,15 +82,10 @@
     function write(key, value) {
       try { storage.set(key, JSON.stringify(value)); return true; } catch (_) { return false; }
     }
-    function boundProfile(id) {
-      const binding = read(bindingKey(id));
-      return typeof binding === 'string' && binding ? binding : id;
-    }
 
     let lastCheck = read(lastCheckKey);
     if (!validRecording(lastCheck)) lastCheck = null;
-    let lastCheckProfile = lastCheck && boundProfile(lastCheck.deviceId);
-    let deviceId = null, profileId = null, name = '', tracker = null;
+    let deviceId = null, name = '', tracker = null;
     let online = false, playing = false;
     let capture = null, panel = null, showingReport = false;
 
@@ -103,7 +95,6 @@
       recorder?.select(id, deviceName);
       deviceId = id;
       name = deviceName || '蓝牙球拍';
-      profileId = boundProfile(id);
       tracker = sensor.createPaddleControl();
       online = playing = showingReport = false;
       panel = null;
@@ -118,11 +109,11 @@
         panel = {title: '自检已中断', detail: '连接中断后可重新开始自检'};
       } else if (!showingReport) panel = null;
       if (keepProgress) tracker = sensor.createPaddleControl();
-      else deviceId = profileId = tracker = null;
+      else deviceId = tracker = null;
     }
 
     function actions() {
-      const canReplay = lastCheck && (!online || profileId === lastCheckProfile);
+      const canReplay = lastCheck && (!online || deviceId === lastCheck.deviceId);
       return {
         check: showingReport ? '关闭结果' : capture ? '取消自检' : online ? '动作自检' : '',
         replay: canReplay && !capture && !showingReport ? '回放上次自检' : ''
@@ -132,13 +123,13 @@
     function showResult(record) {
       showingReport = true;
       playing = false;
-      panel = evaluate(record, record.calibration).panel;
+      panel = evaluate(record).panel;
     }
 
     function concludeCapture(reachedMs, reason) {
       const {record} = capture;
       capture = null;
-      const {panel, phases} = evaluate(record, record.calibration);
+      const {panel, phases} = evaluate(record);
       recorder?.guided(record, phases, stepMs, reachedMs, reason);
       return panel;
     }
@@ -160,7 +151,7 @@
         panel = null;
       } else {
         recorder?.finish();
-        capture = {start: null, record: {version: 1, deviceId: profileId, name, at: Date.now(), frames: [], attitudes: []}};
+        capture = {start: null, record: {version: 1, deviceId, name, at: Date.now(), frames: [], attitudes: []}};
         panel = {title: '动作自检 1 / 5 · 静止', detail: '拍面正对屏幕，拍柄朝下，持稳 4 秒', hint: '自检时暂停发球'};
       }
     }
@@ -175,7 +166,6 @@
       if (elapsed >= duration + sensor.MAX_STROKE_AGE_MS) {
         panel = concludeCapture(duration, '');
         lastCheck = record;
-        lastCheckProfile = profileId;
         const stored = write(lastCheckKey, record);
         showingReport = true;
         if (!stored) panel.hint = '本次记录仅可在当前会话回放，本机存储不可用';

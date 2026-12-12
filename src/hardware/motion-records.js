@@ -67,9 +67,9 @@
 
     function finish(reason = '') {
       if (!clip) { recent = []; previousTime = null; return; }
-      const {firstTime, frames, events, at, type, expected, calibration, recognitionActive} = clip;
+      const {firstTime, frames, events, at, type, expected, recognitionActive} = clip;
       const durationMs = frames[frames.length - 1][0] - firstTime;
-      persist([newRecord(device, source, {at, type, expected, calibration, recognitionActive, reason, durationMs,
+      persist([newRecord(device, source, {at, type, expected, recognitionActive, reason, durationMs,
         frames: frames.map(([time, ...row]) => [time - firstTime, ...row]),
         events: events.map(event => ({...event, atMs: event.atMs - firstTime, triggerMs: event.triggerMs - firstTime}))})]);
       clip = null;
@@ -93,7 +93,7 @@
       if (active && !clip) {
         const firstTime = recent[0]?.[0] ?? row[0];
         clip = {firstTime, at: Math.round(wallTime() - (time - firstTime)), type: 'motion',
-          expected: details.expected || null, calibration: details.calibration || null,
+          expected: details.expected || null,
           recognitionActive: !!details.recognitionActive, frames: recent.slice(), events: [],
           activeUntil: time};
       }
@@ -101,10 +101,7 @@
         clip.frames.push(row);
         if (active) {
           clip.activeUntil = time;
-          if (details.recognitionActive) {
-            clip.recognitionActive = true;
-            clip.calibration ||= details.calibration;
-          }
+          clip.recognitionActive ||= !!details.recognitionActive;
         }
         if (details.stroke) clip.events.push(eventAt(details.stroke, details.game, time));
         if (time - clip.activeUntil >= QUIET_MS) {
@@ -129,7 +126,7 @@
           .map(([time, ...row]) => [time - start, ...row]);
         records.push(newRecord(device, source, {type: 'check', at: capture.at + start, group: capture.at,
           durationMs, frames, reason: durationMs < stepMs ? reason : '', expected: phase.expected,
-          calibration: capture.calibration, recognitionActive: phase.recognitionActive,
+          recognitionActive: phase.recognitionActive,
           events: phase.detected.map(stroke => eventAt(stroke, null, stroke.triggerMs - start))}));
       }
       persist(records);
@@ -161,32 +158,17 @@
     }
     gap = Math.max(gap, record.durationMs - (previous?.time || 0));
     const span = samples.length > 1 ? previous.time - samples[0].time : 0;
-    const refs = compare(record.calibration, peak);
-    const [nearest, next] = refs;
-    const guess = turnFrames >= 2 && nearest && nearest.similarity >= .65 &&
-      (!next || nearest.similarity - next.similarity >= .10) ? nearest.action : null;
     let estimate = '静止';
     if (!samples.length) estimate = '没有采到动作数据';
     else if (flip >= 130) estimate = '翻面';
-    else if (turnFrames) estimate = guess ? '接近' + guess : '球拍转动';
+    else if (turnFrames) estimate = '球拍转动';
     else if (activeFrames) estimate = '出现平移加速度';
-    const reference = refs.find(item => item.action === (record.actual || record.expected)) || nearest;
-    return {samples, peak, linearPeak, sweep, flip, estimate, guess, reference, activeFrames, gap,
+    return {samples, peak, linearPeak, sweep, flip, estimate, activeFrames, gap,
       hz: span > 0 ? (samples.length - 1) * 1000 / span : null};
   }
 
   function angle(cosine) {
     return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
-  }
-
-  function compare(calibration, peak) {
-    if (!peak?.speed || !sensor.isLegacyCalibration(calibration)) return [];
-    const {x, y, z} = peak.motion.angularVelocityDps;
-    return calibration.samples.map(sample => {
-      const speed = Math.hypot(sample.x, sample.y, sample.z);
-      const similarity = (x * sample.x + y * sample.y + z * sample.z) / (peak.speed * speed);
-      return {action: sample.action, speed, difference: peak.speed - speed, similarity, directionDeg: angle(similarity)};
-    }).sort((a, b) => b.similarity - a.similarity);
   }
 
   function differences(record, report) {
@@ -211,10 +193,7 @@
       if (!report.activeFrames && expected) notes.push('提示时段未采到明显动作');
       if (report.activeFrames) notes.push('当时未运行动作识别');
     }
-    if (event && !expected) {
-      if (report.estimate === '翻面') notes.push('采到翻面，识别为' + event.action);
-      else if (report.guess && report.guess !== event.action) notes.push('数据接近' + report.guess + '，识别为' + event.action);
-    }
+    if (event && !expected && report.estimate === '翻面') notes.push('采到翻面，识别为' + event.action);
     for (const {game} of record.events) {
       if (game && game.outcome !== '击中' && !notes.includes(game.outcome)) notes.push(game.outcome);
     }
