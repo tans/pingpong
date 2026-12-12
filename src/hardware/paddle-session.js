@@ -91,6 +91,8 @@
     let online = false, playing = false;
     let capture = null, panel = null, showingReport = false;
     let centering = null, centeredMotion = null, centerTimer, centerNotice = '', noticeUntil = 0;
+    let auto = null;
+    const newAuto = () => ({first:null,last:null,count:0});
 
     function endCenter(message, continuePlaying = online) {
       clearTimeout(centerTimer);
@@ -102,23 +104,30 @@
       noticeUntil = Date.now() + 3500;
     }
 
-    function centerFrame(motion, now) {
-      const c = centering;
-      if (!sensor.canCenter(motion)) { c.first = c.last = null; c.count = 0; return; }
+    function centerFrame(motion, now, automatic = false) {
+      const c = automatic ? auto : centering;
+      const g = motion.angularVelocityDps, a = motion.accelerationG;
+      const ready = sensor.canCenter(motion) && (!automatic ||
+        (Math.hypot(g.x, g.y, g.z) < 5 && Math.abs(Math.hypot(a.x,a.y,a.z)-1) < .07));
+      if (!ready) { c.first = c.last = null; c.count = 0; return; }
       if (c.last === null || now < c.last || now - c.last > 270) {
         c.first = c.last = now; c.count = 1; return;
       }
       if (now === c.last) return;
       c.last = now;
-      if (++c.count < 3 || now - c.first < 130) return;
+      if (++c.count < (automatic ? 6 : 3) || now - c.first < (automatic ? 750 : 130)) return;
       const next = {version: 1, recordedAt: Date.now(), eulerDeg: {...motion.eulerDeg}};
       if (motion.quaternion) next.quaternion = {...motion.quaternion};
       if (!sensor.validCenter(next)) delete next.quaternion;
-      if (!sensor.validCenter(next)) {endCenter('未校正 · 姿态数据无效'); return;}
+      if (!sensor.validCenter(next)) {if (automatic) auto = newAuto(); else endCenter('未校正 · 姿态数据无效'); return;}
       centeredMotion = next;
       tracker.center(centeredMotion);
       const saved = write(centerKey(), centeredMotion);
-      endCenter(saved ? '校正完成 · 已本机保存' : '校正完成 · 仅本次有效');
+      auto = null;
+      if (automatic) {
+        centerNotice = saved ? '已自动对齐 · 本机记住这支拍' : '已自动对齐 · 仅本次有效';
+        noticeUntil = Date.now() + 3500;
+      } else endCenter(saved ? '校正完成 · 已本机保存' : '校正完成 · 仅本次有效');
     }
 
     function resetTracker() {
@@ -136,6 +145,7 @@
       deviceId = id;
       const saved = read(centerKey());
       if (sensor.validCenter(saved)) centeredMotion = saved;
+      auto = centeredMotion ? null : newAuto();
       name = deviceName || '蓝牙球拍';
       resetTracker();
       online = playing = showingReport = false;
@@ -144,6 +154,7 @@
 
     function offline(keepProgress) {
       online = playing = false;
+      auto = centeredMotion ? null : newAuto();
       if (centering) endCenter('校正中断 · 球拍已断开', false);
       recorder?.finish('连接结束');
       if (capture) {
@@ -250,6 +261,7 @@
       if (centering) { centerFrame(motion, now); return null; }
       if (capture) { recordFrame(motion, now, packet); return null; }
       if (showingReport) { recorder?.feed(motion, now, packet); return null; }
+      if (auto) centerFrame(motion, now, true);
       const result = tracker(motion, now);
       playing = true;
       const game = onControl?.(result);
@@ -265,6 +277,7 @@
     return {select, offline, actions, act, receive, resetTracking,
       get ready() { return playing; }, get panel() { return panel; },
       get calibration() { return centeredMotion; },
-      get centerNotice() { return Date.now() < noticeUntil ? centerNotice : ''; }};
+      get centerNotice() { return Date.now() < noticeUntil && centerNotice ? centerNotice : online && auto ? '拍面正对屏幕、拍柄朝下，稳住即可自动对齐' : ''; }};
   };
 });
+
