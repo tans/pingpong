@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node scripts/serve.cjs",
+    "analyze:paddle": "node scripts/analyze-paddle.cjs",
     "build:tools": "tailwindcss -i src/tools/ui.source.css -o src/tools/ui.css --minify",
     "test": "node --test",
     "build:physics": "node scripts/build-physics.cjs"

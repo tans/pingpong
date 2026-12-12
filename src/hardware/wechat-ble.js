@@ -16,7 +16,7 @@ function selectStream(services, characteristics) {
 }
 
 function createProbe(wx, render, now = Date.now) {
-  let running = false, cancelled = false, cancelWait = null, selectedId = null;
+  let running = false, interruption = null, cancelWait = null, selectedId = null;
   const call = (name, args = {}) => new Promise((resolve, reject) => {
     if (typeof wx[name] !== 'function') { reject(new Error('当前微信环境不支持 ' + name)); return; }
     wx[name]({...args, success: resolve, fail: reject});
@@ -28,7 +28,13 @@ function createProbe(wx, render, now = Date.now) {
     cancelWait = done;
   });
   function emit(phase, message) { render({phase, message}); }
-  function check() { if (cancelled) throw new Error('已停止'); }
+  function end(reason, message, phase = 'error') {
+    if (interruption) return;
+    interruption = {phase, reason, message, at: now()};
+    if (cancelWait) cancelWait();
+    render(interruption);
+  }
+  function check() { if (interruption) throw new Error('已停止'); }
 
   async function scan(scanMs) {
     const found = new Map();
@@ -50,18 +56,15 @@ function createProbe(wx, render, now = Date.now) {
     return [...found.values()].sort((a,b) => (b.rssi || -110) - (a.rssi || -110));
   }
 
-  async function start({scanMs = 4500, receiveMs = 8000, onMotion, device, onDevice} = {}) {
+  async function start({scanMs = 4500, receiveMs = 8000, onMotion, onNotification, device, onDevice} = {}) {
     if (running) return null;
     running = true;
-    cancelled = false;
+    interruption = null;
     let opened = false, connected = false, onValue = null, onConnection = null, disconnected = false;
-    let motionTimer = null, stopQuaternion = null, timedOut = false;
+    let motionTimer = null, stopQuaternion = null;
     function watchMotion() {
       clearTimeout(motionTimer);
-      motionTimer = setTimeout(() => {
-        timedOut = true;
-        if (cancelWait) cancelWait();
-      }, MOTION_TIMEOUT_MS);
+      motionTimer = setTimeout(() => end('motion-timeout', '连续 3 秒未收到有效运动帧'), MOTION_TIMEOUT_MS);
     }
     try {
       for (const name of ['BluetoothDeviceFound', 'BLEConnectionStateChange', 'BLECharacteristicValueChange']) {
@@ -89,7 +92,7 @@ function createProbe(wx, render, now = Date.now) {
       onConnection = event => {
         if (event.deviceId !== selectedId || event.connected) return;
         disconnected = true;
-        if (cancelWait) cancelWait();
+        end('ble-disconnect', '蓝牙已断开');
       };
       wx.onBLEConnectionStateChange(onConnection);
       await call('createBLEConnection', {deviceId, timeout: 8000});
@@ -110,7 +113,6 @@ function createProbe(wx, render, now = Date.now) {
       const read = createNotificationReader((motion, t, packet) => {
         if (!motion) { invalid += 1; return; }
         if (onMotion) {
-          if (timedOut) return;
           if (!frames++) emit('ready', '蓝牙已连接 · 等球靠近后挥拍');
           watchMotion();
           onMotion(motion, t, packet);
@@ -123,16 +125,18 @@ function createProbe(wx, render, now = Date.now) {
         if (t - lastUpdate >= 250) { lastUpdate = t; render({phase:'sample', message:'静放球拍，正在收包…', ...report()}); }
       });
       onValue = event => {
-        if (cancelled || disconnected || event.deviceId !== deviceId ||
+        if (interruption || event.deviceId !== deviceId ||
           shortUuid(event.serviceId) !== 'ffe5' || shortUuid(event.characteristicId) !== 'ffe4') return;
-        read(event.value, now());
+        const time = now();
+        onNotification?.(event.value, time);
+        read(event.value, time);
       };
       wx.onBLECharacteristicValueChange(onValue);
       emit('sample', onMotion ? '等待球拍数据…' : '静放球拍，正在收包…');
       if (onMotion) watchMotion();
       await call('notifyBLECharacteristicValueChange', {deviceId, ...stream, state: true});
       check();
-      if (onMotion && !disconnected && !timedOut) {
+      if (onMotion) {
         const writer = characteristics.find(characteristic => shortUuid(characteristic.uuid) === 'ffe9' &&
           (characteristic.properties?.write || characteristic.properties?.writeDefault || characteristic.properties?.writeNoResponse));
         if (writer) {
@@ -143,16 +147,14 @@ function createProbe(wx, render, now = Date.now) {
           }));
         }
       }
-      if (!disconnected && !timedOut) await wait(onMotion ? undefined : receiveMs);
+      await wait(onMotion ? undefined : receiveMs);
       check();
-      if (disconnected) throw new Error('球拍已断开，请重新连接。');
-      if (timedOut) throw new Error('未收到球拍数据，请重新连接。');
       if (!frames) throw new Error('已订阅，但没有收到符合格式的 20 字节运动帧。');
       const data = report();
       render({phase:'done', message:'收包完成；请核对静止时约 1 g', ...data});
       return data;
     } catch (err) {
-      emit(cancelled ? 'stopped' : 'error', cancelled ? '球拍已断开，训练暂停。' : err.message || err.errMsg || '蓝牙连接失败');
+      end('connection-error', err.message || err.errMsg || '蓝牙连接失败');
       return null;
     } finally {
       clearTimeout(motionTimer);
@@ -165,10 +167,9 @@ function createProbe(wx, render, now = Date.now) {
       running = false;
     }
   }
-  function stop() {
+  function stop(reason = 'manual-stop') {
     if (!running) return;
-    cancelled = true;
-    if (cancelWait) cancelWait();
+    end(reason, reason === 'background' ? '小游戏切到后台' : '球拍已断开，训练暂停。', 'stopped');
   }
   return {start, stop, isRunning: () => running};
 }

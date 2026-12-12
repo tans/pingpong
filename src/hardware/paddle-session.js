@@ -204,7 +204,12 @@
       return result;
     }
 
-    return {select, offline, actions, act, receive,
+    function resetTracking() {
+      if (tracker) tracker = sensor.createPaddleControl();
+      recorder?.finish();
+    }
+
+    return {select, offline, actions, act, receive, resetTracking,
       get ready() { return playing; }, get panel() { return panel; }};
   };
 });

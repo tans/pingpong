@@ -30,7 +30,7 @@
   function signed(value) { return (value > 0 ? '+' : '') + Math.round(value); }
 
   function gameText(events) {
-    const results = events.filter(event => event.game).map(({game}) => game.outcome +
+    const results = events.filter(event => event.game).map(({game}) => game.drill + ' · ' + game.outcome +
       (Number.isFinite(game.timingMs) ? '（' + signed(game.timingMs) + ' ms）' : ''));
     return results.join('、') || '—';
   }

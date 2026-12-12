@@ -20,7 +20,7 @@
   }
 
   function bytesFromHex(hex) {
-    return Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
+    return Uint8Array.from(hex.match(/../g) || [], pair => parseInt(pair, 16));
   }
 
   function frameRow(packet, time, reply) {
@@ -221,5 +221,5 @@
     return value.records;
   }
 
-  return {createRecorder, analyze, differences, labels, bundle, readBundle};
+  return {createRecorder, analyze, differences, labels, bundle, readBundle, packetHex, bytesFromHex};
 });

@@ -11,6 +11,7 @@
   const controls = document.querySelectorAll('#bluetooth [data-action]');
   const status = document.querySelector('#bluetooth [role="status"]');
   const play = document.querySelector('#play-match');
+  const switchMode = document.querySelector('#switch-mode');
   const matchHint = document.querySelector('#match-hint');
   const matchStatus = document.querySelector('#match-status');
   const paddle = createPaddleSession({
@@ -19,7 +20,7 @@
   }, PingpongMotionStorage.createRecorder('网页训练'));
   let linkMessage = '等待连接';
   let width, height, previous;
-  let pointerMode = false, started = false;
+  let pointerMode = false, timingTraining = false, started = false;
   let pointer = {x: 0, y: 0.235};
 
   function movePointer(x, y) {
@@ -27,13 +28,20 @@
     game.pointAt(pointer.x, pointer.y);
   }
 
-  play.addEventListener('click', () => {
+  function startMatch(useTiming) {
     sound.unlock();
-    game = Pingpong.createGame(gameOptions);
+    timingTraining = useTiming;
+    game = Pingpong.createGame({...gameOptions, timingTraining});
     started = true;
     pointerMode = !paddle.ready;
     if (pointerMode) movePointer(0, 0.235);
+    tools.open = false;
     canvas.focus();
+  }
+
+  play.addEventListener('click', () => startMatch(paddle.ready && timingTraining));
+  switchMode.addEventListener('click', () => {
+    if (paddle.ready && !paddle.panel) startMatch(!timingTraining);
   });
   function aimPointer(event) {
     if (!pointerMode || event.pointerType !== 'mouse' && !event.buttons) return;
@@ -114,7 +122,10 @@
       const wasReady = paddle.ready;
       paddle.receive(motion, now, packet, control => {
         if (!paddle.ready) return;
-        if (pointerMode) game = Pingpong.createGame(gameOptions);
+        if (pointerMode) {
+          timingTraining = false;
+          game = Pingpong.createGame(gameOptions);
+        }
         pointerMode = false;
         started = true;
         if (control.aim) game.aim(control.aim);
@@ -129,6 +140,7 @@
     },
     onManualConnect() {
       if (!pointerMode) {
+        timingTraining = false;
         game = Pingpong.createGame(gameOptions);
         started = false;
       }
@@ -144,11 +156,15 @@
     draw(width, height, view, ready, paddle.panel, 0, started);
     const finished = view.phase === 'finished';
     play.hidden = !!paddle.panel || (ready && !finished);
+    switchMode.hidden = !!paddle.panel || !paddle.ready;
+    const mode = timingTraining ? '空间对打' : '时机训练';
+    if (switchMode.textContent !== mode) switchMode.textContent = mode;
     const action = finished ? '再来一局' : started ? '用鼠标或触屏开新局' : '开始对打';
     if (play.textContent !== action) play.textContent = action;
     matchHint.hidden = !!paddle.panel || (started && !(pointerMode && view.countdown));
     const score = '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
-      (finished ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '');
+      (finished ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +
+      (ready && view.strokeFeedback ? '，已识别 · ' + view.strokeFeedback : '');
     if (matchStatus.textContent !== score) matchStatus.textContent = score;
     requestAnimationFrame(frame);
   }

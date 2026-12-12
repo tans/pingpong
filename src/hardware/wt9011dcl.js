@@ -60,9 +60,10 @@
     let used = 0, latest = null, previousSpeed = 0;
     return function read(notification, time) {
       const view = packetView(notification);
+      let motionFrames = 0, quaternionFrames = 0, invalidFrames = 0;
       if (!view?.byteLength) {
         onFrame(null, time, notification);
-        return;
+        return [0, 0, 1];
       }
       let skipped = false;
       for (let i = 0; i < view.byteLength; i++) {
@@ -80,8 +81,12 @@
           const quaternion = decodeQuaternion(frame);
           if (quaternion) {
             latest = {quaternion, time, packet: frame.slice()};
+            quaternionFrames++;
             onQuaternion?.();
-          } else onFrame(null, time, frame.slice());
+          } else {
+            invalidFrames++;
+            onFrame(null, time, frame.slice());
+          }
           continue;
         }
 
@@ -97,9 +102,14 @@
           motion.attitudeReply = {packet: latest.packet, ageMs: age};
         }
         previousSpeed = speed;
+        motionFrames++;
         onFrame(motion, time, frame.slice());
       }
-      if (skipped) onFrame(null, time, notification);
+      if (skipped) {
+        invalidFrames++;
+        onFrame(null, time, notification);
+      }
+      return [motionFrames, quaternionFrames, invalidFrames];
     };
   }
 
