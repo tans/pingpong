@@ -30,3 +30,19 @@ test('screen control keeps its visible swing and returns to live BLE aim when re
   game.aim({offset: [0, 0, 0]});
   assert.deepEqual(center(game), before);
 });
+
+test('BLE paddle stays upright on small turns and switches faces only beyond edge-on', () => {
+  const g=createGame({countdownMs:0});
+  function aim(deg) {
+    const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    g.aim({offset:[0,0,0],rotation:[[c,0,s],[0,1,0],[-s,0,c]]});
+    return g.view().racket;
+  }
+  const flat=aim(0);
+  assert.deepEqual(aim(24),flat);
+  assert.equal(aim(100).frontVisible,true);
+  const back=aim(145);
+  assert.equal(back.frontVisible,false);
+  assert.deepEqual(aim(80),back);
+  assert.deepEqual(aim(55),flat);
+});
