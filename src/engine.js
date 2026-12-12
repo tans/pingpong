@@ -78,6 +78,7 @@
 
     function aim({offset, rotation}) {
       if (timingTraining) return;
+      if (pointer) animation = null;
       pointer = false;
       target = {position: paddlePosition(offset), rotation: playerRotation(rotation)};
     }
@@ -267,7 +268,7 @@
         pose: {position: stroke.offset ? paddlePosition(stroke.offset) : poseAtPeak.position,
           rotation: stroke.rotation ? playerRotation(stroke.rotation) : poseAtPeak.rotation},
         reached: false, behind: false};
-      animation = swing;
+      // Collision can rewind to the BLE peak; the visible paddle must keep tracking live aim.
       pending = swing;
 
       // BLE can report the peak after the contact. Recheck the elapsed steps with the original pose.
@@ -446,3 +447,4 @@
 
   return {createGame};
 });
+
