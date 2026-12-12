@@ -20,6 +20,14 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
     } catch (_) {}
   }
 
+  function rememberedDeviceId() {
+    try {
+      return localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
   function stopRetry() {
     clearTimeout(retryTimer);
     retryTimer = null;
@@ -135,18 +143,22 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
   }
 
   async function restore() {
-    if (!bluetooth?.getDevices) return;
+    if (!bluetooth) return;
+    const id = rememberedDeviceId();
+    if (!id) return;
+    let device;
     try {
-      const id = localStorage.getItem(key);
-      if (!id) return;
-      const devices = await bluetooth.getDevices();
-      if (wanted || connection || suspended || localStorage.getItem(key) !== id) return;
-      selected = devices.find(device => device.id === id);
-      if (selected) {
-        wanted = true;
-        connect();
-      }
+      const devices = await bluetooth.getDevices?.();
+      device = devices?.find(device => device.id === id);
     } catch (_) {}
+    if (wanted || connection || suspended || rememberedDeviceId() !== id) return;
+    if (!device) {
+      status('idle', '浏览器无法恢复上次的球拍授权，请重新选择球拍。');
+      return;
+    }
+    selected = device;
+    wanted = true;
+    connect();
   }
 
   button.addEventListener('click', () => {
@@ -174,7 +186,9 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
   });
   window.addEventListener('pageshow', event => {
     suspended = false;
-    if (event.persisted && wanted && selected && !connection) connect();
+    if (!event.persisted || connection) return;
+    if (wanted && selected) connect();
+    else restore();
   });
   status(bluetooth ? 'idle' : 'unsupported', bluetooth ? '等待连接' : '当前浏览器不支持 Web Bluetooth，请使用 Chrome。');
   restore();

@@ -1,6 +1,8 @@
 'use strict';
+const {spawn} = require('node:child_process');
 const http = require('node:http');
 const fs = require('node:fs');
+const {homedir} = require('node:os');
 const path = require('node:path');
 const pages = Object.freeze({
   '/': ['index.html', 'text/html'],
@@ -24,8 +26,15 @@ const pages = Object.freeze({
   '/src/tools/history.js': ['src/tools/history.js', 'text/javascript'],
   '/src/tools/paddle-pose.js': ['src/tools/paddle-pose.js', 'text/javascript']
 });
-const port = Number(process.env.PORT || 4173);
-http.createServer((req, res) => {
+const desktop = process.argv.includes('--desktop');
+if (desktop && process.platform !== 'darwin') {
+  console.error('桌面模式需要 macOS 和 Google Chrome。');
+  process.exit(1);
+}
+
+const host = '127.0.0.1';
+const port = Number(process.env.PORT || (desktop ? 4174 : 4173));
+const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   const file = Object.hasOwn(pages, url) ? pages[url] : null;
   if (!file || req.method !== 'GET') { res.writeHead(404).end('Not found'); return; }
@@ -33,4 +42,51 @@ http.createServer((req, res) => {
     if (error) { res.writeHead(500).end('Read failed'); return; }
     res.writeHead(200, {'Content-Type': file[1] + '; charset=utf-8'}).end(bytes);
   });
-}).listen(port, '127.0.0.1', () => console.log('Pingpong: http://127.0.0.1:' + port));
+});
+
+function openDesktop(url) {
+  const home = homedir();
+  const chrome = ['/Applications', path.join(home, 'Applications')]
+    .map(directory => path.join(directory, 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'))
+    .find(file => fs.existsSync(file));
+  if (!chrome) {
+    console.error('找不到 Google Chrome，请将它安装到「应用程序」。');
+    process.exitCode = 1;
+    server.close();
+    return;
+  }
+
+  const profile = path.join(home, 'Library', 'Application Support', 'Pingpong', 'Chrome');
+  const browser = spawn(chrome, [
+    '--user-data-dir=' + profile,
+    '--enable-features=WebBluetoothNewPermissionsBackend',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--app=' + url
+  ], {stdio: 'ignore'});
+
+  function quit() {
+    browser.kill();
+  }
+  process.once('SIGINT', quit);
+  process.once('SIGTERM', quit);
+  browser.once('error', error => {
+    console.error('无法启动 Google Chrome · ' + error.message);
+    process.exitCode = 1;
+  });
+  browser.once('close', code => {
+    process.off('SIGINT', quit);
+    process.off('SIGTERM', quit);
+    if (code && !process.exitCode) {
+      console.error('Google Chrome 已退出 · ' + code);
+      process.exitCode = 1;
+    }
+    server.close();
+  });
+}
+
+server.listen(port, host, () => {
+  const url = 'http://' + host + ':' + server.address().port;
+  console.log('Pingpong: ' + url);
+  if (desktop) openDesktop(url);
+});
