@@ -175,7 +175,7 @@
     play.textContent=started?'用鼠标或触屏继续':'开始对打';
     matchHint.hidden = !!paddle.panel || (started && !(pointerMode && view.countdown));
     const score = '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
-      (finished ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +
+      (view.phase === 'finished' ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +
       (ready && view.strokeFeedback ? '，已识别 · ' + view.strokeFeedback : '');
     if (matchStatus.textContent !== score) matchStatus.textContent = score;
     requestAnimationFrame(frame);
