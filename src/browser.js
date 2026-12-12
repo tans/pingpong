@@ -10,7 +10,6 @@
   const controls = document.querySelectorAll('#bluetooth [data-action]');
   const status = document.querySelector('#bluetooth [role="status"]');
   const play = document.querySelector('#play-match');
-  const switchMode = document.querySelector('#switch-mode');
   const matchHint = document.querySelector('#match-hint');
   const matchStatus = document.querySelector('#match-status');
   const paddle = createPaddleSession({
@@ -19,7 +18,7 @@
   }, PingpongMotionStorage.createRecorder('网页训练'));
   let linkMessage = '等待连接';
   let width, height, previous;
-  let pointerMode = false, timingTraining = false, started = false;
+  let pointerMode = false, started = false, restartAt = null;
   let pointer = {x: 0, y: 0.235};
 
   function movePointer(x, y) {
@@ -27,20 +26,30 @@
     game.pointAt(pointer.x, pointer.y);
   }
 
-  function startMatch(useTiming) {
+  function startMatch() {
     sound.unlock();
-    timingTraining = useTiming;
-    game = Pingpong.createGame({...gameOptions, beginner: timingTraining});
+    restartAt = null;
+    game = Pingpong.createGame(gameOptions);
     started = true;
     pointerMode = !paddle.ready;
     if (pointerMode) movePointer(0, 0.235);
     canvas.focus();
   }
 
-  play.addEventListener('click', () => startMatch(paddle.ready && timingTraining));
-  switchMode.addEventListener('click', () => {
-    if (paddle.ready && !paddle.panel) startMatch(!timingTraining);
-  });
+  play.addEventListener('click', startMatch);
+  const trace = PingpongLiveTrace({source:'browser',clock:()=>performance.now(),storage:{
+    get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)}});
+  const traceToggle=document.querySelector('#trace-toggle'), traceExport=document.querySelector('#trace-export');
+  traceToggle.onclick=()=>{
+    if(trace.active) trace.stop();
+    else trace.start({calibration:paddle.calibration});
+  };
+  traceExport.onclick=()=>{
+    const url=URL.createObjectURL(new Blob([trace.exportText()],{type:'application/json'}));
+    const link=document.createElement('a');link.href=url;link.download='pingpong-motion-live.json';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)trace.stop('background');});
   function aimPointer(event) {
     if (!pointerMode || event.pointerType !== 'mouse' && !event.buttons) return;
     const bounds = canvas.getBoundingClientRect();
@@ -88,6 +97,7 @@
   for (const control of controls) {
     control.addEventListener('click', () => {
       game.interruptSwing();
+      trace.event('calibration-button',{action:control.dataset.action});
       paddle.act(control.dataset.action);
       refreshControls();
     });
@@ -97,28 +107,34 @@
   button.addEventListener('click', sound.unlock);
   let deviceName = '';
   bindBrowserPaddle(button, {
-    onStatus(message) {
+    onStatus(message,phase) {
       linkMessage = message;
+      trace.event('ble-status',{phase});
       refreshControls();
     },
     onDevice(device) {
       deviceName = device.name || '蓝牙球拍';
       paddle.select(device.id, device.name);
     },
+    onNotification: trace.notification,
     onFrame(motion, now, packet) {
       if (!motion) return;
       const wasReady = paddle.ready;
-      paddle.receive(motion, now, packet, control => {
+      const before=paddle.calibration;
+      let result;
+      const control = paddle.receive(motion, now, packet, control => {
         if (!paddle.ready) return;
         if (pointerMode || !started) {
-          timingTraining = true;
-          game = Pingpong.createGame({...gameOptions, beginner: true});
+          restartAt = null;
+          game = Pingpong.createGame(gameOptions);
         }
         pointerMode = false;
         started = true;
         if (control.aim) game.aim(control.aim);
-        if (control.stroke) return game.swingWithResult(control.stroke);
+        if (control.stroke) return (result=game.swingWithResult(control.stroke));
       });
+      trace.motion(motion,now,control,result);
+      if (before !== paddle.calibration) trace.event('calibration-applied',{calibration:paddle.calibration});
       if (!wasReady && paddle.ready) linkMessage = deviceName + ' · 可以开始';
       refreshControls();
     },
@@ -128,7 +144,7 @@
     },
     onManualConnect() {
       if (!pointerMode) {
-        timingTraining = false;
+        restartAt = null;
         game = Pingpong.createGame(gameOptions);
         started = false;
       }
@@ -140,15 +156,23 @@
     const ready = !paddle.panel && (pointerMode || paddle.ready);
     if (ready) game.tick(elapsed);
     previous = now;
-    const view = game.view();
+    let view = game.view();
+    if (ready && view.phase === 'finished') {
+      if (restartAt===null) restartAt=now+1100;
+      if (now>=restartAt) {
+        game=Pingpong.createGame({...gameOptions,countdownMs:650});
+        if(pointerMode) game.pointAt(pointer.x,pointer.y);
+        restartAt=null; view=game.view(); trace.event('next-match');
+      }
+    }
+    trace.frame(now,view,{mode:pointerMode?'触控':'空间对打',connected:paddle.ready});
     draw(width, height, view, ready, paddle.panel, 0, started);
-    const finished = view.phase === 'finished';
-    play.hidden = !!paddle.panel || (ready && !finished);
-    switchMode.hidden = !!paddle.panel || !paddle.ready;
-    const mode = timingTraining ? '空间对打' : '新手训练';
-    if (switchMode.textContent !== mode) switchMode.textContent = mode;
-    const action = finished ? '再来一局' : started ? '用鼠标或触屏开新局' : '开始对打';
-    if (play.textContent !== action) play.textContent = action;
+    draw.trace(trace.overlay(now));
+    const traceLabel=trace.active?'停录':'运动记录';
+    if(traceToggle.textContent!==traceLabel)traceToggle.textContent=traceLabel;
+    traceExport.hidden=!trace.hasData;
+    play.hidden=!!paddle.panel || ready;
+    play.textContent=started?'用鼠标或触屏继续':'开始对打';
     matchHint.hidden = !!paddle.panel || (started && !(pointerMode && view.countdown));
     const score = '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
       (finished ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +

@@ -6,13 +6,13 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden}
 body{min-height:0;background:#b6aa97}
+#trace-controls{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(11px,env(safe-area-inset-bottom));display:grid;gap:4px;z-index:1}#trace-controls .btn{min-height:30px;padding:0 8px;font-size:11px;background:#243329;color:#c5efaf;border-color:#536849}#trace-controls [hidden]{display:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 #match-controls{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));inset-inline:12px;display:grid;justify-items:center;gap:6px;pointer-events:none;color:#f5e9d0;text-align:center;font-size:13px}
 #match-actions{display:flex;gap:8px}
 #match-actions .btn{pointer-events:auto;min-width:112px}
 #play-match{background:#f0d5a5;color:#2f2923;border:0}
-#switch-mode{background:#363630;color:#fff2d6;border:1px solid #a29377}
 #match-actions .btn:focus-visible{outline:2px solid #fff2d6;outline-offset:3px}
 #match-controls [hidden]{display:none}
 #match-hint{margin:0}
@@ -26,10 +26,10 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 #bluetooth .sr-only,#match-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style></head>
 <body><canvas tabindex="0" aria-label="第一视角人机乒乓球球台，方向键移动球拍"></canvas>
+<div id="trace-controls"><button type="button" class="btn" id="trace-export" hidden>导出记录</button><button type="button" class="btn" id="trace-toggle">运动记录</button></div>
 <div id="match-controls">
 <div id="match-actions">
 <button id="play-match" type="button" class="btn">开始对打</button>
-<button id="switch-mode" type="button" class="btn" hidden>新手训练</button>
 </div>
 <p id="match-hint">移动鼠标、滑动屏幕或按方向键接球</p>
 <p id="match-status" role="status" aria-atomic="true">你 0 比 0 电脑</p>
@@ -49,6 +49,7 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 <script src="./src/hardware/paddle-orientation.js"></script>
 <script src="./src/hardware/wt9011dcl.js"></script>
 <script src="./src/hardware/motion-records.js"></script>
+<script src="./src/hardware/live-trace.js"></script>
 <script src="./src/tools/motion-storage.js"></script>
 <script src="./src/hardware/browser-ble.js"></script>
 <script src="./src/hardware/paddle-session.js"></script>

@@ -16,6 +16,7 @@ const pages = Object.freeze({
   '/src/hardware/browser-ble.js': ['src/hardware/browser-ble.js', 'text/javascript'],
   '/src/hardware/paddle-session.js': ['src/hardware/paddle-session.js', 'text/javascript'],
   '/src/hardware/motion-records.js': ['src/hardware/motion-records.js', 'text/javascript'],
+  '/src/hardware/live-trace.js': ['src/hardware/live-trace.js', 'text/javascript'],
   '/src/sound.js': ['src/sound.js', 'text/javascript'],
   '/src/browser.js': ['src/browser.js', 'text/javascript'],
   '/src/tools/ui.css': ['src/tools/ui.css', 'text/css'],

@@ -63,7 +63,7 @@
     const history = [];
     const trail = [];
     const state = {
-      clock: 0, next: COUNTDOWN_MS, index: 0, phase: 'waiting', player: 0, opponent: 0, rally: 0,
+      clock: 0, next: options.countdownMs ?? COUNTDOWN_MS, index: 0, phase: 'waiting', player: 0, opponent: 0, rally: 0,
       winner: '', feedback: '', pointAt: 0, landed: false, net: false, loss: null, contact: null, bounce: null
     };
     let pending = null, animation = null, elapsed = 0, visualImpact = null;
