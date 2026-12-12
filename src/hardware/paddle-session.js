@@ -4,7 +4,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (sensor) {
   'use strict';
 
-  const steps = ['静止', ...sensor.WARMUP_ACTIONS];
+  const steps = ['静止', ...sensor.STROKE_ACTIONS];
   const stepMs = 4000;
   const duration = steps.length * stepMs;
   const lastCheckKey = 'pingpong.last-motion-check.v1';
@@ -34,7 +34,8 @@
   }
 
   function evaluate(record, calibration) {
-    const track = sensor.isCalibration(calibration) ? sensor.createPaddleControl(calibration) : null;
+    const legacy = sensor.isLegacyCalibration(calibration);
+    const track = (legacy || sensor.isCalibration(calibration)) ? sensor.createPaddleControl(calibration) : null;
     const phases = steps.map(expected => ({expected, count: 0, peak: 0, detected: [], gap: false}));
     let centeredAt = Infinity;
     let previous = 0;
@@ -80,6 +81,7 @@
       else if (i === 0) outcome = '误触 ' + phase.detected.length + ' 次';
       else if (!phase.detected.length) outcome = '未识别';
       else if (phase.detected.length > 1) outcome = '触发 ' + phase.detected.length + ' 次';
+      else if (!legacy) outcome = '已触发挥拍';
       else outcome = phase.detected[0].action === steps[i] ? '识别正确' : '识别为' + phase.detected[0].action;
       return steps[i] + '　' + outcome;
     });
@@ -110,7 +112,8 @@
     function resetTracker(saved) {
       tracker = sensor.createPaddleControl(saved);
       playing = false;
-      panel = {title: '球拍归中', detail: sensor.CENTER_PADDLE_HINT};
+      panel = saved ? {title: '球拍归中', detail: sensor.CENTER_PADDLE_HINT} :
+        {title: '球拍校准 · 0 / 10 圈', detail: sensor.CALIBRATION_HINT};
     }
 
     function select(id, deviceName) {
@@ -167,7 +170,7 @@
       const saved = profileId === lastCheckProfile && calibration ? calibration : read(profileKey(lastCheckProfile));
       showingReport = true;
       playing = false;
-      panel = evaluate(record, saved).panel;
+      panel = evaluate(record, sensor.isLegacyCalibration(record.calibration) ? record.calibration : saved).panel;
     }
 
     function concludeCapture(reachedMs, reason) {
@@ -216,7 +219,7 @@
       } else {
         recorder?.finish();
         capture = {start: null, record: {version: 1, deviceId: profileId, name, at: Date.now(), frames: [], attitudes: [], calibration}};
-        panel = {title: '动作自检 1 / 5 · 静止', detail: '拍柄朝下，传感器面朝自己，持稳 4 秒', hint: '自检时暂停发球'};
+        panel = {title: '动作自检 1 / 5 · 静止', detail: '拍面正对屏幕，拍柄朝下，持稳 4 秒', hint: '自检时暂停发球'};
       }
     }
 
@@ -252,7 +255,7 @@
       const {x, y, z} = motion.angularVelocityDps;
       const hz = elapsed ? ((record.frames.length - 1) * 1000 / elapsed).toFixed(1) : '—';
       panel = {title: '动作自检 ' + (index + 1) + ' / 5 · ' + steps[index],
-        detail: (index ? '按平时力度做一次，收拍停住' : '拍柄朝下，传感器面朝自己，保持静止') + ' · ' + remaining + ' 秒',
+        detail: (index ? '按平时力度做一次，收拍停住' : '拍面正对屏幕，拍柄朝下，保持静止') + ' · ' + remaining + ' 秒',
         meter: '收包 ' + hz + ' Hz　角速度 ' + Math.round(Math.hypot(x, y, z)) + ' °/s',
         hint: '自检时暂停发球'};
     }

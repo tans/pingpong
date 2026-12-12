@@ -20,8 +20,11 @@
   const MAX_GESTURE_MS = 650;
   const MAX_STROKE_AGE_MS = 180;
   const SWING_COOLDOWN_MS = 350;
-  const CENTER_PADDLE_HINT = '拍柄朝下，传感器面朝自己，持稳半秒';
-  const WARMUP_ACTIONS = Object.freeze(['正手挥拍', '反手挥拍', '正手削球', '反手削球']);
+  const CENTER_PADDLE_HINT = '拍面正对屏幕，拍柄朝下，持稳半秒';
+  const CALIBRATION_HINT = '拍面正对屏幕，保持同一方向慢慢转 10 圈';
+  const FULL_TURN = 2 * Math.PI;
+  const CALIBRATION_TURNS = 10;
+  const STROKE_ACTIONS = Object.freeze(['正手挥拍', '反手挥拍', '正手削球', '反手削球']);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
   const heading = (delta, range) => Math.sign(delta) * clamp((Math.abs(delta) - 3) / (range - 3), 0, 1);
@@ -134,9 +137,13 @@
   }
 
   function isCalibration(record) {
+    return record?.version === 2 && record.turns === CALIBRATION_TURNS;
+  }
+
+  function isLegacyCalibration(record) {
     return !!record && record.version === 1 && Array.isArray(record.samples) &&
-      record.samples.length === WARMUP_ACTIONS.length && record.samples.every((sample, index) => {
-        if (!sample || sample.action !== WARMUP_ACTIONS[index]) return false;
+      record.samples.length === STROKE_ACTIONS.length && record.samples.every((sample, index) => {
+        if (!sample || sample.action !== STROKE_ACTIONS[index]) return false;
         const axes = [sample.x, sample.y, sample.z];
         return axes.every(n => Number.isFinite(n) && Math.abs(n) <= 2000) &&
           Math.hypot(...axes) >= 75 && Number.isFinite(sample.sweep) && sample.sweep >= 9 && sample.sweep <= 2500;
@@ -169,18 +176,35 @@
     let candidate = null;
     let armed = true;
     let lastSwing = -Infinity;
-    let prompt = '做一次完整动作，收拍后停一下';
-    const profiles = isCalibration(calibration) ? calibration.samples.map(profileFor) : [];
+    const profiles = isLegacyCalibration(calibration) ? calibration.samples.map(profileFor) : null;
+    let calibrating = !profiles && !isCalibration(calibration);
+    let lastAngle = null;
+    let rotation = 0;
 
-    function finishWarmupGesture(gesture, now) {
-      if (gesture.peak.speed < 75 || gesture.sweep < 9) {
-        prompt = '这次动作太轻或太短，请再做一次';
-        return;
+    function countTurns(turn, interval) {
+      const normal = orientation.bladeNormal(turn);
+      if (!center && Math.abs(normal[2]) <= 0.35) center = orientation.referenceFor(turn);
+      const facing = center && center.inView(normal)[2] >= 0.9;
+      let angle = null;
+      if (facing) {
+        // The module's X axis traces the turn in the screen plane even across Euler wraparound.
+        const [x, y] = center.inView(turn.map(row => row[0]));
+        angle = Math.atan2(y, x);
+        if (lastAngle !== null && interval > 0 && interval <= 350) {
+          const delta = angle - lastAngle;
+          const step = Math.atan2(Math.sin(delta), Math.cos(delta));
+          if (Math.abs(step) <= Math.PI / 2) rotation += step;
+        }
       }
-      const {x, y, z} = gesture.peak;
-      profiles.push(profileFor({action: WARMUP_ACTIONS[profiles.length], x, y, z, sweep: gesture.sweep}));
-      lastSwing = now;
-      prompt = '做一次完整动作，收拍后停一下';
+      lastAngle = angle;
+      const turns = Math.floor((Math.abs(rotation) + 0.01) / FULL_TURN);
+      if (turns >= CALIBRATION_TURNS) {
+        calibrating = false;
+        armed = false;
+        return {aim: paddleAim(center, turn), calibration: {version: 2, turns: CALIBRATION_TURNS}};
+      }
+      return {warmup: {title: '球拍校准 · ' + turns + ' / ' + CALIBRATION_TURNS + ' 圈',
+        detail: CALIBRATION_HINT, hint: facing ? '像转方向盘一样转，不要翻面' : '请把拍面转回正对屏幕的位置'}};
     }
 
     return function track(motion, now) {
@@ -193,6 +217,10 @@
         candidate = null;
       }
       const sample = {x, y, z, speed, time: now};
+      if (calibrating) {
+        previous = sample;
+        return countTurns(turn, interval);
+      }
       if (!center) {
         const gravity = Math.hypot(accelerationG.x, accelerationG.y, accelerationG.z);
         if (speed > REST_DPS || gravity < 0.8 || gravity > 1.2) stillSince = null;
@@ -206,32 +234,26 @@
       sample.aim = aim;
       const aligned = previous && interval > 0 && interval <= MAX_FRAME_GAP_MS &&
         dot(previous, sample) >= 0.55 * previous.speed * speed;
-      const calibrating = profiles.length < WARMUP_ACTIONS.length;
       let stroke = null;
       if (speed <= REST_DPS) armed = true;
       if (!armed || now - lastSwing < SWING_COOLDOWN_MS) {
         candidate = null;
       } else {
-        if (candidate && (speed < ACTIVE_DPS || !aligned || now - candidate.start > MAX_GESTURE_MS)) {
-          if (calibrating) {
-            finishWarmupGesture(candidate, now);
-            armed = speed <= REST_DPS;
-          }
-          candidate = null;
-        }
-        if (speed >= ACTIVE_DPS && now - lastSwing >= SWING_COOLDOWN_MS && armed) {
+        if (candidate && (speed < ACTIVE_DPS || !aligned || now - candidate.start > MAX_GESTURE_MS)) candidate = null;
+        if (speed >= ACTIVE_DPS) {
           if (!candidate) candidate = {start: now, sweep: 0, peak: sample};
           else {
             candidate.sweep += (previous.speed + speed) * interval / 2000;
             if (speed > candidate.peak.speed) candidate.peak = sample;
           }
         }
-        if (!calibrating && candidate) {
+        if (candidate) {
           const peak = candidate.peak;
-          const profile = closestProfile(profiles, candidate);
-          if (profile && now - peak.time <= MAX_STROKE_AGE_MS) {
-            stroke = {...peak.aim, action: profile.sample.action, ageMs: now - peak.time,
-              power: clamp((peak.speed / profile.speed - 0.6) / 0.8, 0, 1)};
+          const profile = profiles && closestProfile(profiles, candidate);
+          const detected = profiles ? !!profile : peak.speed >= 75 && candidate.sweep >= 9;
+          if (detected && now - peak.time <= MAX_STROKE_AGE_MS) {
+            stroke = {...peak.aim, action: profile?.sample.action || '挥拍', ageMs: now - peak.time,
+              power: clamp((peak.speed / (profile?.speed || 240) - 0.6) / 0.8, 0, 1)};
             armed = false;
             lastSwing = now;
             candidate = null;
@@ -239,18 +261,11 @@
         }
       }
       previous = sample;
-      if (profiles.length < WARMUP_ACTIONS.length) {
-        const index = profiles.length;
-        return {aim, warmup: {expected: WARMUP_ACTIONS[index], title: '热身 ' + (index + 1) + ' / ' + WARMUP_ACTIONS.length + '  ·  ' + WARMUP_ACTIONS[index],
-          detail: candidate ? '继续完成动作，收拍后停一下' : prompt}};
-      }
-      if (calibrating) {
-        return {aim, stroke: null, calibration: {version: 1, samples: profiles.map(profile => profile.sample)}};
-      }
       return {aim, stroke};
     };
   }
 
-  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl, isCalibration, WARMUP_ACTIONS,
-    CENTER_PADDLE_HINT, DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
+  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl, isCalibration,
+    isLegacyCalibration, STROKE_ACTIONS, CALIBRATION_HINT, CENTER_PADDLE_HINT,
+    DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });

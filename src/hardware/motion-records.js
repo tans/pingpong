@@ -12,7 +12,7 @@
   const CLIP_MS = 3000;
   const FRAME_LIMIT = 5000;
   const bundleKind = 'pingpong-motion-records';
-  const labels = ['静止', ...sensor.WARMUP_ACTIONS, '翻面', '旋转', '平移', '其他'];
+  const labels = ['静止', ...sensor.STROKE_ACTIONS, '翻面', '旋转', '平移', '其他'];
 
   function packetHex(packet) {
     const bytes = ArrayBuffer.isView(packet) ? new Uint8Array(packet.buffer, packet.byteOffset, packet.byteLength) : new Uint8Array(packet);
@@ -180,7 +180,7 @@
   }
 
   function compare(calibration, peak) {
-    if (!peak?.speed || !sensor.isCalibration(calibration)) return [];
+    if (!peak?.speed || !sensor.isLegacyCalibration(calibration)) return [];
     const {x, y, z} = peak.motion.angularVelocityDps;
     return calibration.samples.map(sample => {
       const speed = Math.hypot(sample.x, sample.y, sample.z);
@@ -202,7 +202,7 @@
       else if (report.activeFrames) notes.push('静止时段采到了运动');
     } else if (record.recognitionActive) {
       if (record.events.length > 1 && record.type === 'check') notes.push('本轮触发了 ' + record.events.length + ' 次');
-      if (event && (record.actual || sensor.WARMUP_ACTIONS.includes(expected)) && event.action !== expected) {
+      if (event && event.action !== '挥拍' && (record.actual || sensor.STROKE_ACTIONS.includes(expected)) && event.action !== expected) {
         notes.push('识别动作与' + (record.actual ? '实际动作' : '提示') + '不同');
       }
       if (!event && report.activeFrames) notes.push('采到动作，未触发');
