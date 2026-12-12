@@ -24,13 +24,6 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 #bluetooth p{max-width:min(280px,calc(100vw - 32px));margin:6px 0 0 auto;text-align:right;color:#b2cbc4;line-height:1.35}
 #bluetooth [hidden]{display:none}
 #bluetooth .sr-only,#match-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#paddle-tools summary{list-style:none}
-#paddle-tools summary::-webkit-details-marker{display:none}
-#paddle-tools summary::after{content:"";width:6px;height:6px;margin:-4px 0 0 2px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
-#paddle-tools[open] summary::after{margin-top:2px;transform:rotate(225deg)}
-.tool-menu{position:absolute;z-index:1;right:0;top:46px;display:grid;gap:4px;min-width:162px;padding:7px;background:#10232a;border:1px solid #385550;border-radius:9px}
-.tool-menu nav{display:grid;gap:4px;margin-top:3px;padding-top:6px;border-top:1px solid #385550}
-.tool-menu .btn{justify-content:flex-start}
 </style></head>
 <body><canvas tabindex="0" aria-label="第一视角人机乒乓球球台，方向键移动球拍"></canvas>
 <div id="match-controls">
@@ -44,18 +37,7 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 <div id="bluetooth">
 <div class="connection-actions">
 <button id="connect-paddle" type="button" class="btn btn-primary" disabled>连接蓝牙球拍</button>
-<details id="paddle-tools">
-<summary class="btn btn-ghost">球拍工具</summary>
-<div class="tool-menu">
-<button type="button" class="btn btn-ghost" data-action="center" data-label="校正拍面" disabled>校正拍面</button>
-<button type="button" class="btn btn-ghost" data-action="check" data-label="动作自检" disabled>动作自检</button>
-<button type="button" class="btn btn-ghost" data-action="replay" data-label="回放上次自检" hidden>回放上次自检</button>
-<nav aria-label="球拍页面">
-<a class="btn btn-ghost" href="/detect">设备检测</a>
-<a class="btn btn-ghost" href="/history">动作记录</a>
-</nav>
-</div>
-</details>
+<button type="button" class="btn btn-ghost" data-action="center" data-label="校正拍面" hidden disabled>校正拍面</button>
 </div>
 <p role="status">等待连接</p>
 <p id="motion-storage-error" role="alert" hidden>动作记录无法保存，请检查浏览器存储。</p>

@@ -7,8 +7,6 @@ const path = require('node:path');
 const pages = Object.freeze({
   '/': ['index.html', 'text/html'],
   '/index.html': ['index.html', 'text/html'],
-  '/detect': ['detect.html', 'text/html'],
-  '/history': ['history.html', 'text/html'],
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
   '/src/physics/vendor/cannon.js': ['src/physics/vendor/cannon.js', 'text/javascript'],
   '/src/physics/court.js': ['src/physics/court.js', 'text/javascript'],
@@ -21,10 +19,7 @@ const pages = Object.freeze({
   '/src/sound.js': ['src/sound.js', 'text/javascript'],
   '/src/browser.js': ['src/browser.js', 'text/javascript'],
   '/src/tools/ui.css': ['src/tools/ui.css', 'text/css'],
-  '/src/tools/detect.js': ['src/tools/detect.js', 'text/javascript'],
-  '/src/tools/motion-storage.js': ['src/tools/motion-storage.js', 'text/javascript'],
-  '/src/tools/history.js': ['src/tools/history.js', 'text/javascript'],
-  '/src/tools/paddle-pose.js': ['src/tools/paddle-pose.js', 'text/javascript']
+  '/src/tools/motion-storage.js': ['src/tools/motion-storage.js', 'text/javascript']
 });
 const desktop = process.argv.includes('--desktop');
 if (desktop && process.platform !== 'darwin') {

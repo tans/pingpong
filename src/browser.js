@@ -7,7 +7,6 @@
   let game = Pingpong.createGame(gameOptions);
   const draw = PingpongCanvas(ctx);
   const button = document.querySelector('#connect-paddle');
-  const tools = document.querySelector('#paddle-tools');
   const controls = document.querySelectorAll('#bluetooth [data-action]');
   const status = document.querySelector('#bluetooth [role="status"]');
   const play = document.querySelector('#play-match');
@@ -35,7 +34,6 @@
     started = true;
     pointerMode = !paddle.ready;
     if (pointerMode) movePointer(0, 0.235);
-    tools.open = false;
     canvas.focus();
   }
 
@@ -75,7 +73,7 @@
     for (const control of controls) {
       const {action, label} = control.dataset;
       control.disabled = !actions[action];
-      control.hidden = !actions[action] && action === 'replay';
+      control.hidden = !actions[action];
       const text = actions[action] || label;
       if (control.textContent !== text) control.textContent = text;
     }
@@ -91,20 +89,10 @@
     control.addEventListener('click', () => {
       game.interruptSwing();
       paddle.act(control.dataset.action);
-      tools.open = false;
       refreshControls();
     });
   }
 
-  document.addEventListener('pointerdown', event => {
-    if (tools.open && !tools.contains(event.target)) tools.open = false;
-  });
-  tools.addEventListener('keydown', event => {
-    if (tools.open && event.key === 'Escape') {
-      tools.open = false;
-      tools.querySelector('summary').focus();
-    }
-  });
   window.addEventListener('pointerdown', sound.unlock, {once: true});
   button.addEventListener('click', sound.unlock);
   let deviceName = '';
