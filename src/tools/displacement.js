@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const $=id=>document.getElementById(id);
-  const {analyze,STILL_END,MOVE_END,END_MS}=PingpongDisplacement;
+  const {analyze,startIsStable,STILL_END,MOVE_END,END_MS}=PingpongDisplacement;
   const KEY='pingpong.displacement-trials.v1', labels={left:'向左',right:'向右',up:'向上',down:'向下',forward:'向屏幕',back:'远离屏幕'};
   const go=$('start-test'), dir=$('direction-test'), meter=$('progress-test'), report=$('result-test'), exportBtn=$('export-test');
   const status=$('connection-test'), cue=$('cue-test'), sub=$('sub-test'), count=$('count-test'), list=$('trials-test');
@@ -11,8 +11,8 @@
   function text(el,s){if(el.textContent!==s)el.textContent=s;}
   function controls(){go.disabled=!online||!!job;dir.disabled=!!job;exportBtn.disabled=!trials.length;}
   function summary(result){
-    if(!result.valid)return result.reason;
-    return (result.directionOK?'方向正确':'方向不符')+' · 沿目标方向 '+f(result.signedCm)+' cm · 距离误差 '+f(result.errorCm)+' cm';
+    if(!result.valid)return (result.observedDirection?'起步信号：'+labels[result.observedDirection]+' · ':'')+result.reason;
+    return (result.directionOK?'方向正确':'方向不符')+' · 沿目标方向 '+f(result.signedCm)+' cm（估算）';
   }
   function renderList(){
     const entries=trials.slice(-6).reverse().map(({direction,result})=>{const li=document.createElement('li');li.textContent=(labels[direction]||'—')+'：'+summary(result);return li;});
@@ -22,7 +22,7 @@
     if(!job)return;
     const {samples,direction}=job;job=null;
     const result=analyze(samples,direction,15);
-    if(reason){result.valid=false;result.reason=reason;}
+    if(reason){result.valid=false;result.reason=reason;delete result.observedDirection;}
     const entry={at:Date.now(),direction,expectedCm:15,frameClock:'host Bluetooth receive time',samples,result};
     trials.push(entry);trials=trials.slice(-12);
     let warning='';
@@ -33,12 +33,13 @@
       '末段静止输入的漂移估计 '+f(result.holdCm)+' cm（实际 '+f(result.holdSeconds)+' 秒）',
       '偏到其他轴 '+f(result.otherAxesCm)+' cm');
     report.replaceChildren(...rows.map(s=>{const p=document.createElement('p');p.textContent=s;return p;}));
-    text(cue,result.valid?'这一轮完成':'请重测');text(sub,'选下一方向，或重复同一个动作'+warning);text(count,'测试结果');
+    text(cue,result.valid||result.observedDirection?'这一轮完成':'未取得有效结果');text(sub,'选下一方向，或重复同一个动作'+warning);text(count,'测试结果');
     renderList();
   }
   go.onclick=()=>{
     if(!online||job)return;
-    job={t0:performance.now(),direction:dir.value,samples:[]};
+    const t0=performance.now();
+    job={t0,startedAt:t0,direction:dir.value,samples:[],armed:false};
     pending=true;meter.value=0;report.hidden=true;controls();
   };
   exportBtn.onclick=()=>{
@@ -61,13 +62,23 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)record('页面切到后台，请重测');});
   function frame(now){
     if(job){
+      if(!job.armed && now-job.t0>=STILL_END){
+        if(startIsStable(job.samples.filter(s=>s.t>=250&&s.t<STILL_END))){
+          job.armed=true;
+        }else if(now-job.startedAt>12000){
+          record('没有检测到稳定起点，保持拍柄朝下后再试');requestAnimationFrame(frame);return;
+        }else{
+          job.t0=now;job.samples=[];meter.value=0;
+          text(count,'1 / 3 · 起点');text(cue,'等球拍停稳');text(sub,'看到「开始移动」再挪动');pending=false;previous='baseline';
+        }
+      }
       const elapsed=Math.min(END_MS,now-job.t0), stage=elapsed<STILL_END?'baseline':elapsed<MOVE_END?'move':'hold';
       meter.value=Math.max(0,elapsed);
       if(previous!==stage||pending){
         previous=stage;pending=false;
         text(count,stage==='baseline'?'1 / 3 · 起点':stage==='move'?'2 / 3 · 移动':'3 / 3 · 终点');
         text(cue,stage==='baseline'?'先保持静止':stage==='move'?'开始移动 · '+labels[job.direction]:'停住，不要回中');
-        text(sub,stage==='move'?'沿直线移动 15 厘米，拍面不要转':'拍柄朝下，保持原方向');
+        text(sub,stage==='move'?'沿直线移动一小段，拍面尽量不转':'拍柄朝下，保持原方向');
       }
       if(now-job.t0>END_MS+45)record();
     }

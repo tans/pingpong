@@ -8,8 +8,8 @@ button,select{font:inherit;color:inherit;background:#fffaf0;border:1px solid #6b
 .stage{background:#233d34;color:#f7efd9;padding:18px;margin:15px 0;min-height:138px}.stage strong{font-size:clamp(23px,6vw,32px);display:block;margin:5px 0}.stage progress{width:100%;accent-color:#bde4a0}
 .result{padding:12px;background:#e4e9da;border-left:4px solid #52745b}.result p{margin:4px 0}.brief{color:#505c4f;font-size:13px}.trial{font-size:13px}.trial li{margin:.4em 0}a{color:#2d583b}:focus-visible{outline:2px solid #bc6445;outline-offset:2px}
 </style>
-<main><header><div class="kicker">PINGPONG / SENSOR LAB</div><h1>15 厘米位移测试</h1><p>只测平移，不打球。不用摄像头；结果和数据保存在本机。</p></header>
-<p>先关掉正在使用球拍的对打页。用尺子找两个相隔 <strong>15 厘米</strong>的点。持拍竖直，拍面正对屏幕，拍柄朝下；移动时保持拍面方向不变。</p>
+<main><header><div class="kicker">PINGPONG / SENSOR LAB</div><h1>球拍位移测试</h1><p>只测平移，不打球。不用摄像头；结果和数据保存在本机。</p></header>
+<p>先关掉正在使用球拍的对打页。先选方向，挪大约一掌宽即可；想核对厘米数，再用尺子做标记。持拍竖直，拍面正对屏幕，拍柄朝下；移动时保持拍面方向不变。</p>
 <div class="row"><button id="connect-test" disabled>连接蓝牙球拍</button><span id="connection-test" role="status">等待连接</span></div>
 <hr>
 <div class="row"><label for="direction-test">方向</label><select id="direction-test"><option value="left">向左</option><option value="right">向右</option><option value="up">向上</option><option value="down">向下</option><option value="forward">向屏幕</option><option value="back">远离屏幕</option></select>
@@ -18,11 +18,11 @@ button,select{font:inherit;color:inherit;background:#fffaf0;border:1px solid #6b
 <section class="result" id="result-test" hidden aria-live="polite"></section>
 <ul id="trials-test" class="trial"></ul>
 <div class="row"><button id="export-test" disabled>导出测试 JSON</button><a href="/">返回对打</a></div>
-<p class="brief">每次约 6 秒。先等「开始移动」再沿直线挪到标记处；看到「停住」后不要再动。可以先测左、右各三次。末段漂移估算只用于排查，不是摄像头测出来的真实误差。</p>
+<p class="brief">页面检测到拍子停稳后才提示移动。先等「开始移动」再沿直线挪到标记处；看到「停住」后不要再动。可以先测左、右各三次。末段漂移估算只用于排查，不是摄像头测出来的真实误差。</p>
 </main>
 <script src="/src/hardware/paddle-orientation.js"></script>
 <script src="/src/hardware/wt9011dcl.js"></script>
 <script src="/src/hardware/browser-ble.js"></script>
-<script src="/src/hardware/displacement.js"></script>
-<script src="/src/tools/displacement.js"></script>
+<script src="/src/hardware/displacement.js?v=ready-2"></script>
+<script src="/src/tools/displacement.js?v=ready-2"></script>
 </html>
