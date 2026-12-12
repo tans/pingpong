@@ -6,6 +6,10 @@ const {homedir} = require('node:os');
 const path = require('node:path');
 const pages = Object.freeze({
   '/': ['index.html', 'text/html'],
+  '/displacement': ['displacement.html', 'text/html'],
+  '/displacement/': ['displacement.html', 'text/html'],
+  '/src/hardware/displacement.js': ['src/hardware/displacement.js', 'text/javascript'],
+  '/src/tools/displacement.js': ['src/tools/displacement.js', 'text/javascript'],
   '/index.html': ['index.html', 'text/html'],
   '/src/engine.js': ['src/engine.js', 'text/javascript'],
   '/src/physics/vendor/cannon.js': ['src/physics/vendor/cannon.js', 'text/javascript'],
