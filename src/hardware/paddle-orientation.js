@@ -50,11 +50,12 @@
 
   function trackPose() {
     const limit = (n, max) => Math.max(-max, Math.min(n, max));
-    let reference, firstUpright, previous, quiet, velocity, position;
+    let reference, firstUpright, previous, moving, velocity, position, lastRotation;
 
     function resetMotion() {
       previous = null;
-      quiet = 0;
+      moving = false;
+      lastRotation = null;
       velocity = [0, 0, 0];
       position = [0, 0, 0];
     }
@@ -79,22 +80,33 @@
         firstUpright = upright;
         resetMotion();
       }
-      if (previous !== null && (time < previous || time - previous > 350)) resetMotion();
-      const dt = previous === null ? 0 : Math.min(time - previous, 200) / 1000;
+      const gap = previous === null ? 0 : time - previous;
+      const interrupted = gap < 0 || gap > 180;
+      if (interrupted) { velocity = [0,0,0]; moving = false; }
+      // Cap elapsed integration; a delayed notification cannot teleport the paddle.
+      const dt = interrupted ? 0 : Math.min(gap, 45) / 1000;
       previous = time;
       const {x, y, z} = motion.accelerationG;
       const [ax, ay, az] = apply(turn, [x, y, z]);
       const linear = reference.inView([ax, ay, az - 1]);
-      const moving = Math.hypot(...linear) >= 0.085;
-      quiet = moving ? 0 : quiet + dt;
-      // shortcut: IMU-only translation drifts; keep short offsets until an external position reference is available.
+      const linearG = Math.hypot(...linear);
+      moving = linearG >= (moving ? .09 : .14);
+      // This is a small, damped control offset, never an absolute tracker.
       for (let i = 0; i < position.length; i++) {
-        const before = velocity[i];
-        const force = moving && Math.abs(linear[i]) >= 0.05 ? limit(linear[i], 2) * 9.81 : 0;
-        velocity[i] = quiet >= 0.2 ? 0 : limit((before + force * dt) * Math.exp(-dt / 0.36), 1.6);
-        position[i] = limit((position[i] + (before + velocity[i]) * dt / 2) * Math.exp(-dt / 0.9), 0.32);
+        const component = linear[i];
+        const force = moving ? Math.sign(component) * Math.min(1.0, Math.max(0, Math.abs(component)-.08)) * 9.81 : 0;
+        velocity[i] = limit((velocity[i] + force * dt * (i===2 ? .50 : .82)) *
+          Math.exp(-dt / (moving ? .20 : .055)), .78);
+        position[i] = limit((position[i] + velocity[i]*dt) * Math.exp(-dt / .50), i===2 ? .11 : .17);
+        if (!moving && Math.abs(position[i]) < .006) position[i] = 0;
       }
-      return {rotation: reference.rotation(turn), offset: position.map(value => value / 0.32), linearG: Math.hypot(...linear)};
+      const rotation = reference.rotation(turn);
+      const g = motion.angularVelocityDps;
+      const still = !moving && g && Math.hypot(g.x,g.y,g.z) <= 14;
+      // Hold tiny idle angular deviations, but use the current frame on real turns.
+      const trace = lastRotation && rotation.reduce((sum,row,i)=>sum + row.reduce((v,a,j)=>v+a*lastRotation[i][j],0),0);
+      if (!still || !lastRotation || (trace-1)/2 < Math.cos(3*Math.PI/180)) lastRotation = rotation;
+      return {rotation:lastRotation, offset:position.map(value=>value/.32), linearG};
     }
 
     reset();

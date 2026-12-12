@@ -15,6 +15,7 @@
   const SWING_MS = 126;
   const RECOVERY_MS = 120;
   const TIMING_WINDOW_MS = 100;
+  const BEGINNER_WINDOW_MS = 145;
   const IDENTITY = [0, 0, 0, 1];
   const PITCH_SIN = Math.sin(0.05);
   const PITCH_COS = Math.cos(0.05);
@@ -34,7 +35,7 @@
   function swingPosition(swing, time) {
     const progress = clamp((time - swing.start) / SWING_MS, 0, 1);
     const {position} = swing.pose;
-    return [position[0], position[1], position[2] - swing.reach * smooth(progress)];
+    return [position[0] + (swing.side || 0) * .12 * smooth(progress), position[1], position[2] - swing.reach * smooth(progress)];
   }
 
   function swingDuring(swing, time) {
@@ -53,7 +54,10 @@
   function createGame(options = {}) {
     const strokeAgeMs = options.strokeAgeMs ?? 180;
     const onContact = options.onContact || function () {};
-    const timingTraining = !!options.timingTraining;
+    const beginner = !!options.beginner;
+    const timingTraining = beginner || !!options.timingTraining;
+    const timingWindow = beginner ? BEGINNER_WINDOW_MS : TIMING_WINDOW_MS;
+    let receiveSide = '';
     const court = createCourt();
     const replay = createCourt();
     const history = [];
@@ -100,7 +104,7 @@
     }
 
     function followAim() {
-      const response = 1 - Math.exp(-STEP_MS / 35);
+      const response = 1 - Math.exp(-STEP_MS / 22);
       readyPose.position[0] += (target.position[0] - readyPose.position[0]) * response;
       readyPose.position[1] += (target.position[1] - readyPose.position[1]) * response;
       readyPose.position[2] += (target.position[2] - readyPose.position[2]) * response;
@@ -155,11 +159,13 @@
       state.loss = null;
       history.length = 0;
       timingBall = timingStroke = null;
+      receiveSide = '';
       if (phase === 'flight' && !pointer) {
         const receive = arrival();
         state.idealAt = receive ? time + receive.time : null;
         if (timingTraining && receive) {
           const [x, y] = receive.position;
+          if (beginner) receiveSide = x < -.12 ? 'left' : x > .12 ? 'right' : 'center';
           target = {position: [x, y, HOME_Z], rotation: playerRotation()};
         }
       } else state.idealAt = null;
@@ -218,8 +224,9 @@
         trail.length = 0;
         if (state.bounce?.time > time) state.bounce = null;
       }
-      animation = {start: time, end: time + SWING_MS, reach: 0.19,
-        pose: {position: [ball.position[0], ball.position[1], HOME_Z], rotation: playerRotation()}};
+      const side = beginner ? (receiveSide === 'left' ? 1 : receiveSide === 'right' ? -1 : 0) : 0;
+      animation = {start: time, end: time + SWING_MS, reach: 0.19, side,
+        pose: {position: [ball.position[0] - side * .065, ball.position[1], HOME_Z], rotation: playerRotation()}};
       strokeOutcome(result, '击中');
       arcadeReturn(-1, 0, time, court.velocity.length());
       for (let step = time; step + STEP_MS / 2 < state.clock && state.phase === 'return'; step += STEP_MS) {
@@ -228,13 +235,13 @@
     }
 
     function timeStroke(peak) {
-      const result = {drill: '时机训练', outcome: '来球间隔', timingMs: null};
+      const result = {drill: beginner ? '新手训练' : '时机训练', outcome: '来球间隔', timingMs: null};
       if (state.phase !== 'flight' || state.idealAt === null) return result;
       if (timingStroke) { result.outcome = '本球已挥拍'; return result; }
       const delta = peak - state.idealAt;
       result.timingMs = Math.round(delta);
-      if (delta < -TIMING_WINDOW_MS) strokeOutcome(result, '过早');
-      else if (delta > TIMING_WINDOW_MS) strokeOutcome(result, '过晚');
+      if (delta < -timingWindow) strokeOutcome(result, '过早');
+      else if (delta > timingWindow) strokeOutcome(result, '过晚');
       else if (timingBall) returnOnTime(result);
       else if (state.loss) strokeOutcome(result, '未到接球区');
       else {
@@ -382,7 +389,7 @@
         settle(state.landed ? sending : receiving, state.landed ? '漏接' : state.net ? '回球下网' : '出界', end);
       }
       const holding = !pointer && state.phase === 'flight' && state.landed && state.loss &&
-        (timingTraining ? timingBall && end < timingBall.time + TIMING_WINDOW_MS + strokeAgeMs :
+        (timingTraining ? timingBall && end < timingBall.time + timingWindow + strokeAgeMs :
           pending || end < state.loss.time + strokeAgeMs);
       if (state.loss && !holding) award(end);
       if (!timingTraining && !pointer && state.phase === 'flight') remember(end);
@@ -429,7 +436,7 @@
         bounce: bounceAge < 190 ? {position: state.bounce.position, progress: bounceAge / 190} : null,
         player: state.player, opponentScore: state.opponent, rally: state.rally, winner: state.winner,
         pointAge: state.clock - state.pointAt, feedback: state.feedback, contact: state.contact,
-        timingTraining, strokeFeedback: strokeFeedback?.until > state.clock ? strokeFeedback.outcome : '',
+        timingTraining, beginner, receiveSide, strokeFeedback: strokeFeedback?.until > state.clock ? strokeFeedback.outcome : '',
         countdown: state.phase === 'waiting' ? Math.ceil((state.next - state.clock) / 1000) : 0,
         aimDepth: (COURT.halfLength - HOME_Z) / (2 * COURT.halfLength)};
     }

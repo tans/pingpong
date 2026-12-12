@@ -31,7 +31,7 @@
   function startMatch(useTiming) {
     sound.unlock();
     timingTraining = useTiming;
-    game = Pingpong.createGame({...gameOptions, timingTraining});
+    game = Pingpong.createGame({...gameOptions, beginner: timingTraining});
     started = true;
     pointerMode = !paddle.ready;
     if (pointerMode) movePointer(0, 0.235);
@@ -122,9 +122,9 @@
       const wasReady = paddle.ready;
       paddle.receive(motion, now, packet, control => {
         if (!paddle.ready) return;
-        if (pointerMode) {
-          timingTraining = false;
-          game = Pingpong.createGame(gameOptions);
+        if (pointerMode || !started) {
+          timingTraining = true;
+          game = Pingpong.createGame({...gameOptions, beginner: true});
         }
         pointerMode = false;
         started = true;
@@ -157,7 +157,7 @@
     const finished = view.phase === 'finished';
     play.hidden = !!paddle.panel || (ready && !finished);
     switchMode.hidden = !!paddle.panel || !paddle.ready;
-    const mode = timingTraining ? '空间对打' : '时机训练';
+    const mode = timingTraining ? '空间对打' : '新手训练';
     if (switchMode.textContent !== mode) switchMode.textContent = mode;
     const action = finished ? '再来一局' : started ? '用鼠标或触屏开新局' : '开始对打';
     if (play.textContent !== action) play.textContent = action;
