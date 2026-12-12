@@ -361,6 +361,15 @@
       ctx.restore();
       hud(view, ready, panel, inset, started);
     }
+    draw.trace = function (overlay, inset = 0) {
+      if (!overlay) return;
+      const x = inset + 10, y = Math.min(155, height * .27), row = 14;
+      ctx.save();
+      ctx.fillStyle = 'rgba(16,32,20,.50)';
+      ctx.fillRect(x, y, Math.min(252, width-x-8), overlay.lines.length*row+12);
+      overlay.lines.forEach((text,i) => label(text,x+8,y+17+i*row,'#9eff64dd',10,550,'left',Math.min(236,width-x-24)));
+      ctx.restore();
+    };
     draw.aimAt = function (x, y) {
       if (!table) return {x: 0, y: 0.235};
       const scale = table * perspective(aimDepth);

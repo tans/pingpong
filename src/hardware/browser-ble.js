@@ -1,6 +1,6 @@
 'use strict';
 
-window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOffline, onManualConnect, onQuaternion}) {
+window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion}) {
   const {createNotificationReader, pollQuaternion, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE, MOTION_TIMEOUT_MS} = PingpongSensor;
   const bluetooth = navigator.bluetooth;
   const key = 'pingpong.paddle-device';
@@ -85,7 +85,9 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onFrame, onOff
 
     function receive(event) {
       if (connection !== session) return;
-      read(event.target.value, performance.now());
+      const now = performance.now();
+      onNotification?.(event.target.value, now);
+      read(event.target.value, now);
     }
 
     async function readAttitude(service) {
