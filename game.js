@@ -147,9 +147,9 @@ async function connectBluetooth() {
       var wasReady = paddle.ready;
       paddle.receive(motion, now, packet, function (control) {
         if (!paddle.ready) return;
-        if (pointerMode) {
-          timingTraining = false;
-          game = Pingpong.createGame(gameOptions);
+        if (pointerMode || !started) {
+          timingTraining = true;
+          game = Pingpong.createGame({...gameOptions, beginner: true});
         }
         pointerMode = false;
         started = true;
@@ -191,7 +191,7 @@ function startMatch(useTiming) {
   toolsOpen = false;
   sound.unlock();
   timingTraining = useTiming;
-  game = Pingpong.createGame({...gameOptions, timingTraining});
+  game = Pingpong.createGame({...gameOptions, beginner: timingTraining});
   started = true;
   matchFinished = false;
   pointerMode = !paddle.ready;
@@ -288,7 +288,7 @@ function buttons() {
       primary.push({id: 'play', label: matchFinished ? '再来一局' : started ? '用触屏开新局' : '开始对打',
         enabled: true, left: (width - 132) / 2 - (mode ? 58 : 0), top: height - insetBottom - 59, width: 132});
     }
-    if (mode) primary.push({id: 'mode', label: timingTraining ? '空间对打' : '时机训练', enabled: true,
+    if (mode) primary.push({id: 'mode', label: timingTraining ? '空间对打' : '新手训练', enabled: true,
       left: (width - 108) / 2 + (matchFinished ? 70 : 0), top: height - insetBottom - 59, width: 108});
     return primary;
   }
