@@ -61,7 +61,7 @@
       clock: 0, next: COUNTDOWN_MS, index: 0, phase: 'waiting', player: 0, opponent: 0, rally: 0,
       winner: '', feedback: '', pointAt: 0, landed: false, net: false, loss: null, contact: null, bounce: null
     };
-    let pending = null, animation = null, elapsed = 0;
+    let pending = null, animation = null, elapsed = 0, visualImpact = null;
     let timingBall = null, timingStroke = null, strokeFeedback = null;
     const readyPose = {position: [0, HOME_Y, HOME_Z], rotation: playerRotation()};
     const otherPose = {position: [0, HOME_Y, OPPONENT_HOME_Z], rotation: IDENTITY};
@@ -86,6 +86,7 @@
 
     function arcadeReturn(direction, x, time, impact, historical = false) {
       const {position} = court;
+      if (direction < 0 && !historical) visualImpact = {position: viewPosition(position.toArray()), time: state.clock};
       // Arcade contacts aim for a bounce on the far half; the physics court still decides whether it lands.
       const speed = Math.min(5.85, 4.65 + state.rally * 0.14);
       const distance = Math.abs(direction * 0.74 - position.z);
@@ -168,6 +169,7 @@
       state.serveAt = time;
       state.rally = 0;
       state.contact = null;
+      visualImpact = null;
       state.bounce = null;
       state.winner = '';
       state.feedback = '';
@@ -187,6 +189,7 @@
     function hit(swing, contact, time, historical) {
       const impact = Math.round(contact.impact * 100) / 100;
       strokeOutcome(swing.result, '击中');
+      visualImpact = {position: viewPosition(contact.position), time: state.clock};
       swing.result.contact = state.contact = {surface: '拍面',
         positionMeters: contact.position.map(value => Math.round(value * 1000) / 1000),
         relativeSpeedMps: impact, afterServeMs: Math.round(time - state.serveAt), historical};
@@ -420,6 +423,8 @@
       const bounceAge = state.bounce ? state.clock - state.bounce.time : Infinity;
       return {phase: state.phase, ball, trail: inPlay ? trail : [],
         racket: bladeOutline(pose.position, pose.rotation), opponent: bladeOutline(otherPose.position, otherPose.rotation),
+        impact: visualImpact && inPlay && state.clock - visualImpact.time < 205
+          ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
         bounce: bounceAge < 190 ? {position: state.bounce.position, progress: bounceAge / 190} : null,
         player: state.player, opponentScore: state.opponent, rally: state.rally, winner: state.winner,
         pointAge: state.clock - state.pointAt, feedback: state.feedback, contact: state.contact,

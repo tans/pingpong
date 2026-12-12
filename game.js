@@ -317,13 +317,13 @@ function drawBluetooth(panel) {
   ctx.textAlign = 'center';
   buttons().forEach(function (b) {
     var connect = b.id === 'connect' && !bluetooth.isRunning();
-    ctx.fillStyle = b.id === 'play' ? '#f9fc56' : connect ? '#9ce0b8' : '#241953';
+    ctx.fillStyle = b.id === 'play' ? '#f0d5a5' : connect ? '#9ce0b8' : '#363630';
     ctx.fillRect(b.left, b.top, b.width, 38);
-    ctx.fillStyle = b.id === 'play' || connect ? '#211651' : b.enabled ? '#fff9ff' : '#c6b8ee';
+    ctx.fillStyle = b.id === 'play' || connect ? '#2f2923' : b.enabled ? '#fff2d6' : '#c6b8ee';
     ctx.fillText(b.label, b.left + b.width / 2, b.top + 24, b.width - 10);
   });
   if (!panel && !toolsOpen && (!started || pointerMode && !matchFinished)) {
-    ctx.fillStyle = '#dfd6fb';
+    ctx.fillStyle = '#f5e9d0';
     ctx.fillText('滑动屏幕移动球拍', width / 2, height - insetBottom - 7);
   }
   if (panel || toolsOpen || bluetoothStatus === '等待连接') return;

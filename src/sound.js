@@ -25,11 +25,12 @@
       const net = surface === 'net';
       const oscillator = context.createOscillator();
       const gain = context.createGain();
-      oscillator.type = paddle ? 'triangle' : 'sine';
-      oscillator.frequency.setValueAtTime(paddle ? 790 : net ? 320 : 1180, now);
-      oscillator.frequency.exponentialRampToValueAtTime(paddle ? 285 : net ? 160 : 680, now + 0.036);
-      gain.gain.setValueAtTime((paddle ? 0.16 : net ? 0.055 : 0.095) * (0.55 + strength * 0.45), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(paddle ? 365 : net ? 235 : 280, now);
+      oscillator.frequency.exponentialRampToValueAtTime(paddle ? 303 : net ? 190 : 244, now + .035);
+      gain.gain.setValueAtTime(.0001, now);
+      gain.gain.linearRampToValueAtTime((paddle ? .092 : net ? .032 : .062) * (.56 + (strength || 0) * .44), now + .004);
+      gain.gain.exponentialRampToValueAtTime(.0006, now + .073);
       oscillator.connect(gain);
       gain.connect(context.destination);
       oscillator.onended = function () { oscillator.disconnect(); gain.disconnect(); };
