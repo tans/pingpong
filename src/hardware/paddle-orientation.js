@@ -65,6 +65,12 @@
       resetMotion();
     }
 
+    function center(motion) {
+      reference = referenceFor(fromMotion(motion));
+      firstUpright = true;
+      resetMotion();
+    }
+
     function sample(motion, time) {
       const turn = fromMotion(motion);
       const upright = Math.abs(bladeNormal(turn)[2]) < 0.65;
@@ -92,7 +98,7 @@
     }
 
     reset();
-    return {sample, reset};
+    return {sample, reset, center};
   }
 
   return {fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};

@@ -127,6 +127,22 @@
     return () => { stopped = true; clearTimeout(timer); };
   }
 
+  function validCenter(c) {
+    if (c?.version !== 1 || !Number.isFinite(c.recordedAt) || !c.eulerDeg ||
+        !['x','y','z'].every(k => Number.isFinite(c.eulerDeg[k]) && Math.abs(c.eulerDeg[k]) <= 180)) return false;
+    if (!c.quaternion) return true;
+    const q = c.quaternion;
+    return ['w','x','y','z'].every(k => Number.isFinite(q[k])) &&
+      Math.abs(Math.hypot(q.w,q.x,q.y,q.z)-1) < .025;
+  }
+
+  function canCenter(motion) {
+    const a = motion.accelerationG, g = motion.angularVelocityDps;
+    return Math.hypot(g.x, g.y, g.z) <= 18 &&
+      Math.abs(Math.hypot(a.x, a.y, a.z) - 1) <= .15 &&
+      Math.abs(orientation.bladeNormal(orientation.fromMotion(motion))[2]) < .42;
+  }
+
   function createPaddleControl() {
     const pose = orientation.trackPose();
     let previous = null;
@@ -134,7 +150,7 @@
     let armed = true;
     let lastSwing = -Infinity;
 
-    return function track(motion, now) {
+    function track(motion, now) {
       const {x, y, z} = motion.angularVelocityDps;
       const speed = Math.hypot(x, y, z);
       const interval = previous ? now - previous.time : 0;
@@ -171,10 +187,17 @@
       }
       previous = sample;
       return {aim, stroke};
+    }
+    track.center = function (motion) {
+      pose.center(motion);
+      previous = candidate = null;
+      armed = true;
+      lastSwing = -Infinity;
     };
+    return track;
   }
 
-  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl,
+  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl, canCenter, validCenter,
     STROKE_ACTIONS,
     DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });

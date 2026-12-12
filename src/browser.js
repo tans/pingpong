@@ -83,7 +83,7 @@
     status.classList.toggle('sr-only', !!panel || linkMessage === '等待连接');
     button.classList.toggle('btn-primary', !paddle.ready);
     button.classList.toggle('btn-ghost', paddle.ready);
-    const text = panel ? [panel.title, panel.detail, ...(panel.lines || [])].join('。') : linkMessage;
+    const text = panel ? [panel.title, panel.detail, ...(panel.lines || [])].join('。') : (paddle.centerNotice || linkMessage);
     if (status.textContent !== text) status.textContent = text;
   }
 

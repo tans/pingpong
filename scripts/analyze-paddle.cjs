@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const {createNotificationReader, createPaddleControl} = require('../src/hardware/wt9011dcl');
+const {createNotificationReader, createPaddleControl, validCenter} = require('../src/hardware/wt9011dcl');
 const {bytesFromHex} = require('../src/hardware/motion-records');
 const {FORMAT, KINDS} = require('../src/hardware/paddle-capture');
 
@@ -52,8 +52,9 @@ function longGaps(frames, durationMs, threshold) {
   });
 }
 
-function replay(frames, windows, stride, phase, reference) {
+function replay(frames, windows, stride, phase, reference, calibration) {
   const track = createPaddleControl();
+  if (validCenter(calibration)) track.center(calibration);
   const events = [];
   for (let i = phase; i < frames.length; i += stride) {
     const {motion, time} = frames[i];
@@ -98,13 +99,14 @@ function analyze(file) {
       frames.filter(({time}) => inWindow(time)), Math.max(0, Math.min(window.endMs, capture.durationMs) - window.startMs)),
       gaps: gaps.filter(gap => gap.fromMs < window.endMs && gap.toMs > window.startMs)};
   });
-  const full = replay(frames, windows, 1, 0);
+  const calibration = capture.environment?.paddleCalibration;
+  const full = replay(frames, windows, 1, 0, null, calibration);
   const reference = new Map(full.actions.map(action => [action.id, action.events]));
   const variants = [{approxHz: receipt.spanHz, ...full}];
   for (const targetHz of baseRate === 100 ? [50, 10] : baseRate ? [10] : []) {
     const stride = baseRate / targetHz;
     for (let phase = 0; phase < stride; phase++) {
-      variants.push({approxHz: round(receipt.spanHz / stride), ...replay(frames, windows, stride, phase, reference)});
+      variants.push({approxHz: round(receipt.spanHz / stride), ...replay(frames, windows, stride, phase, reference, calibration)});
     }
   }
   const fullRateMisses = full.actions.filter(action => action.eligible &&

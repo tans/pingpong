@@ -64,7 +64,7 @@ function startCapture() {
     paddle.resetTracking();
     capture = paddleCapture.createCapture(Date.now(), hz, {sensor: selected?.name, model: device.model || legacy.model,
       system: device.system || legacy.system, wechat: app.version || legacy.version, sdk: app.SDKVersion || legacy.SDKVersion,
-      wechatBuild: build.version, wechatEnvironment: build.envVersion});
+      wechatBuild: build.version, wechatEnvironment: build.envVersion, paddleCalibration: paddle.calibration});
   });
 }
 function finishCapture(now, interruption) {
@@ -293,6 +293,7 @@ function buttons() {
     return primary;
   }
   var items = [
+    {id: 'center', label: labels.center || '校正拍面', enabled: !!labels.center},
     {id: 'check', label: labels.check || '动作自检', enabled: !!labels.check},
     {id: 'records', label: '复制动作记录', enabled: motionCount > 0},
     {id: 'capture', label: '录制收包', enabled: paddle.ready && !paddle.panel},
@@ -329,7 +330,7 @@ function drawBluetooth(panel) {
   if (panel || toolsOpen || bluetoothStatus === '等待连接') return;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#a5c2be';
-  var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : bluetoothStatus;
+  var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : (paddle.centerNotice || bluetoothStatus);
   ctx.fillText(message, width - insetRight - 12, 69, Math.min(260, width - insetRight - 30));
 }
 function frame(now) {
