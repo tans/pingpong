@@ -67,9 +67,9 @@
 
     function finish(reason = '') {
       if (!clip) { recent = []; previousTime = null; return; }
-      const {firstTime, frames, events, at, type, expected, recognitionActive} = clip;
+      const {firstTime, frames, events, at, type, expected, recognitionActive, calibration} = clip;
       const durationMs = frames[frames.length - 1][0] - firstTime;
-      persist([newRecord(device, source, {at, type, expected, recognitionActive, reason, durationMs,
+      persist([newRecord(device, source, {at, type, expected, recognitionActive, calibration, reason, durationMs,
         frames: frames.map(([time, ...row]) => [time - firstTime, ...row]),
         events: events.map(event => ({...event, atMs: event.atMs - firstTime, triggerMs: event.triggerMs - firstTime}))})]);
       clip = null;
@@ -93,7 +93,7 @@
       if (active && !clip) {
         const firstTime = recent[0]?.[0] ?? row[0];
         clip = {firstTime, at: Math.round(wallTime() - (time - firstTime)), type: 'motion',
-          expected: details.expected || null,
+          expected: details.expected || null, calibration: details.calibration || undefined,
           recognitionActive: !!details.recognitionActive, frames: recent.slice(), events: [],
           activeUntil: time};
       }
@@ -126,7 +126,7 @@
           .map(([time, ...row]) => [time - start, ...row]);
         records.push(newRecord(device, source, {type: 'check', at: capture.at + start, group: capture.at,
           durationMs, frames, reason: durationMs < stepMs ? reason : '', expected: phase.expected,
-          recognitionActive: phase.recognitionActive,
+          recognitionActive: phase.recognitionActive, calibration: capture.calibration || undefined,
           events: phase.detected.map(stroke => eventAt(stroke, null, stroke.triggerMs - start))}));
       }
       persist(records);

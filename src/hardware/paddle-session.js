@@ -32,6 +32,7 @@
 
   function evaluate(record) {
     const track = sensor.createPaddleControl();
+    if (sensor.validCenter(record.calibration)) track.center(record.calibration);
     const phases = steps.map(expected => ({expected, count: 0, detected: [], gap: false}));
     let previous = 0;
     function markGap(end) {
@@ -83,40 +84,83 @@
       try { storage.set(key, JSON.stringify(value)); return true; } catch (_) { return false; }
     }
 
+    const centerKey = () => 'pingpong.paddle-center.v1.' + encodeURIComponent(deviceId);
     let lastCheck = read(lastCheckKey);
     if (!validRecording(lastCheck)) lastCheck = null;
     let deviceId = null, name = '', tracker = null;
     let online = false, playing = false;
     let capture = null, panel = null, showingReport = false;
+    let centering = null, centeredMotion = null, centerTimer, centerNotice = '', noticeUntil = 0;
+
+    function endCenter(message, continuePlaying = online) {
+      clearTimeout(centerTimer);
+      centerTimer = undefined;
+      centering = null;
+      panel = null;
+      playing = continuePlaying;
+      centerNotice = message;
+      noticeUntil = Date.now() + 3500;
+    }
+
+    function centerFrame(motion, now) {
+      const c = centering;
+      if (!sensor.canCenter(motion)) { c.first = c.last = null; c.count = 0; return; }
+      if (c.last === null || now < c.last || now - c.last > 270) {
+        c.first = c.last = now; c.count = 1; return;
+      }
+      if (now === c.last) return;
+      c.last = now;
+      if (++c.count < 3 || now - c.first < 130) return;
+      const next = {version: 1, recordedAt: Date.now(), eulerDeg: {...motion.eulerDeg}};
+      if (motion.quaternion) next.quaternion = {...motion.quaternion};
+      if (!sensor.validCenter(next)) delete next.quaternion;
+      if (!sensor.validCenter(next)) {endCenter('未校正 · 姿态数据无效'); return;}
+      centeredMotion = next;
+      tracker.center(centeredMotion);
+      const saved = write(centerKey(), centeredMotion);
+      endCenter(saved ? '校正完成 · 已本机保存' : '校正完成 · 仅本次有效');
+    }
+
+    function resetTracker() {
+      tracker = sensor.createPaddleControl();
+      if (centeredMotion) tracker.center(centeredMotion);
+    }
 
     function select(id, deviceName) {
       if (id === deviceId) return;
       if (capture) interruptCapture('切换设备');
       recorder?.select(id, deviceName);
+      if (centering) endCenter('', false);
+      centeredMotion = null;
+      centerNotice = '';
       deviceId = id;
+      const saved = read(centerKey());
+      if (sensor.validCenter(saved)) centeredMotion = saved;
       name = deviceName || '蓝牙球拍';
-      tracker = sensor.createPaddleControl();
+      resetTracker();
       online = playing = showingReport = false;
       panel = null;
     }
 
     function offline(keepProgress) {
       online = playing = false;
+      if (centering) endCenter('校正中断 · 球拍已断开', false);
       recorder?.finish('连接结束');
       if (capture) {
         interruptCapture('自检连接中断');
         showingReport = true;
         panel = {title: '自检已中断', detail: '连接中断后可重新开始自检'};
       } else if (!showingReport) panel = null;
-      if (keepProgress) tracker = sensor.createPaddleControl();
-      else deviceId = tracker = null;
+      if (keepProgress && tracker) resetTracker();
+      else { deviceId = tracker = null; centeredMotion = null; }
     }
 
     function actions() {
       const canReplay = lastCheck && (!online || deviceId === lastCheck.deviceId);
       return {
-        check: showingReport ? '关闭结果' : capture ? '取消自检' : online ? '动作自检' : '',
-        replay: canReplay && !capture && !showingReport ? '回放上次自检' : ''
+        check: centering ? '' : showingReport ? '关闭结果' : capture ? '取消自检' : online ? '动作自检' : '',
+        replay: canReplay && !capture && !showingReport && !centering ? '回放上次自检' : '',
+        center: centering ? '取消校正' : online && !panel ? '校正拍面' : ''
       };
     }
 
@@ -142,6 +186,14 @@
     function act(action) {
       if (!actions()[action]) return;
       playing = false;
+      if (action === 'center') {
+        if (centering) { endCenter('已取消校正'); return; }
+        recorder?.finish();
+        centering = {first: null, last: null, count: 0};
+        panel = {title: '校正拍面', detail: '拍面竖直正对屏幕，拍柄朝下', hint: '持稳片刻，校正后自动继续'};
+        centerTimer = setTimeout(() => endCenter('未校正 · 请竖直持拍并保持静止'), 3200);
+        return;
+      }
       if (action === 'replay') {
         recorder?.finish();
         showResult(lastCheck);
@@ -151,7 +203,7 @@
         panel = null;
       } else {
         recorder?.finish();
-        capture = {start: null, record: {version: 1, deviceId, name, at: Date.now(), frames: [], attitudes: []}};
+        capture = {start: null, record: {version: 1, deviceId, name, at: Date.now(), calibration: centeredMotion, frames: [], attitudes: []}};
         panel = {title: '动作自检 1 / 5 · 静止', detail: '拍面正对屏幕，拍柄朝下，持稳 4 秒', hint: '自检时暂停发球'};
       }
     }
@@ -195,21 +247,24 @@
     function receive(motion, now, packet, onControl) {
       if (!tracker) return null;
       online = true;
+      if (centering) { centerFrame(motion, now); return null; }
       if (capture) { recordFrame(motion, now, packet); return null; }
       if (showingReport) { recorder?.feed(motion, now, packet); return null; }
       const result = tracker(motion, now);
       playing = true;
       const game = onControl?.(result);
-      recorder?.feed(motion, now, packet, {recognitionActive: true, stroke: result.stroke, game});
+      recorder?.feed(motion, now, packet, {recognitionActive: true, calibration: centeredMotion, stroke: result.stroke, game});
       return result;
     }
 
     function resetTracking() {
-      if (tracker) tracker = sensor.createPaddleControl();
+      if (tracker) resetTracker();
       recorder?.finish();
     }
 
     return {select, offline, actions, act, receive, resetTracking,
-      get ready() { return playing; }, get panel() { return panel; }};
+      get ready() { return playing; }, get panel() { return panel; },
+      get calibration() { return centeredMotion; },
+      get centerNotice() { return Date.now() < noticeUntil ? centerNotice : ''; }};
   };
 });

@@ -145,7 +145,9 @@
     conclusions(entry);
     detail.hidden = false;
     const first = report.samples[0];
-    replay = first ? PingpongOrientation.referenceFor(first.turn) : null;
+    const calibration = entry.record.calibration;
+    replay = first ? PingpongOrientation.referenceFor(PingpongSensor.validCenter(calibration)
+      ? PingpongOrientation.fromMotion(calibration) : first.turn) : null;
     byId('record-replay').hidden = !replay;
     seek.max = Math.max(1, Math.ceil(record.durationMs));
     seek.disabled = !replay || record.durationMs <= 0;

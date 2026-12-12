@@ -43,7 +43,8 @@
   }
 
   function playerRotation(matrix) {
-    const [x, y, z, w] = matrix ? fromMatrix(matrix) : IDENTITY;
+    if (matrix) return fromMatrix(matrix);
+    const [x, y, z, w] = IDENTITY;
     // The centered face starts slightly open. The sensor still controls relative tilt and turn.
     return [x * PITCH_COS + w * PITCH_SIN, y * PITCH_COS + z * PITCH_SIN,
       z * PITCH_COS - y * PITCH_SIN, w * PITCH_COS - x * PITCH_SIN];
