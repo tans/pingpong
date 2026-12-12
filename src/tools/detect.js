@@ -127,7 +127,7 @@
       if (text && control.textContent !== text) control.textContent = text;
     }
     const detail = panel?.detail || (lastAction && '最近识别 · ' + lastAction) ||
-      (paddle.ready && paddle.notice) || '先静止，再按提示各做一次正手、反手和两种削球。';
+      '先静止，再按提示各做一次正手、反手和两种削球。';
     const text = [[checkStep, panel?.title], [checkDetail, detail], [checkMeter, panel?.meter || panel?.hint]];
     for (const [element, value] of text) {
       element.hidden = !value;

@@ -81,7 +81,7 @@ async function connectBluetooth() {
         if (control.aim) game.aim(control.aim);
         if (control.stroke) return game.swingWithResult(control.stroke);
       });
-      if (!wasReady && paddle.ready) bluetoothStatus = selected.name + ' · ' + (paddle.notice || '可以开始');
+      if (!wasReady && paddle.ready) bluetoothStatus = selected.name + ' · 可以开始';
     }
   });
   if (!shouldConnect || !selected || !foreground) return;
@@ -204,11 +204,9 @@ function buttons() {
     return primary;
   }
   var items = [
-    {id: 'calibrate', label: labels.calibrate || '重新校准', enabled: !!labels.calibrate},
     {id: 'check', label: labels.check || '动作自检', enabled: !!labels.check},
     {id: 'records', label: '复制动作记录', enabled: motionCount > 0}
   ];
-  if (labels.reuse) items.push({id: 'reuse', label: labels.reuse, enabled: true});
   if (labels.replay) items.push({id: 'replay', label: labels.replay, enabled: true});
   items.forEach(function (item, i) {
     item.width = 140;

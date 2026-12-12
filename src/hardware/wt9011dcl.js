@@ -20,14 +20,9 @@
   const MAX_GESTURE_MS = 650;
   const MAX_STROKE_AGE_MS = 180;
   const SWING_COOLDOWN_MS = 350;
-  const CENTER_PADDLE_HINT = '拍面正对屏幕，拍柄朝下，持稳半秒';
-  const CALIBRATION_HINT = '拍面正对屏幕，保持同一方向慢慢转 10 圈';
-  const FULL_TURN = 2 * Math.PI;
-  const CALIBRATION_TURNS = 10;
   const STROKE_ACTIONS = Object.freeze(['正手挥拍', '反手挥拍', '正手削球', '反手削球']);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-  const heading = (delta, range) => Math.sign(delta) * clamp((Math.abs(delta) - 3) / (range - 3), 0, 1);
 
   function packetView(packet) {
     if (ArrayBuffer.isView(packet)) return new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
@@ -122,24 +117,6 @@
     return () => { stopped = true; clearTimeout(timer); };
   }
 
-  function paddleAim(reference, turn) {
-    const [x, y, z] = reference.inView(orientation.bladeNormal(turn));
-    // Either face can return the ball. Fade the direction near edge-on, where neither
-    // face points clearly toward the court.
-    const towardsCourt = z < 0 ? 1 : -1;
-    const faceOn = Math.min(1, Math.abs(z) / 0.25);
-    const degrees = 180 / Math.PI;
-    return {
-      x: heading(Math.atan2(towardsCourt * x, Math.abs(z)) * degrees, 55) * faceOn,
-      lift: heading(Math.atan2(towardsCourt * y, Math.hypot(x, z)) * degrees, 42) * faceOn,
-      rotation: reference.rotation(turn)
-    };
-  }
-
-  function isCalibration(record) {
-    return record?.version === 2 && record.turns === CALIBRATION_TURNS;
-  }
-
   function isLegacyCalibration(record) {
     return !!record && record.version === 1 && Array.isArray(record.samples) &&
       record.samples.length === STROKE_ACTIONS.length && record.samples.every((sample, index) => {
@@ -170,68 +147,21 @@
   }
 
   function createPaddleControl(calibration) {
-    let center = null;
-    let stillSince = null;
+    const pose = orientation.trackPose();
     let previous = null;
     let candidate = null;
     let armed = true;
     let lastSwing = -Infinity;
     const profiles = isLegacyCalibration(calibration) ? calibration.samples.map(profileFor) : null;
-    let calibrating = !profiles && !isCalibration(calibration);
-    let lastAngle = null;
-    let rotation = 0;
-
-    function countTurns(turn, interval) {
-      const normal = orientation.bladeNormal(turn);
-      if (!center && Math.abs(normal[2]) <= 0.35) center = orientation.referenceFor(turn);
-      const facing = center && center.inView(normal)[2] >= 0.9;
-      let angle = null;
-      if (facing) {
-        // The module's X axis traces the turn in the screen plane even across Euler wraparound.
-        const [x, y] = center.inView(turn.map(row => row[0]));
-        angle = Math.atan2(y, x);
-        if (lastAngle !== null && interval > 0 && interval <= 350) {
-          const delta = angle - lastAngle;
-          const step = Math.atan2(Math.sin(delta), Math.cos(delta));
-          if (Math.abs(step) <= Math.PI / 2) rotation += step;
-        }
-      }
-      lastAngle = angle;
-      const turns = Math.floor((Math.abs(rotation) + 0.01) / FULL_TURN);
-      if (turns >= CALIBRATION_TURNS) {
-        calibrating = false;
-        armed = false;
-        return {aim: paddleAim(center, turn), calibration: {version: 2, turns: CALIBRATION_TURNS}};
-      }
-      return {warmup: {title: '球拍校准 · ' + turns + ' / ' + CALIBRATION_TURNS + ' 圈',
-        detail: CALIBRATION_HINT, hint: facing ? '像转方向盘一样转，不要翻面' : '请把拍面转回正对屏幕的位置'}};
-    }
 
     return function track(motion, now) {
-      const {accelerationG, angularVelocityDps: {x, y, z}} = motion;
+      const {x, y, z} = motion.angularVelocityDps;
       const speed = Math.hypot(x, y, z);
-      const turn = orientation.fromMotion(motion);
       const interval = previous ? now - previous.time : 0;
-      if (interval > MAX_FRAME_GAP_MS || interval < 0) {
-        stillSince = null;
-        candidate = null;
-      }
-      const sample = {x, y, z, speed, time: now};
-      if (calibrating) {
-        previous = sample;
-        return countTurns(turn, interval);
-      }
-      if (!center) {
-        const gravity = Math.hypot(accelerationG.x, accelerationG.y, accelerationG.z);
-        if (speed > REST_DPS || gravity < 0.8 || gravity > 1.2) stillSince = null;
-        else if (stillSince === null) stillSince = now;
-        else if (now - stillSince >= 450) center = orientation.referenceFor(turn);
-        previous = sample;
-        if (!center) return {warmup: {title: '球拍归中', detail: CENTER_PADDLE_HINT}};
-      }
-
-      const aim = paddleAim(center, turn);
-      sample.aim = aim;
+      if (interval > MAX_FRAME_GAP_MS || interval < 0) candidate = null;
+      const {rotation, offset, linearG} = pose.sample(motion, now);
+      const aim = {rotation, offset};
+      const sample = {x, y, z, speed, time: now, aim};
       const aligned = previous && interval > 0 && interval <= MAX_FRAME_GAP_MS &&
         dot(previous, sample) >= 0.55 * previous.speed * speed;
       let stroke = null;
@@ -241,16 +171,17 @@
       } else {
         if (candidate && (speed < ACTIVE_DPS || !aligned || now - candidate.start > MAX_GESTURE_MS)) candidate = null;
         if (speed >= ACTIVE_DPS) {
-          if (!candidate) candidate = {start: now, sweep: 0, peak: sample};
+          if (!candidate) candidate = {start: now, sweep: 0, peak: sample, translated: false};
           else {
             candidate.sweep += (previous.speed + speed) * interval / 2000;
             if (speed > candidate.peak.speed) candidate.peak = sample;
           }
+          candidate.translated ||= linearG >= 0.16;
         }
         if (candidate) {
           const peak = candidate.peak;
           const profile = profiles && closestProfile(profiles, candidate);
-          const detected = profiles ? !!profile : peak.speed >= 75 && candidate.sweep >= 9;
+          const detected = profiles ? !!profile : candidate.translated && peak.speed >= 75 && candidate.sweep >= 9;
           if (detected && now - peak.time <= MAX_STROKE_AGE_MS) {
             stroke = {...peak.aim, action: profile?.sample.action || '挥拍', ageMs: now - peak.time,
               power: clamp((peak.speed / (profile?.speed || 240) - 0.6) / 0.8, 0, 1)};
@@ -265,7 +196,7 @@
     };
   }
 
-  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl, isCalibration,
-    isLegacyCalibration, STROKE_ACTIONS, CALIBRATION_HINT, CENTER_PADDLE_HINT,
+  return {decodeMotion, decodeQuaternion, createNotificationReader, pollQuaternion, createPaddleControl,
+    isLegacyCalibration, STROKE_ACTIONS,
     DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });

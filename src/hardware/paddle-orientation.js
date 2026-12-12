@@ -36,11 +36,10 @@
     // The module lies flat against the blade. Use the blade and gravity rather than
     // the module's X/Y mounting angle to set the screen's horizontal and vertical axes.
     const sensorAxes = transpose(neutral);
-    const normal = sensorAxes[2];
-    const side = cross(worldUp, normal);
-    const sideLength = Math.hypot(...side);
-    const right = sideLength > 0.1 ? side.map(axis => axis / sideLength) : sensorAxes[0];
-    const view = [right, cross(normal, right), normal];
+    const [nx, ny] = sensorAxes[2];
+    const side = Math.hypot(nx, ny) > 0.35 ? [-ny, nx, 0] : [...sensorAxes[0].slice(0, 2), 0];
+    const right = side.map(axis => axis / Math.hypot(...side));
+    const view = [right, worldUp, cross(right, worldUp)];
     const bladeAxes = view.map(axis => apply(sensorAxes, axis));
     const inView = world => apply(view, world);
     return {
@@ -49,5 +48,52 @@
     };
   }
 
-  return {fromEuler, fromMotion, apply, bladeNormal, referenceFor};
+  function trackPose() {
+    const limit = (n, max) => Math.max(-max, Math.min(n, max));
+    let reference, firstUpright, previous, quiet, velocity, position;
+
+    function resetMotion() {
+      previous = null;
+      quiet = 0;
+      velocity = [0, 0, 0];
+      position = [0, 0, 0];
+    }
+
+    function reset() {
+      reference = null;
+      firstUpright = false;
+      resetMotion();
+    }
+
+    function sample(motion, time) {
+      const turn = fromMotion(motion);
+      const upright = Math.abs(bladeNormal(turn)[2]) < 0.65;
+      if (!reference || (!firstUpright && upright)) {
+        reference = referenceFor(turn);
+        firstUpright = upright;
+        resetMotion();
+      }
+      if (previous !== null && (time < previous || time - previous > 350)) resetMotion();
+      const dt = previous === null ? 0 : Math.min(time - previous, 200) / 1000;
+      previous = time;
+      const {x, y, z} = motion.accelerationG;
+      const [ax, ay, az] = apply(turn, [x, y, z]);
+      const linear = reference.inView([ax, ay, az - 1]);
+      const moving = Math.hypot(...linear) >= 0.085;
+      quiet = moving ? 0 : quiet + dt;
+      // shortcut: IMU-only translation drifts; keep short offsets until an external position reference is available.
+      for (let i = 0; i < position.length; i++) {
+        const before = velocity[i];
+        const force = moving && Math.abs(linear[i]) >= 0.05 ? limit(linear[i], 2) * 9.81 : 0;
+        velocity[i] = quiet >= 0.2 ? 0 : limit((before + force * dt) * Math.exp(-dt / 0.36), 1.6);
+        position[i] = limit((position[i] + (before + velocity[i]) * dt / 2) * Math.exp(-dt / 0.9), 0.32);
+      }
+      return {rotation: reference.rotation(turn), offset: position.map(value => value / 0.32), linearG: Math.hypot(...linear)};
+    }
+
+    reset();
+    return {sample, reset};
+  }
+
+  return {fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};
 });

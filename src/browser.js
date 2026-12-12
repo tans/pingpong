@@ -67,7 +67,7 @@
     for (const control of controls) {
       const {action, label} = control.dataset;
       control.disabled = !actions[action];
-      control.hidden = !actions[action] && (action === 'replay' || action === 'reuse');
+      control.hidden = !actions[action] && action === 'replay';
       const text = actions[action] || label;
       if (control.textContent !== text) control.textContent = text;
     }
@@ -120,7 +120,7 @@
         if (control.aim) game.aim(control.aim);
         if (control.stroke) return game.swingWithResult(control.stroke);
       });
-      if (!wasReady && paddle.ready) linkMessage = deviceName + ' · ' + (paddle.notice || '可以开始');
+      if (!wasReady && paddle.ready) linkMessage = deviceName + ' · 可以开始';
       refreshControls();
     },
     onOffline(keepProgress) {

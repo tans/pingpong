@@ -64,12 +64,13 @@
     const otherPose = {position: [0, HOME_Y, OPPONENT_HOME_Z], rotation: IDENTITY};
     let target = readyPose, pointer = false;
 
-    function aim(position) {
+    function paddlePosition([x, y, z]) {
+      return [x * 0.86, clamp(HOME_Y + y * 0.24, 0.07, 0.62), HOME_Z + z * 0.13];
+    }
+
+    function aim({offset, rotation}) {
       pointer = false;
-      const x = clamp(position.x || 0, -1, 1);
-      const lift = clamp(position.lift || 0, -1, 1);
-      target = {position: [x * 0.86, HOME_Y + lift * 0.128, HOME_Z],
-        rotation: playerRotation(position.rotation)};
+      target = {position: paddlePosition(offset), rotation: playerRotation(rotation)};
     }
 
     function pointAt(x, y) {
@@ -95,6 +96,7 @@
       const response = 1 - Math.exp(-STEP_MS / 35);
       readyPose.position[0] += (target.position[0] - readyPose.position[0]) * response;
       readyPose.position[1] += (target.position[1] - readyPose.position[1]) * response;
+      readyPose.position[2] += (target.position[2] - readyPose.position[2]) * response;
       readyPose.rotation = target.rotation;
     }
 
@@ -200,7 +202,8 @@
       const result = {drill: '对拉', outcome: '判定中',
         timingMs: state.idealAt === null ? null : Math.round(peak - state.idealAt)};
       const swing = {start, end: start + SWING_MS, reach: 0.21 + 0.23 * power, result,
-        pose: {position: poseAtPeak.position, rotation: stroke.rotation ? playerRotation(stroke.rotation) : poseAtPeak.rotation},
+        pose: {position: stroke.offset ? paddlePosition(stroke.offset) : poseAtPeak.position,
+          rotation: stroke.rotation ? playerRotation(stroke.rotation) : poseAtPeak.rotation},
         reached: false, behind: false};
       animation = swing;
       pending = swing;

@@ -8,9 +8,7 @@
   const stepMs = 4000;
   const duration = steps.length * stepMs;
   const lastCheckKey = 'pingpong.last-motion-check.v1';
-  const profileKey = id => 'pingpong.paddle-calibration.' + id;
   const bindingKey = id => 'pingpong.paddle-binding.' + id;
-  const nameKey = name => 'pingpong.paddle-name.' + name;
 
   // Store the notification bytes and original host timing. Replay goes through the game decoder.
   function packetBytes(packet) {
@@ -35,9 +33,8 @@
 
   function evaluate(record, calibration) {
     const legacy = sensor.isLegacyCalibration(calibration);
-    const track = (legacy || sensor.isCalibration(calibration)) ? sensor.createPaddleControl(calibration) : null;
-    const phases = steps.map(expected => ({expected, count: 0, peak: 0, detected: [], gap: false}));
-    let centeredAt = Infinity;
+    const track = sensor.createPaddleControl(calibration);
+    const phases = steps.map(expected => ({expected, count: 0, detected: [], gap: false}));
     let previous = 0;
     function markGap(end) {
       // A half-second gap can hide an entire real swing; flag the affected window.
@@ -55,14 +52,8 @@
       const attitude = record.attitudes?.[index];
       if (Array.isArray(attitude?.packet)) motion.quaternion = sensor.decodeQuaternion(Uint8Array.from(attitude.packet));
       const phase = phases[Math.floor(time / stepMs)];
-      if (phase) {
-        phase.count++;
-        const {x, y, z} = motion.angularVelocityDps;
-        phase.peak = Math.max(phase.peak, Math.hypot(x, y, z));
-      }
-      if (!track) continue;
+      if (phase) phase.count++;
       const result = track(motion, time);
-      if (!result.warmup && centeredAt === Infinity) centeredAt = time;
       if (result.stroke) {
         const atPeak = phases[Math.floor((time - result.stroke.ageMs) / stepMs)];
         if (atPeak) atPeak.detected.push({...result.stroke, triggerMs: time});
@@ -73,11 +64,9 @@
     const span = frames.length > 1 ? frames[frames.length - 1][0] - frames[0][0] : 0;
     const hz = span > 0 ? ((frames.length - 1) * 1000 / span).toFixed(1) : '—';
     const lines = phases.map((phase, i) => {
-      phase.recognitionActive = !!track && centeredAt < (i + 1) * stepMs;
+      phase.recognitionActive = phase.count > 0;
       let outcome;
       if (phase.count < 2 || phase.gap) outcome = '数据不完整';
-      else if (!track) outcome = '峰值 ' + Math.round(phase.peak) + ' °/s';
-      else if (centeredAt >= (i + 1) * stepMs) outcome = '球拍尚未归中';
       else if (i === 0) outcome = '误触 ' + phase.detected.length + ' 次';
       else if (!phase.detected.length) outcome = '未识别';
       else if (phase.detected.length > 1) outcome = '触发 ' + phase.detected.length + ' 次';
@@ -86,7 +75,7 @@
       return steps[i] + '　' + outcome;
     });
     return {phases, panel: {title: '动作自检结果', detail: record.name + ' · ' + frames.length + ' 帧 · ' + hz + ' Hz', lines,
-      hint: track ? '按每项做一次判读，结果仅保存在本机' : '完成这支球拍的校准后，可回放这段记录检查识别结果'}};
+      hint: '按每项做一次判读，结果仅保存在本机'}};
   }
 
   return function createSession(storage, recorder) {
@@ -104,17 +93,9 @@
     let lastCheck = read(lastCheckKey);
     if (!validRecording(lastCheck)) lastCheck = null;
     let lastCheckProfile = lastCheck && boundProfile(lastCheck.deviceId);
-    let deviceId = null, profileId = null, name = '', calibration = null, tracker = null;
-    let sameName = null;
-    let online = false, playing = false, replacing = false;
-    let capture = null, panel = null, showingReport = false, notice = '';
-
-    function resetTracker(saved) {
-      tracker = sensor.createPaddleControl(saved);
-      playing = false;
-      panel = saved ? {title: '球拍归中', detail: sensor.CENTER_PADDLE_HINT} :
-        {title: '球拍校准 · 0 / 10 圈', detail: sensor.CALIBRATION_HINT};
-    }
+    let deviceId = null, profileId = null, name = '', tracker = null;
+    let online = false, playing = false;
+    let capture = null, panel = null, showingReport = false;
 
     function select(id, deviceName) {
       if (id === deviceId) return;
@@ -123,21 +104,8 @@
       deviceId = id;
       name = deviceName || '蓝牙球拍';
       profileId = boundProfile(id);
-      const saved = read(profileKey(profileId));
-      calibration = sensor.isCalibration(saved) ? saved : null;
-      sameName = null;
-      if (!calibration && deviceName) {
-        // A browser can issue a new opaque ID. A matching broadcast name alone is ambiguous.
-        const priorId = read(nameKey(name));
-        const prior = typeof priorId === 'string' && priorId !== profileId && read(profileKey(priorId));
-        if (sensor.isCalibration(prior)) sameName = {profileId: priorId, calibration: prior};
-      }
-      notice = calibration ? '已复用这支球拍的校准' : '';
-      replacing = false;
-      showingReport = false;
-      capture = null;
-      online = false;
-      resetTracker(calibration);
+      tracker = sensor.createPaddleControl();
+      online = playing = showingReport = false;
       panel = null;
     }
 
@@ -149,28 +117,22 @@
         showingReport = true;
         panel = {title: '自检已中断', detail: '连接中断后可重新开始自检'};
       } else if (!showingReport) panel = null;
-      if (!keepProgress) {
-        deviceId = profileId = null;
-        calibration = tracker = sameName = null;
-        replacing = false;
-      }
+      if (keepProgress) tracker = sensor.createPaddleControl();
+      else deviceId = profileId = tracker = null;
     }
 
     function actions() {
       const canReplay = lastCheck && (!online || profileId === lastCheckProfile);
       return {
-        calibrate: online && !capture && !showingReport ? (replacing ? '取消校准' : '重新校准') : '',
         check: showingReport ? '关闭结果' : capture ? '取消自检' : online ? '动作自检' : '',
-        reuse: online && sameName && !capture && !showingReport ? '沿用同名校准' : '',
         replay: canReplay && !capture && !showingReport ? '回放上次自检' : ''
       };
     }
 
     function showResult(record) {
-      const saved = profileId === lastCheckProfile && calibration ? calibration : read(profileKey(lastCheckProfile));
       showingReport = true;
       playing = false;
-      panel = evaluate(record, sensor.isLegacyCalibration(record.calibration) ? record.calibration : saved).panel;
+      panel = evaluate(record, record.calibration).panel;
     }
 
     function concludeCapture(reachedMs, reason) {
@@ -189,27 +151,7 @@
     function act(action) {
       if (!actions()[action]) return;
       playing = false;
-      if (action === 'calibrate') {
-        recorder?.finish();
-        if (replacing) {
-          replacing = false;
-          resetTracker(calibration);
-          notice = '已恢复上次校准';
-        } else {
-          replacing = !!calibration;
-          notice = '';
-          resetTracker(null);
-        }
-      } else if (action === 'reuse') {
-        recorder?.finish();
-        profileId = sameName.profileId;
-        if (lastCheckProfile === deviceId) lastCheckProfile = profileId;
-        calibration = sameName.calibration;
-        sameName = null;
-        const stored = write(bindingKey(deviceId), profileId);
-        notice = stored ? '已沿用这支球拍的校准' : '本次已沿用校准，本机存储不可用';
-        resetTracker(calibration);
-      } else if (action === 'replay') {
+      if (action === 'replay') {
         recorder?.finish();
         showResult(lastCheck);
       } else if (capture || showingReport) {
@@ -218,7 +160,7 @@
         panel = null;
       } else {
         recorder?.finish();
-        capture = {start: null, record: {version: 1, deviceId: profileId, name, at: Date.now(), frames: [], attitudes: [], calibration}};
+        capture = {start: null, record: {version: 1, deviceId: profileId, name, at: Date.now(), frames: [], attitudes: []}};
         panel = {title: '动作自检 1 / 5 · 静止', detail: '拍面正对屏幕，拍柄朝下，持稳 4 秒', hint: '自检时暂停发球'};
       }
     }
@@ -265,26 +207,14 @@
       online = true;
       if (capture) { recordFrame(motion, now, packet); return null; }
       if (showingReport) { recorder?.feed(motion, now, packet); return null; }
-      const expected = panel?.expected;
-      const previousCalibration = calibration;
       const result = tracker(motion, now);
-      panel = result.warmup || null;
-      playing = !panel;
-      if (result.calibration) {
-        calibration = result.calibration;
-        sameName = null;
-        replacing = false;
-        const stored = write(profileKey(profileId), calibration);
-        if (stored) write(nameKey(name), profileId);
-        notice = stored ? '已保存这支球拍的校准' : '校准仅在本次会话有效，本机存储不可用';
-      }
+      playing = true;
       const game = onControl?.(result);
-      recorder?.feed(motion, now, packet, {expected: expected || panel?.expected,
-        calibration: previousCalibration, recognitionActive: playing && !!previousCalibration, stroke: result.stroke, game});
+      recorder?.feed(motion, now, packet, {recognitionActive: true, stroke: result.stroke, game});
       return result;
     }
 
     return {select, offline, actions, act, receive,
-      get ready() { return playing; }, get panel() { return panel; }, get notice() { return notice; }};
+      get ready() { return playing; }, get panel() { return panel; }};
   };
 });

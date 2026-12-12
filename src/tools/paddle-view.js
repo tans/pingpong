@@ -11,7 +11,6 @@
   const sensorControls = byId('sensor-controls');
   const manualControls = byId('manual-controls');
   const referenceStatus = byId('reference-status');
-  const centerButton = byId('recenter');
   const axes = ['x', 'y', 'z'];
   const inputs = kind => axes.map(axis => byId(kind + '-' + axis));
   const moveInputs = inputs('move');
@@ -22,7 +21,7 @@
   const neutral = rotation(zero);
   const tracker = trackPose();
   const recorder = PingpongMotionStorage.createRecorder('虚拟球拍');
-  const instructions = '传感器贴合拍面。拍柄朝下，装有传感器的一面朝自己，持稳片刻。';
+  const instructions = '传感器平贴拍面，装有传感器的一面朝自己。连接后直接移动或转动球拍。';
   let mode = 'sensor', livePose = null, liveAngles = null, drag = null;
 
   function travel() {
@@ -55,14 +54,10 @@
       return;
     }
 
-    const ready = livePose?.state === 'ready';
-    draw(ready ? livePose.orientation : neutral, ready ? livePose.offset : [0, 0, 0]);
-    text(stageNote, ready ? '跟随实物球拍' : liveAngles ? '竖直持拍并稍停，建立原点' : '连接球拍后开始跟随');
-    const referenceNote = ready ? '已归零。移动或转动实物球拍查看效果。' :
-      livePose?.state === 'upright' ? '把拍面竖起，让拍柄朝下。' : instructions;
-    text(referenceStatus, referenceNote);
+    draw(livePose?.rotation || neutral, livePose?.offset || [0, 0, 0]);
+    text(stageNote, livePose ? '跟随实物球拍' : '连接球拍后开始跟随');
+    text(referenceStatus, livePose ? '平移球拍改变位置，转动手腕改变拍面角度。' : instructions);
     axes.forEach((axis, index) => text(angles[index], liveAngles ? liveAngles[axis].toFixed(1) + '°' : '—'));
-    centerButton.disabled = !liveAngles;
   }
 
   function selectMode(source) {
@@ -89,11 +84,6 @@
   });
   byId('reset-demo').addEventListener('click', () => {
     for (const input of [...moveInputs, ...turnInputs]) input.value = '0';
-    render();
-  });
-  centerButton.addEventListener('click', () => {
-    tracker.reset();
-    livePose = null;
     render();
   });
 

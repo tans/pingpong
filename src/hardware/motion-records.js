@@ -46,8 +46,8 @@
   }
 
   function eventAt(stroke, game, triggerMs) {
-    const {action, ageMs, x, lift, power, rotation} = stroke;
-    return {action, atMs: triggerMs - ageMs, triggerMs, x, lift, power, rotation, game: game || null};
+    const {action, ageMs, offset, power, rotation} = stroke;
+    return {action, atMs: triggerMs - ageMs, triggerMs, offset, power, rotation, game: game || null};
   }
 
   function newRecord(device, source, fields) {

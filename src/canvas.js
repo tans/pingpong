@@ -237,7 +237,7 @@
       lines.forEach((entry, i) => {
         label(entry, left + 17, top + 74 + i * 19, INK, 13, 500, 'left', textWidth);
       });
-      label(panel.hint || '校准后自动发球', left + 17, top + boxHeight - 15, MUTED, 12, 500, 'left', textWidth);
+      label(panel.hint || '关闭结果后继续对打', left + 17, top + boxHeight - 15, MUTED, 12, 500, 'left', textWidth);
     }
 
     let aimDepth = 0;
