@@ -83,10 +83,18 @@ function incoming(v){
  const k=pinch((v.age-v.bounce)/(v.flight-v.bounce));
  return [x,lerp(TABLE_Y-10,281,k)-Math.sin(Math.PI*k)*86];
 }
-function outgoing(f,winning){
+const SUPER_BOUNCE=.62, NORMAL_BOUNCE=.75, BALL_REST_Y=TABLE_Y-10;
+function outgoing(f,winning,superShot=false){
  const x=lerp(CATCH_X,winning?65:START_X,f);
- if(f<.75){const k=f/.75;return [x,lerp(281,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
- const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,winning?373:237,k)-Math.sin(Math.PI*k)*23];
+ const bounce=superShot?SUPER_BOUNCE:NORMAL_BOUNCE;
+ if(f<=bounce){
+  const k=f/bounce;
+  return [x,lerp(281,BALL_REST_Y,k)-Math.sin(Math.PI*k)*140];
+ }
+ const k=(f-bounce)/(1-bounce);
+ // The ball compresses at the surface, then leaves it with a distinct second arc.
+ const lift=superShot?(winning?105:76):23;
+ return [x,lerp(BALL_REST_Y,winning?373:237,k)-4*lift*k*(1-k)];
 }
 function segment(x,y,x2,y2,color,width=2){
  ctx.beginPath();ctx.moveTo(x,y);wobble(x,y,x2,y2,.8);ctx.lineWidth=width;ctx.lineCap='round';ctx.strokeStyle=color;ctx.stroke();
@@ -94,6 +102,25 @@ function segment(x,y,x2,y2,color,width=2){
 function ball(x,y){
  disc(x,y,10,'#ffcf23','#101010',2.5);
  disc(x-2.6,y-3.3,2.6,'#fff1a8');
+}
+function fireBall(x,y,elapsed){
+ const flicker=Math.sin(elapsed*.047)*6;
+ ctx.save();ctx.translate(x,y);
+ shape([[-8,-8],[8,-12],[22,-16],[17,-6],[47,-12],[37,-2],[69+flicker,1],
+        [44,6],[50,12],[22,8],[26,16],[7,12],[-8,8]],'#ffcf23','#232323',1.7);
+ shape([[2,-6],[19,-8],[14,-1],[35,1],[20,5],[23,10],[3,7]],'#fff1a8');
+ segment(31,-18,52+flicker,-18,'#363636',1.2);
+ segment(31,15,47+flicker,16,'#414141',1.2);
+ ctx.restore();ball(x,y);
+}
+function reboundInk(x,y,elapsed){
+ const f=pinch(elapsed/115);
+ ctx.save();ctx.globalAlpha=(1-f)*.83;
+ for(const [dx,dy] of [[-26,9],[-16,15],[14,17],[26,10]]){
+  const side=Math.sign(dx);
+  segment(x+side*(3+f*6),y-2,x+dx*(.62+f*.42),y-dy*(.72+f*.42),'#262626',2);
+ }
+ ctx.restore();
 }
 function gymBackground(){
  ctx.fillStyle='#fcfcfc';ctx.fillRect(0,0,960,510);
@@ -120,81 +147,76 @@ function ellipse(x,y,rx,ry,fill){
  ctx.fillStyle=fill;ctx.fill();
 }
 function athlete(x,y,face,isSmile,stroke=0){
- const ink='#181818',skin='#fbfbfb',shade='#c5c5c5',light='#ffffff';
- const shirt=isSmile?'#fafafa':'#ffffff', fold=isSmile?'#ededed':'#f5f5f5';
+ const black='#202020', white='#fdfdfd', soft='#eeeeee', gray='#cdcdcd';
+ const swing=pinch(stroke);
+ const outline=(d,fill=white,weight=1.8,line=black)=>{
+  const p=new Path2D(d);
+  if(fill){ctx.fillStyle=fill;ctx.fill(p)}
+  ctx.lineWidth=weight;ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle=line;ctx.stroke(p);
+ };
  ctx.save();ctx.translate(x,y);ctx.scale(face,1);
- const p=(pts,f,w=2.4)=>shape(pts,f,ink,w);
- ellipse(4,1,44,8,'#22222224');
- // Feet and bent knees keep weight on the balls of the feet.
- if(isSmile){
-  p([[-19,-71],[-3,-70],[8,-47],[-7,-16],[-15,-8],[-28,-12],[-13,-48],[-32,-61]],'#f7f7f7');
-  p([[7,-77],[28,-73],[36,-45],[21,-16],[22,-7],[9,-7],[10,-23],[22,-47],[4,-59]],'#eeeeee');
- }else{
-  p([[-24,-61],[-7,-58],[4,-45],[-12,-17],[-22,-13],[-26,-16],[-13,-45],[-27,-53]],skin);
-  p([[22,-62],[33,-58],[37,-45],[24,-15],[13,-13],[14,-22],[23,-44],[15,-52]],light);
-  p([[-23,-86],[22,-85],[32,-65],[20,-58],[7,-58],[2,-68],[-6,-57],[-27,-55],[-33,-63]],'#f6f6f6');
-  segment(-24,-60,-9,-61,'#9b9b9b',2);segment(21,-62,29,-64,'#9b9b9b',2);
- }
- p([[-27,-14],[-15,-10],[-7,-6],[-5,1],[-32,1],[-39,-3]],'#dddddd',2);
- p([[10,-10],[21,-9],[28,-5],[36,-5],[41,1],[9,1]],'#fcfcfc',2);
- segment(-36,-2,-8,-2,'#626262',1);segment(12,-2,38,-2,'#757575',1);
- // Far arm is kept behind the torso and has a distinct relaxed hand.
- p([[-14,-142],[-24,-146],[-32,-131],[-43,-112],[-47,-103],[-41,-100],[-33,-106],[-20,-118],[-8,-130]],shade,2);
- p([[-16,-151],[1,-154],[19,-151],[27,-143],[26,-123],[16,-101],[25,-80],[8,-74],[-24,-80],[-18,-108],[-25,-128]],shirt);
- p([[-20,-147],[-8,-149],[-9,-128],[-16,-114],[-10,-86],[-24,-81],[-18,-108],[-25,-128]],fold,1);
- for(let i=0;i<6;i++)segment(-20+i*1.7,-102+i*2.2,-15+i*1.7,-97+i*2.2,'#afafaf',.75);
- segment(-8,-113,7,-107,'#9c9c9c',1.3);segment(-11,-94,7,-89,'#9c9c9c',1.3);
- segment(19,-143,25,-131,isSmile?'#f8f8f8':'#636363',isSmile?2:3);
+ ellipse(0,0,38,5.2,'#22222217');
+
+ // Two separately drawn legs, with rounded knees and soles, not hinged polygons.
+ outline('M-21 -78Q-17 -83 -5 -77L9 -53Q12 -47 6 -37L-10 -12L-23 -13Q-18 -29 -10 -46L-30 -65Q-33 -73 -21 -78Z',isSmile?'#ebebeb':white);
+ outline('M-23 -14Q-18 -17 -11 -13L-4 -8Q1 -6 1 -2Q-4 2 -23 1L-35 0Q-40 -1 -37 -5Q-31 -8 -23 -14Z',white);
+ outline('M-35 -3Q-21 -3 -4 -4',null,1,'#6a6a6a');
+ outline(isSmile?'M6 -79Q20 -85 28 -72L34 -47Q35 -43 32 -38L19 -12L9 -12Q11 -28 19 -44L1 -63Q-5 -72 6 -79Z':
+   'M4 -80Q21 -88 28 -73L35 -49Q37 -43 31 -37L20 -13L10 -13Q13 -29 23 -44L1 -62Q-3 -70 4 -80Z',white);
+ outline('M10 -14Q15 -16 21 -13Q27 -8 35 -7Q42 -5 41 0Q36 2 14 1L7 0Q4 -2 10 -14Z',white);
+ outline('M9 -3Q24 -2 38 -3M10 -19L22 -19M-21 -19L-10 -18',null,1,'#6a6a6a');
+ if(!isSmile)outline('M-21 -94Q-2 -89 22 -93Q30 -80 33 -66Q29 -61 15 -58L3 -71L-6 -61Q-17 -59 -32 -64Q-30 -81 -21 -94Z',soft);
+ else outline('M-23 -92Q0 -88 21 -93L27 -74M-4 -80Q-3 -73 1 -68',null,1,'#878787');
+
+ const shift=isSmile?3*swing:7*swing;
+ ctx.translate(shift,0);
+ // Support arm, then the loose shoulder and drifting fabric.
+ outline('M-19 -141Q-32 -140 -34 -126Q-34 -120 -45 -112Q-49 -107 -46 -104Q-42 -101 -36 -104L-25 -115Q-21 -119 -17 -130Z',soft);
+ outline('M-8 -155Q-21 -150 -28 -143Q-30 -137 -25 -127L-20 -123Q-16 -111 -19 -99Q-22 -88 -21 -88Q0 -82 23 -90L19 -103Q18 -116 25 -128Q27 -134 26 -142Q21 -151 10 -155Z',white,2);
+ outline('M-27 -136Q-24 -130 -18 -129M-18 -114Q-12 -104 -6 -100M-17 -94Q-4 -89 9 -90M18 -116Q11 -108 9 -104',null,1.15,'#898989');
+ outline('M-15 -137Q-14 -130 -13 -125M-21 -132L-17 -129M-22 -130L-18 -127',null,1,'#929292');
  if(!isSmile){
-  p([[-7,-151],[1,-155],[7,-148],[15,-154],[20,-148],[9,-140],[3,-145],[-2,-141]],'#787878',1.4);
-  segment(7,-142,10,-134,'#7b7b7b',1.4);
-  ctx.save();ctx.translate(12,-124);ctx.scale(-1,1);text('片瀬',0,0,7,'#5c5c5c');ctx.restore();
- }
- // Neck, profile, eye, and Smile's square frames.
- p([[-1,-157],[0,-176],[16,-174],[14,-154],[18,-149],[3,-147]],skin,2);
- p([[-3,-201],[10,-208],[23,-199],[28,-187],[34,-179],[28,-176],[27,-170],[20,-164],[9,-166],[2,-172],[-3,-183]],skin);
+  outline('M-12 -151L-7 -157L0 -150L7 -157L15 -151L10 -145L3 -148L-2 -142Z',soft,1.3);
+  for(const a of [0,3])ellipse(3,-141-a,1,1,black);
+  ctx.save();ctx.translate(14,-131);ctx.scale(-1,1);text('片瀬',0,0,7,'#444444');ctx.restore();
+ }else outline('M-9 -153Q0 -144 12 -153',null,1.6);
+
+ // Distinct side profiles: closed mouth and glasses for Smile; a round fringe and grin for Peco.
+ outline('M-5 -168L-3 -153Q3 -148 11 -153L13 -168Z',white,1.5);
+ outline(isSmile?
+  'M-11 -199Q-5 -211 10 -207Q22 -205 23 -194L25 -187L31 -181Q32 -179 28 -178L26 -173Q25 -166 17 -164Q7 -165 -1 -171Q-11 -177 -12 -188Z':
+  'M-13 -198Q-6 -210 10 -208Q23 -207 25 -194L25 -188L32 -182Q34 -180 29 -178Q29 -170 24 -168Q20 -162 12 -165Q0 -169 -8 -177Q-14 -184 -13 -198Z',white,1.8);
+ outline(isSmile?
+  'M-13 -183Q-18 -193 -15 -202L-18 -204Q-15 -211 -9 -209Q-1 -217 7 -213Q19 -215 24 -207L25 -199L20 -200L16 -204L10 -201L5 -204L4 -197L-1 -197L-2 -187Q-6 -191 -9 -184Z':
+  'M-13 -181Q-18 -188 -18 -199Q-18 -211 -7 -216Q1 -221 15 -217Q30 -214 32 -199Q28 -197 22 -199Q17 -197 13 -199Q8 -198 4 -200L2 -190Q-6 -193 -7 -184Z',soft,1.9);
+ outline(isSmile?
+  'M-12 -202Q-7 -208 -2 -210M-7 -201Q-1 -207 4 -210M0 -202L11 -209M8 -204Q16 -208 20 -204':
+  'M-13 -198Q-14 -209 -3 -214M-8 -199Q-8 -210 1 -214M-2 -200Q0 -211 8 -215M5 -201Q10 -210 15 -213M13 -201Q18 -209 23 -209M21 -201Q25 -205 28 -204',null,.95,'#696969');
+ outline('M-6 -184Q-8 -190 -4 -191Q1 -192 0 -186Q0 -182 -3 -182M-5 -186Q-3 -188 -2 -186',null,1.2);
  if(isSmile){
-   p([[-9,-193],[-6,-203],[3,-212],[19,-211],[26,-204],[29,-195],[22,-195],[17,-200],[16,-194],[7,-196],[4,-184],[0,-178],[-5,-181]],'#f7f7f7',2);
-   segment(-5,-199,7,-206,'#737373',1.8);segment(7,-206,19,-205,'#898989',1.1);
+  outline('M13 -191L27 -191L26 -181Q20 -179 14 -182Z',white,2);
+  outline('M13 -188L1 -187M27 -187L30 -187M20 -187L23 -187M21 -174L26 -174',null,1.35);
  }else{
-   // Peco's short rounded bowl cut gives an instantly different profile from Smile.
-   p([[-11,-187],[-12,-198],[-8,-208],[0,-214],[12,-215],[24,-212],[31,-205],[34,-196],[28,-195],[26,-197],[18,-195],[15,-197],[8,-195],[7,-184],[-1,-182],[-8,-183]],'#f5f5f5',2.2);
-   segment(-7,-202,4,-210,'#555555',2);segment(6,-211,17,-211,'#757575',1.4);
+  outline('M20 -191Q23 -190 27 -190M22 -187L25 -187',null,1.6);
+  outline('M19 -176Q25 -175 28 -177Q27 -171 22 -170Q20 -170 19 -176Z',soft,1.25);
+  outline('M20 -175L26 -175',null,.8,'#777777');
  }
- for(let i=0;i<9;i++){
-   const x=-6+i*3.4;
-   const top=(isSmile?-205:-210)+Math.abs(i-4)*1.7;
-   segment(x,top,x-2.5,top+7+(i%3)*2,'#4d4d4d',1.05);
- }
- ellipse(7,-183,3.2,5.1,shade);
- segment(23,-174,27,-173,'#494949',1.4);
- if(isSmile){
-   ctx.fillStyle='#eeeeee70';ctx.fillRect(16,-193,13,12);
-   ctx.strokeStyle=ink;ctx.lineWidth=2.4;ctx.strokeRect(16,-193,13,12);
-   segment(16,-188,8,-186,ink,2);segment(29,-188,31,-187,ink,1.5);
- }
- segment(22,-187,25,-187,'#292929',1.7);
- if(!isSmile){
-   segment(19,-192,27,-191,'#373737',1.8);
-   p([[18,-176],[23,-175],[28,-177],[26,-171],[22,-170]],'#464646',1.5);
-   segment(20,-175,25,-175,'#f0f0f0',1.25);
- }
- // A continuous shoulder–elbow–wrist contour and fingers closing around the handle.
- // Both paddle and hand use this same moving grip point.
- const k=pinch(stroke),elbowX=24+k*5,elbowY=-112-k*13;
- const hx=35+k*(isSmile?8:22), hy=-124-k*(isSmile?34:3);
- p([[12,-146],[24,-143],[elbowX+5,elbowY-3],[hx-5,hy-4],[hx+1,hy-4],[hx+5,hy+1],[hx+1,hy+6],[hx-4,hy+5],[elbowX,elbowY+6],[12,-131]],skin,2);
- segment(17,-133,elbowX,elbowY+2,shade,1.4);
- const angle=isSmile?-.53+k*.48:.22-k*.61;
- ctx.save();ctx.translate(hx,hy);ctx.rotate(angle);
- p([[-4,-13],[4,-13],[4,9],[-4,9]],'#838383',1.6);
- ellipse(0,-24,13,17,'#424242');
- disc(1,-25,13,isSmile?'#5e5e5e':'#606060',ink,2);
- segment(-8,-31,7,-35,'#949494',1.1);
- ellipse(0,0,5.4,5.8,light);
- segment(-2,-3,3,-4,shade,1);segment(-1,0,4,-1,shade,1);
+
+ // The hand and handle share a moving anchor, so the wrist never leaves the handle.
+ const elbowX=24+swing*5, elbowY=-111-swing*8;
+ const hx=37+swing*(isSmile?8:19), hy=-126-swing*(isSmile?27:7);
+ outline('M11 -143Q19 -148 24 -142Q26 -133 '+(elbowX+5)+' '+(elbowY-4)+' Q'+(elbowX+13)+' '+(elbowY-9)+' '+(hx-5)+' '+(hy-4)+' Q'+hx+' '+(hy-5)+' '+(hx+3)+' '+hy+
+  ' Q'+(hx+4)+' '+(hy+5)+' '+(hx-2)+' '+(hy+6)+' Q'+(elbowX+9)+' '+(elbowY+4)+' '+elbowX+' '+(elbowY+5)+' Q'+(elbowX-8)+' '+(elbowY+5)+' 13 -131Z',white,1.8);
+ outline('M14 -134Q18 -125 '+(elbowX-2)+' '+(elbowY+1),null,1,'#929292');
+ ctx.save();ctx.translate(hx,hy);ctx.rotate(isSmile?-.5+swing*.43:.25-swing*.57);
+ outline('M-3 -14L3 -14L4 7Q1 10 -4 8Z',soft,1.45);
+ outline('M-4 -13C-14 -15 -16 -29 -7 -36C-1 -42 8 -40 12 -32C17 -23 10 -14 4 -12Z','#e0e0e0',1.8);
+ outline('M-10 -30Q-7 -35 -1 -36M-9 -22Q-7 -16 -2 -15',null,.95,'#8a8a8a');
+ outline('M-6 -3Q-7 1 -4 5Q0 9 4 5Q7 2 5 -3Q2 -6 -6 -3Z',white,1.2);
+ outline('M-4 -2L3 -3M-3 0L4 -1M-2 2L4 1',null,.8,'#707070');
  ctx.restore();ctx.restore();
 }
+
 
 const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 function impactMark(x,y,elapsed) {
@@ -269,8 +291,11 @@ function render(t){
      ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#2a2a2a',2);ctx.restore();
    }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
-   const f=v.elapsed/v.returnMs,pos=outgoing(f,v.winning);
-   if(v.playerSuper)fastBall(...pos,-1);else ball(...pos);
+   const f=v.elapsed/v.returnMs,pos=outgoing(f,v.winning,v.playerSuper);
+   const sinceBounce=v.elapsed-v.returnMs*SUPER_BOUNCE;
+   if(v.playerSuper&&sinceBounce>=0&&sinceBounce<115)
+    reboundInk(outgoing(SUPER_BOUNCE,v.winning,true)[0],TABLE_Y,sinceBounce);
+   if(v.playerSuper)fireBall(...pos,v.elapsed);else ball(...pos);
    if(hitEffect)impactMark(CATCH_X,281,v.elapsed/ (1+v.strength*.35));
  }else if(v.state==='waiting'){
    ball(CATCH_X,281);
