@@ -76,7 +76,9 @@ jobs:
             test -d "$app"
             binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
             /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$app/Contents/Info.plist"
-            lipo -verify_arch arm64 "$app/Contents/MacOS/$binary"
+            arches="$(lipo -archs "$app/Contents/MacOS/$binary")"
+            printf 'Packaged architecture: %s\n' "$arches"
+            test "$arches" = arm64
             codesign --verify --deep --strict "$app"
           else
             pkg="$(find src-tauri/target/${{ matrix.target }}/release/bundle/nsis -type f -name '*.exe' -print -quit)"
