@@ -1,0 +1,122 @@
+name: Desktop packages
+on:
+  push:
+    branches: [feat/paddle-tauri]
+    paths: ['desktop/**', '.github/workflows/desktop.yml', 'index.html', 'src/**']
+  workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: 'Publish the first desktop preview if it does not exist'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: pingpong-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac-arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+            bundle: dmg
+            output: Pingpong-macOS-arm64.dmg
+          - platform: windows-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            output: Pingpong-Windows-x64.exe
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Prepare game and app icons
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup update stable
+          rustup target add --toolchain stable "${{ matrix.target }}"
+          node desktop/bundle.mjs
+          cd desktop
+          python icon.py
+          npx --yes @tauri-apps/cli@2 icon icon.png
+      - name: Test Rust packet decoding
+        run: cargo +stable test --manifest-path desktop/src-tauri/Cargo.toml --target ${{ matrix.target }}
+      - name: Package
+        working-directory: desktop
+        shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ matrix.bundle == 'dmg' && '-' || '' }}
+        run: |
+          set -euo pipefail
+          RUSTUP_TOOLCHAIN=stable npx --yes @tauri-apps/cli@2 build --target "${{ matrix.target }}" --bundles "${{ matrix.bundle }}"
+          mkdir -p out
+          if [ "${{ matrix.bundle }}" = dmg ]; then
+            pkg="$(find src-tauri/target/${{ matrix.target }}/release/bundle/dmg -type f -name '*.dmg' -print -quit)"
+            test -n "$pkg"
+            hdiutil verify "$pkg"
+            mount="$(mktemp -d)"
+            cleanup() {
+              hdiutil detach "$mount" >/dev/null 2>&1 || true
+              rmdir "$mount" 2>/dev/null || true
+            }
+            trap cleanup EXIT
+            hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$pkg"
+            app="$mount/Pingpong.app"
+            test -d "$app"
+            binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+            /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$app/Contents/Info.plist"
+            arches="$(lipo -archs "$app/Contents/MacOS/$binary")"
+            printf 'Packaged architecture: %s\n' "$arches"
+            test "$arches" = arm64
+            codesign --verify --deep --strict "$app"
+          else
+            pkg="$(find src-tauri/target/${{ matrix.target }}/release/bundle/nsis -type f -name '*.exe' -print -quit)"
+            test -n "$pkg"
+            python -c 'import pathlib,sys; d=pathlib.Path(sys.argv[1]).read_bytes(); assert d[:2]==b"MZ" and len(d)>100000' "$pkg"
+          fi
+          cp "$pkg" "out/${{ matrix.output }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: desktop/out/${{ matrix.output }}
+          if-no-files-found: error
+
+  preview:
+    name: Publish both installers together
+    needs: build
+    if: github.repository == 'tans/pingpong' && (github.ref == 'refs/heads/feat/paddle-tauri' || inputs.publish_preview)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: dist, merge-multiple: true}
+      - name: Publish one preview
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=desktop-v0.1.0-preview.1
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Preview exists; no release overwritten."
+            exit 0
+          fi
+          cd dist
+          test -s Pingpong-macOS-arm64.dmg
+          test -s Pingpong-Windows-x64.exe
+          sha256sum Pingpong-macOS-arm64.dmg Pingpong-Windows-x64.exe > SHA256SUMS.txt
+          gh release create "$tag" Pingpong-macOS-arm64.dmg Pingpong-Windows-x64.exe SHA256SUMS.txt \
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Pingpong 桌面预览 v0.1.0" \
+            --notes "完整人机对打，系统蓝牙直连 WT9011DCL，Rust 解码，不依赖 Chrome。macOS Apple Silicon（未公证）和 Windows x64（未签名）。CI 校验打包，实体球拍仍待试玩。"
