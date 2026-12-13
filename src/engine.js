@@ -16,6 +16,9 @@
   const RECOVERY_MS = 120;
   const TIMING_WINDOW_MS = 100;
   const BEGINNER_WINDOW_MS = 145;
+  const ASSIST_WINDOW_MS = 130;
+  const ASSIST_X_METERS = 0.245;
+  const ASSIST_Y_METERS = 0.235;
   const IDENTITY = [0, 0, 0, 1];
   const PITCH_SIN = Math.sin(0.05);
   const PITCH_COS = Math.cos(0.05);
@@ -56,6 +59,7 @@
     const onContact = options.onContact || function () {};
     const beginner = !!options.beginner;
     const timingTraining = beginner || !!options.timingTraining;
+    const nativeAssist = !!options.nativeAssist && !timingTraining;
     const timingWindow = beginner ? BEGINNER_WINDOW_MS : TIMING_WINDOW_MS;
     let receiveSide = '';
     const court = createCourt();
@@ -66,6 +70,8 @@
       clock: 0, next: options.countdownMs ?? COUNTDOWN_MS, index: 0, phase: 'waiting', player: 0, opponent: 0, rally: 0,
       winner: '', feedback: '', pointAt: 0, landed: false, net: false, loss: null, contact: null, bounce: null
     };
+    let assistReceive = null, assistStroke = null;
+    let nativeAiming = false;
     let pending = null, animation = null, elapsed = 0, visualImpact = null;
     let timingBall = null, timingStroke = null, strokeFeedback = null;
     const readyPose = {position: [0, HOME_Y, HOME_Z], rotation: playerRotation()};
@@ -86,17 +92,26 @@
       if (timingTraining) return;
       if (pointer) animation = null;
       pointer = false;
+      nativeAiming = !!nativePaddlePosition(nativeOffsetM);
       if (rotation) {
         // Hold the last face when edge-on; do not reproduce wrist pitch or roll in the drawing.
         if (bladeFace === null) bladeFace = rotation[2][2] < 0 ? -1 : 1;
         else if (rotation[2][2] * bladeFace < -.35) bladeFace *= -1;
       }
-      target = {position: nativePaddlePosition(nativeOffsetM) || paddlePosition(offset), rotation: playerRotation(rotation)};
+      const raw = nativePaddlePosition(nativeOffsetM);
+      target = {position: nativeAssist && raw ? assistAim(raw) : raw || paddlePosition(offset), rotation: playerRotation(rotation)};
+    }
+
+    // Do not use unreliable estimated depth to decide whether the paddle
+    // reaches the receive plane. Keep a smaller depth motion in the drawing.
+    function assistAim([x, y, z]) {
+      return [x * 0.82, 0.29 + (y - 0.35) * 0.55, HOME_Z + (z - HOME_Z) * 0.25];
     }
 
     function pointAt(x, y) {
       if (timingTraining) return;
       pointer = true;
+      nativeAiming = false;
       bladeFace = null;
       const lateral = clamp(x, -0.88, 0.88);
       target = {position: [lateral, clamp(y, 0.07, 0.62), HOME_Z], rotation: playerRotation()};
@@ -172,6 +187,7 @@
       state.loss = null;
       history.length = 0;
       timingBall = timingStroke = null;
+      assistReceive = assistStroke = null;
       receiveSide = '';
       if (phase === 'flight' && !pointer) {
         const receive = arrival();
@@ -264,10 +280,62 @@
       return result;
     }
 
+    function applyAssistedReturn(attempt) {
+      const {time, ball} = assistReceive;
+      const {result, x, y, power, direction, faceZ, rotation} = attempt;
+      result.timingMs = Math.round(attempt.peak - time);
+      if (result.timingMs < -ASSIST_WINDOW_MS || result.timingMs > ASSIST_WINDOW_MS) {
+        strokeOutcome(result, result.timingMs < 0 ? '过早' : '过晚');
+        assistStroke = null;
+        return;
+      }
+      const [bx, by, bz] = ball.position;
+      if (Math.abs(faceZ) < 0.18 || Math.hypot((bx-x)/ASSIST_X_METERS,(by-y)/ASSIST_Y_METERS) > 1) {
+        strokeOutcome(result, Math.abs(faceZ) < 0.18 ? '拍面太侧' : '拍面未碰到球');
+        assistStroke = null;
+        return;
+      }
+      // A real swing earned contact. Only then restore to the receive plane
+      // and put pace/direction from the player's stroke into the existing court.
+      const destination = clamp(bx * 0.26 + direction * 0.82, -0.68, 0.68);
+      const speed = 3.9 + power * 2.35;
+      const flight = Math.expm1(0.075 * Math.abs(-0.74 - bz)) / (0.075 * speed);
+      const lift = GRAVITY * flight / 2 + (COURT.radius - by) / flight;
+      court.restore({position: ball.position, velocity: [(destination - bx) / flight, lift, -speed], spin: [0, 0, 0]});
+      trail.length = 0;
+      if (state.bounce?.time > time) state.bounce = null;
+      animation = {start: state.clock, end: state.clock + SWING_MS, reach: 0.11 + 0.06 * power,
+        pose: {position: readyPose.position.slice(), rotation}};
+      hit({result}, {position: ball.position, impact: Math.hypot(...ball.velocity) + 2 * power}, time, time < state.clock - STEP_MS);
+      // Replay only actual elapsed time; never move the live paddle retroactively.
+      for (let step=time; step+STEP_MS/2<state.clock && state.phase==='return'; step+=STEP_MS) playStep(step,true);
+    }
+
+    function assistedStroke(stroke, peak) {
+      const result = {drill: '半辅助对打', outcome: '来球间隔', timingMs: null};
+      const native = nativePaddlePosition(stroke.nativeOffsetM);
+      if (state.phase !== 'flight' || !native || state.idealAt === null) return result;
+      const matrix = stroke.rotation;
+      if (!Array.isArray(matrix) || !matrix.every(row=>Array.isArray(row) && row.length===3 && row.every(Number.isFinite)) || matrix.length!==3) return result;
+      const receiveTime = assistReceive?.time ?? state.idealAt;
+      result.timingMs = Math.round(peak - receiveTime);
+      if (result.timingMs < -ASSIST_WINDOW_MS) { strokeOutcome(result, '过早'); return result; }
+      if (result.timingMs > ASSIST_WINDOW_MS) { strokeOutcome(result, '过晚'); return result; }
+      if (assistStroke) { result.outcome = '判定中'; return result; }
+      const [x,y] = assistAim(native);
+      const faceZ = matrix[2][2];
+      assistStroke = {result, peak, x, y, faceZ, direction: clamp(-Math.sign(faceZ) * matrix[0][2], -1, 1),
+        rotation: playerRotation(matrix), power: clamp(stroke.power ?? 0.5, 0, 1)};
+      if (assistReceive) applyAssistedReturn(assistStroke);
+      else result.outcome = '判定中';
+      return result;
+    }
+
     function swingWithResult(stroke = {}) {
       const age = clamp(stroke.ageMs || 0, 0, strokeAgeMs);
       const peak = state.clock - age;
       if (timingTraining) return timeStroke(peak);
+      if (nativeAssist && nativeAiming && !pointer) return assistedStroke(stroke, peak);
       if (state.phase !== 'flight' || pending || !history.length) {
         return {drill: '对拉', outcome: pending ? '判定中' : '来球间隔', timingMs: null};
       }
@@ -318,6 +386,8 @@
     function interruptSwing() {
       if (pending) pending.result.outcome = '判定中断';
       if (timingStroke) timingStroke.outcome = '判定中断';
+      if (assistStroke) assistStroke.result.outcome = '判定中断';
+      assistReceive = assistStroke = null;
       pending = timingStroke = strokeFeedback = null;
       animation = null;
       bladeFace = null;
@@ -332,6 +402,8 @@
       const {winner, reason} = state.loss;
       if (pending) miss(pending);
       if (timingStroke) strokeOutcome(timingStroke, '未到接球区');
+      if (assistStroke) strokeOutcome(assistStroke.result, '未到接球区');
+      assistReceive = assistStroke = null;
       timingBall = timingStroke = null;
       state[winner]++;
       state.winner = winner;
@@ -382,6 +454,13 @@
       if (timingTraining && crossing) {
         timingBall = {time: end, ball: court.snapshot()};
         if (timingStroke) returnOnTime(timingStroke);
+      }
+      if (nativeAssist && nativeAiming && !pointer && crossing) {
+        assistReceive = {time: end, ball: court.snapshot()};
+        if (assistStroke) {
+          applyAssistedReturn(assistStroke);
+          if (state.phase !== 'flight') return;
+        }
       }
       if (pointer && crossing) {
         // Screen controls get the reference game's wider contact zone instead of the physical blade.
@@ -452,7 +531,7 @@
         pointAge: state.clock - state.pointAt, feedback: state.feedback, contact: state.contact,
         timingTraining, beginner, receiveSide, strokeFeedback: strokeFeedback?.until > state.clock ? strokeFeedback.outcome : '',
         countdown: state.phase === 'waiting' ? Math.ceil((state.next - state.clock) / 1000) : 0,
-        aimDepth: (COURT.halfLength - HOME_Z) / (2 * COURT.halfLength)};
+        aimDepth: (COURT.halfLength - (nativeAssist && nativeAiming ? CONTACT_Z : HOME_Z)) / (2 * COURT.halfLength)};
     }
 
     return {aim, pointAt, swing, swingWithResult, interruptSwing, tick, view};

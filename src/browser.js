@@ -3,7 +3,8 @@
   const canvas = document.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const sound = PingpongSound(() => new AudioContext());
-  const gameOptions = {strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
+  const native = !!window.__TAURI__?.core?.invoke;
+  const gameOptions = {strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact, nativeAssist: native};
   let game = Pingpong.createGame(gameOptions);
   const draw = PingpongCanvas(ctx);
   const button = document.querySelector('#connect-paddle');
@@ -16,7 +17,6 @@
     get: key => localStorage.getItem(key),
     set: (key, value) => localStorage.setItem(key, value)
   }, PingpongMotionStorage.createRecorder('网页训练'));
-  const native = !!window.__TAURI__?.core?.invoke;
   let nativeReady=false;
   const paddleReady=()=>native ? nativeReady : paddle.ready;
   let linkMessage = '等待连接';
@@ -136,7 +136,7 @@
           refreshControls();
           return;
         }
-        if(!nativeReady)linkMessage=deviceName+' · 可以开始';
+        if(!nativeReady)linkMessage=deviceName+' · 半辅助对打';
         nativeReady=true;
         if(pointerMode || !started){restartAt=null;game=Pingpong.createGame(gameOptions);}
         pointerMode=false;started=true;
@@ -195,7 +195,7 @@
         restartAt=null; view=game.view(); trace.event('next-match');
       }
     }
-    trace.frame(now,view,{mode:pointerMode?'触控':'空间对打',connected:paddleReady()});
+    trace.frame(now,view,{mode:pointerMode?'触控':native?'半辅助对打':'空间对打',connected:paddleReady()});
     draw(width, height, view, ready, paddle.panel, 0, started);
     draw.trace(trace.overlay(now));
     const traceLabel=trace.active?'停录':'运动记录';
@@ -204,7 +204,7 @@
     play.hidden=!!paddle.panel || ready;
     play.textContent=started?'用鼠标或触屏继续':'开始对打';
     matchHint.hidden = !!paddle.panel || (started && !(pointerMode && view.countdown));
-    const score = '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
+    const score = (native && nativeReady && !pointerMode ? '半辅助对打 · ' : '') + '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
       (view.phase === 'finished' ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +
       (ready && view.strokeFeedback ? '，已识别 · ' + view.strokeFeedback : '');
     if (matchStatus.textContent !== score) matchStatus.textContent = score;
