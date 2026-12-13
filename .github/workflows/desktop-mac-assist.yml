@@ -1,7 +1,7 @@
-name: Mac semi-assisted preview
+name: Mac desktop preview
 on:
   push:
-    branches: [feat/native-semi-assisted-rally]
+    branches: [feat/native-semi-assisted-rally, feat/native-swing-only]
     paths: ['desktop/**', '.github/workflows/desktop.yml', 'index.html', 'src/**']
   workflow_dispatch:
     inputs:

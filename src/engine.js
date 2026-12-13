@@ -59,7 +59,8 @@
     const onContact = options.onContact || function () {};
     const beginner = !!options.beginner;
     const timingTraining = beginner || !!options.timingTraining;
-    const nativeAssist = !!options.nativeAssist && !timingTraining;
+    const nativeSwingOnly = !!options.nativeSwingOnly && !timingTraining;
+    const nativeAssist = (!!options.nativeAssist || nativeSwingOnly) && !timingTraining;
     const timingWindow = beginner ? BEGINNER_WINDOW_MS : TIMING_WINDOW_MS;
     let receiveSide = '';
     const court = createCourt();
@@ -92,6 +93,10 @@
       if (timingTraining) return;
       if (pointer) animation = null;
       pointer = false;
+      if (nativeSwingOnly) {
+        nativeAiming = true;
+        return;
+      }
       nativeAiming = !!nativePaddlePosition(nativeOffsetM);
       if (rotation) {
         // Hold the last face when edge-on; do not reproduce wrist pitch or roll in the drawing.
@@ -192,7 +197,7 @@
       if (phase === 'flight' && !pointer) {
         const receive = arrival();
         state.idealAt = receive ? time + receive.time : null;
-        if (timingTraining && receive) {
+        if ((timingTraining || nativeSwingOnly) && receive) {
           const [x, y] = receive.position;
           if (beginner) receiveSide = x < -.12 ? 'left' : x > .12 ? 'right' : 'center';
           target = {position: [x, y, HOME_Z], rotation: playerRotation()};
@@ -290,7 +295,7 @@
         return;
       }
       const [bx, by, bz] = ball.position;
-      if (Math.abs(faceZ) < 0.18 || Math.hypot((bx-x)/ASSIST_X_METERS,(by-y)/ASSIST_Y_METERS) > 1) {
+      if (!nativeSwingOnly && (Math.abs(faceZ) < 0.18 || Math.hypot((bx-x)/ASSIST_X_METERS,(by-y)/ASSIST_Y_METERS) > 1)) {
         strokeOutcome(result, Math.abs(faceZ) < 0.18 ? '拍面太侧' : '拍面未碰到球');
         assistStroke = null;
         return;
@@ -305,27 +310,33 @@
       trail.length = 0;
       if (state.bounce?.time > time) state.bounce = null;
       animation = {start: state.clock, end: state.clock + SWING_MS, reach: 0.11 + 0.06 * power,
-        pose: {position: readyPose.position.slice(), rotation}};
+        pose: {position: nativeSwingOnly ? [bx, by, bz] : readyPose.position.slice(), rotation}};
       hit({result}, {position: ball.position, impact: Math.hypot(...ball.velocity) + 2 * power}, time, time < state.clock - STEP_MS);
       // Replay only actual elapsed time; never move the live paddle retroactively.
       for (let step=time; step+STEP_MS/2<state.clock && state.phase==='return'; step+=STEP_MS) playStep(step,true);
     }
 
     function assistedStroke(stroke, peak) {
-      const result = {drill: '半辅助对打', outcome: '来球间隔', timingMs: null};
-      const native = nativePaddlePosition(stroke.nativeOffsetM);
-      if (state.phase !== 'flight' || !native || state.idealAt === null) return result;
-      const matrix = stroke.rotation;
-      if (!Array.isArray(matrix) || !matrix.every(row=>Array.isArray(row) && row.length===3 && row.every(Number.isFinite)) || matrix.length!==3) return result;
+      const result = {drill: nativeSwingOnly ? '挥拍对打' : '半辅助对打', outcome: '来球间隔', timingMs: null};
+      if (state.phase !== 'flight' || state.idealAt === null) return result;
+      const native = nativeSwingOnly ? null : nativePaddlePosition(stroke.nativeOffsetM);
+      const matrix = nativeSwingOnly ? null : stroke.rotation;
+      if (!nativeSwingOnly && (!native || !Array.isArray(matrix) || matrix.length!==3 ||
+        !matrix.every(row=>Array.isArray(row) && row.length===3 && row.every(Number.isFinite)))) return result;
       const receiveTime = assistReceive?.time ?? state.idealAt;
       result.timingMs = Math.round(peak - receiveTime);
       if (result.timingMs < -ASSIST_WINDOW_MS) { strokeOutcome(result, '过早'); return result; }
       if (result.timingMs > ASSIST_WINDOW_MS) { strokeOutcome(result, '过晚'); return result; }
       if (assistStroke) { result.outcome = '判定中'; return result; }
-      const [x,y] = assistAim(native);
-      const faceZ = matrix[2][2];
-      assistStroke = {result, peak, x, y, faceZ, direction: clamp(-Math.sign(faceZ) * matrix[0][2], -1, 1),
-        rotation: playerRotation(matrix), power: clamp(stroke.power ?? 0.5, 0, 1)};
+      const power = clamp(Number.isFinite(stroke.power) ? stroke.power : 0.5, 0, 1);
+      if (nativeSwingOnly) {
+        assistStroke = {result, peak, power, direction: 0, rotation: playerRotation()};
+      } else {
+        const [x,y] = assistAim(native);
+        const faceZ = matrix[2][2];
+        assistStroke = {result, peak, x, y, faceZ, direction: clamp(-Math.sign(faceZ) * matrix[0][2], -1, 1),
+          rotation: playerRotation(matrix), power};
+      }
       if (assistReceive) applyAssistedReturn(assistStroke);
       else result.outcome = '判定中';
       return result;

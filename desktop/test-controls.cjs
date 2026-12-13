@@ -130,3 +130,33 @@ test('assisted mode supports several real back-and-forth returns without autopla
   }
   assert.fail('player/CPU did not trade at least three returns');
 });
+
+function swingOnly({z=1.38, ageMs=0, swing=true, noisy=false}={}) {
+  const {COURT}=require('../src/physics/court');
+  const g=createGame({countdownMs:0,nativeSwingOnly:true});
+  g.aim(noisy ? {nativeOffsetM:[1,-2,3],rotation:[[0,0,1],[0,1,0],[-1,0,0]]} : {});
+  for(let i=0;i<650;i++){
+    g.tick(4);
+    const v=g.view();
+    if(v.phase!=='flight'||!v.ball||COURT.halfLength-v.ball.depth*2*COURT.halfLength<z)continue;
+    const stroke=noisy ? {ageMs,nativeOffsetM:[-1,-2,-3],rotation:[[0,0,1],[0,1,0],[-1,0,0]]} : {ageMs};
+    const result=swing ? g.swingWithResult(stroke) : null;
+    for(let j=0;j<100 && (!result || result.outcome==='判定中');j++)g.tick(4);
+    return {result, view:g.view()};
+  }
+  throw Error('missing receive plane');
+}
+test('native swing-only accepts a timestamp without a position or face',()=>{
+  const plain=swingOnly(), noisy=swingOnly({noisy:true});
+  assert.equal(plain.result.outcome,'击中');
+  assert.equal(plain.result.drill,'挥拍对打');
+  assert.deepEqual(noisy.result,plain.result);
+});
+test('native swing-only cannot autoplay and still rejects early and late swings',()=>{
+  assert.equal(swingOnly({swing:false}).view.contact,null);
+  assert.equal(swingOnly({z:0.78}).result.outcome,'过早');
+  assert.equal(swingOnly({z:1.97}).result.outcome,'过晚');
+});
+test('native swing-only uses the swing peak and not notification arrival',()=>{
+  assert.equal(swingOnly({z:1.62,ageMs:75}).result.outcome,'击中');
+});
