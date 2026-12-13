@@ -37,7 +37,7 @@ else connect.addEventListener('click',async()=>{
    if(!seenMotion){
     seenMotion=true;input='ble';G.start(now);
     connect.textContent='断开球拍';connect.disabled=false;
-    setStatus((d.name||'球拍')+' 已连接 · 光圈亮起时挥拍');
+    setStatus((d.name||'球拍')+' 已连接 · 球弹起、快到右侧球拍时挥拍');
    }
    if(!pending||p.gyro>pending.gyro)pending=p;
   });
@@ -52,7 +52,7 @@ else connect.addEventListener('click',async()=>{
  }catch(e){close(e.name==='NotFoundError'&&!device?'没有选择球拍。旧游戏如果还连着，先退出再扫描。':'连接未完成：'+e.message)}
  finally{connecting=false}
 });
-demo.addEventListener('click',()=>{input='keyboard';G.start(performance.now());setStatus('键盘试玩 · 光圈亮起时按空格，不需要球拍。');demo.blur()});
+demo.addEventListener('click',()=>{input='keyboard';G.start(performance.now());setStatus('键盘试玩 · 球快到右侧球拍时按空格，不需要球拍。');demo.blur()});
 window.addEventListener('keydown',e=>{if(input==='keyboard'&&e.code==='Space'&&!e.repeat&&!['BUTTON','INPUT'].includes(e.target?.tagName)){e.preventDefault();G.swing(performance.now())}});
 $('full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setStatus('这个浏览器没有开启全屏，仍可以直接投屏。')}});
 window.addEventListener('pagehide',()=>{if(device)close('球拍已断开。')});
@@ -83,63 +83,43 @@ function ball(x,y){
  disc(x-2.6,y-3.3,2.6,'#fff1a8');
 }
 function gymBackground(){
- const wall=ctx.createLinearGradient(0,0,0,382);
- wall.addColorStop(0,'#303030');wall.addColorStop(.67,'#404040');wall.addColorStop(1,'#303030');
- ctx.fillStyle=wall;ctx.fillRect(0,0,960,371);
- // Ceiling beams, frosted windows, and folded wooden bleachers.
- shape([[0,0],[960,0],[960,27],[0,38]],'#242424');
- segment(0,40,960,29,'#6a6a6a',2);
+ ctx.fillStyle='#fcfcfc';ctx.fillRect(0,0,960,510);
+ segment(0,33,960,25,'#7c7c7c',2);
  for(let i=0;i<4;i++){
-   const x=48+i*235;
-   shape([[x,47],[x+132,43],[x+151,50],[x+18,55]],'#6f6f6f');
-   segment(x+17,54,x+147,50,'#ababab',2);
+  const x=45+i*236;
+  shape([[x,48],[x+128,45],[x+149,51],[x+16,57]],'#f7f7f7','#a0a0a0',1.5);
  }
  for(let i=0;i<3;i++){
-   const x=103+i*286;
-   shape([[x,101],[x+181,101],[x+181,235],[x,235]],'#2e2e2e','#676767',3);
-   const glass=ctx.createLinearGradient(x,101,x+137,244);
-   glass.addColorStop(0,'#7a7a7a');glass.addColorStop(1,'#5c5c5c');
-   ctx.fillStyle=glass;ctx.fillRect(x+5,107,171,122);
-   ctx.fillStyle='#d2d2d215';ctx.fillRect(x+9,111,24,114);
-   segment(x+59,107,x+59,228,'#4e4e4e',3);segment(x+119,107,x+119,228,'#4e4e4e',3);
-   segment(x+5,165,x+177,165,'#4e4e4e',3);
-   segment(x+2,237,x+183,237,'#a8a8a8',2);
+  const x=103+i*286;
+  shape([[x,107],[x+181,107],[x+181,232],[x,232]],'#ffffff','#a6a6a6',2);
+  segment(x+59,107,x+59,232,'#b7b7b7',1.4);segment(x+119,107,x+119,232,'#b7b7b7',1.4);
+  segment(x,170,x+181,170,'#b7b7b7',1.4);
+  segment(x-4,237,x+185,237,'#999999',1.3);
+  for(const n of [14,23,139,148])segment(x+n,160,x+n+19,112,'#e3e3e3',1);
  }
- const deck=ctx.createLinearGradient(0,370,0,510);
- deck.addColorStop(0,'#383838');deck.addColorStop(1,'#575757');
- ctx.fillStyle=deck;ctx.fillRect(0,370,960,140);
- for(let i=-2;i<=12;i++)segment(480+(i-5)*58,370,480+(i-5)*116,510,'#212121',1.1);
- for(const y of [386,408,440,483])segment(0,y,960,y,'#262626',1.2);
- // Quiet court lights and painted lines recede behind the table.
- segment(0,366,960,366,'#7c7c7c',3);
- segment(0,469,960,469,'#969696',1.7);
- for(const y of [268,284,300]){
-   shape([[18,y],[942,y],[956,y+8],[4,y+8]],'#4e4e4e');
-   segment(7,y+8,953,y+8,'#313131',2);
- }
- for(const x of [75,300,660,885])segment(x,272,x,324,'#323232',6);
- const vignette=ctx.createRadialGradient(480,275,155,480,275,570);
- vignette.addColorStop(0,'#16161600');vignette.addColorStop(1,'#09090965');
- ctx.fillStyle=vignette;ctx.fillRect(0,0,960,510);
+ for(const y of [268,284,300]){segment(18,y,942,y,'#b3b3b3',1.2);segment(16,y+6,944,y+6,'#e6e6e6',1)}
+ segment(0,365,960,365,'#959595',2);
+ for(let i=-2;i<=12;i++)segment(480+(i-5)*58,365,480+(i-5)*116,510,'#d7d7d7',1);
+ for(const y of [386,409,443,484])segment(0,y,960,y,'#e6e6e6',1);
 }
 function ellipse(x,y,rx,ry,fill){
  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
  ctx.fillStyle=fill;ctx.fill();
 }
 function athlete(x,y,face,isSmile,stroke=0){
- const ink='#181818',skin='#c0c0c0',shade='#959595',light='#d9d9d9';
- const shirt=isSmile?'#6e6e6e':'#f4f4f4', fold=isSmile?'#464646':'#bababa';
+ const ink='#181818',skin='#fbfbfb',shade='#c5c5c5',light='#ffffff';
+ const shirt=isSmile?'#eeeeee':'#ffffff', fold=isSmile?'#d9d9d9':'#eeeeee';
  ctx.save();ctx.translate(x,y);ctx.scale(face,1);
  const p=(pts,f,w=2.4)=>shape(pts,f,ink,w);
- ellipse(4,1,44,8,'#16161687');
+ ellipse(4,1,44,8,'#22222224');
  // Feet and bent knees keep weight on the balls of the feet.
  if(isSmile){
-  p([[-19,-71],[-3,-70],[8,-47],[-7,-16],[-15,-8],[-28,-12],[-13,-48],[-32,-61]],'#404040');
-  p([[7,-77],[28,-73],[36,-45],[21,-16],[22,-7],[9,-7],[10,-23],[22,-47],[4,-59]],'#545454');
+  p([[-19,-71],[-3,-70],[8,-47],[-7,-16],[-15,-8],[-28,-12],[-13,-48],[-32,-61]],'#d9d9d9');
+  p([[7,-77],[28,-73],[36,-45],[21,-16],[22,-7],[9,-7],[10,-23],[22,-47],[4,-59]],'#eeeeee');
  }else{
   p([[-24,-61],[-7,-58],[4,-45],[-12,-17],[-22,-13],[-26,-16],[-13,-45],[-27,-53]],skin);
   p([[22,-62],[33,-58],[37,-45],[24,-15],[13,-13],[14,-22],[23,-44],[15,-52]],light);
-  p([[-23,-86],[22,-85],[32,-65],[20,-58],[7,-58],[2,-68],[-6,-57],[-27,-55],[-33,-63]],'#636363');
+  p([[-23,-86],[22,-85],[32,-65],[20,-58],[7,-58],[2,-68],[-6,-57],[-27,-55],[-33,-63]],'#e3e3e3');
   segment(-24,-60,-9,-61,'#9b9b9b',2);segment(21,-62,29,-64,'#9b9b9b',2);
  }
  p([[-27,-14],[-15,-10],[-7,-6],[-5,1],[-32,1],[-39,-3]],'#dddddd',2);
@@ -206,9 +186,9 @@ function impactMark(x,y,elapsed) {
    const angle=(i-3)*.36+Math.PI, a=17+f*35, b=a+15+(i%3)*7;
    const cs=Math.cos(angle),sn=Math.sin(angle);
    shape([[x+cs*a,y+sn*a],[x+Math.cos(angle+.08)*(b-2),y+Math.sin(angle+.08)*(b-2)],[x+cs*b,y+sn*b]],
-     i%3===0?'#ececec':'#f9f9f9');
+     i%3===0?'#202020':'#4a4a4a');
  }
- segment(x+18+f*32,y-12,x+34+f*39,y-17,'#f7f7f7',2);
+ segment(x+18+f*32,y-12,x+34+f*39,y-17,'#252525',2);
  ctx.restore();
 }
 function render(t){
@@ -216,7 +196,7 @@ function render(t){
  const d=Math.min(2,window.devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight;
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
  const s=Math.min(w/960,h/510),ox=(w-960*s)/2,oy=(h-510*s)/2;
- ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#141414';ctx.fillRect(0,0,w,h);
+ ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);
  ctx.translate(ox,oy);ctx.scale(s,s);
  const hitEffect=v.state==='return'&&v.elapsed<142;
  ctx.save();
@@ -229,26 +209,25 @@ function render(t){
  const player=v.state==='return'?Math.sin(Math.PI*pinch(v.elapsed/235)):0;
  athlete(78,420,1,true,cpu);
  athlete(878,420,-1,false,player);
- shape([[167,318],[792,318],[822,TABLE_Y],[138,TABLE_Y]],'#6c6c6c','#dbdbdb',2);
- shape([[138,TABLE_Y],[822,TABLE_Y],[822,343],[138,343]],'#404040','#a3a3a3',2);
- shape([[194,344],[209,344],[199,457],[183,457]],'#313131');
- shape([[752,344],[768,344],[779,457],[763,457]],'#313131');
- segment(197,402,760,402,'#313131',4);
+ shape([[167,318],[792,318],[822,TABLE_Y],[138,TABLE_Y]],'#ffffff','#272727',2);
+ shape([[138,TABLE_Y],[822,TABLE_Y],[822,343],[138,343]],'#f2f2f2','#272727',2);
+ shape([[194,344],[209,344],[199,457],[183,457]],'#ffffff','#353535',1.8);
+ shape([[752,344],[768,344],[779,457],[763,457]],'#ffffff','#353535',1.8);
+ segment(197,402,760,402,'#5a5a5a',2);
  // Line of the net runs across the depth of the table, perpendicular to the flight.
- shape([[NET_X-12,266],[NET_X+10,277],[NET_X+10,TABLE_Y],[NET_X-12,319]],'#9a9a9a','#ececec',2);
+ shape([[NET_X-12,266],[NET_X+10,277],[NET_X+10,TABLE_Y],[NET_X-12,319]],'#ededed','#262626',2);
  for(let j=0;j<5;j++)segment(NET_X-12,277+j*9,NET_X+10,288+j*9,'#444444',1);
  segment(NET_X-1,273,NET_X-1,326,'#444444',1);
  ctx.restore(); // Screen-space type and the receive cue do not shake.
- text('SMILE',79,454,16,'#d5d5d5');text('PECO · 你',880,454,16,'#ececec');
- disc(CATCH_X,281,v.armed?31:25,v.armed?'#ededed48':null,v.armed?'#ededed':'#d0d0d0',v.armed?4:2);
+ text('SMILE',79,454,16,'#323232');text('PECO · 你',880,454,16,'#323232');
  const board=v.state==='idle'?'挥拍接球':v.ready?'准备':v.feedback||(v.armed?'现在挥拍':'');
- if(board)text(board,480,75,44,v.armed||v.feedback==='好球'?'#ededed':'#ffffff');
- if(v.state==='idle')text('看球落台，光圈亮起时挥拍',480,121,22,'#d3d3d3');
+ if(board)text(board,480,75,44,v.armed||v.feedback==='好球'?'#151515':'#464646');
+ if(v.state==='idle')text('看球落台，球弹起、快到右侧球拍时挥拍',480,121,22,'#505050');
  if(v.state==='incoming'&&!v.ready){
    ball(...incoming(v));
    if(Math.abs(v.age-v.bounce)<160){
      const k=Math.abs(v.age-v.bounce)/160,x=lerp(START_X,CATCH_X,v.bounce/v.flight);
-     ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#ededed',3);ctx.restore();
+     ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#2a2a2a',2);ctx.restore();
    }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
    const f=v.elapsed/v.returnMs;ball(...outgoing(f));

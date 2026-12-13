@@ -1,6 +1,7 @@
 (function(root){
 'use strict';
-const WINDOW=150, FLIGHT=1650, BOUNCE=1020, MIN_RETURN=470, MAX_RETURN=1050, MISS_PAUSE=430;
+const EARLY_MS=240, LATE_MS=280, FLIGHT=1650, BOUNCE=1020, MIN_RETURN=470, MAX_RETURN=1050, MISS_PAUSE=430;
+const SWING_ON=84;
 const SPEEDS=[1,.93,1.09,1.01,1.14,.97];
 const unit=n=>Math.max(0,Math.min(1,n));
 const returnDuration=strength=>MAX_RETURN-(MAX_RETURN-MIN_RETURN)*unit(strength);
@@ -14,11 +15,11 @@ function swingDetector(onSwing) {
   const strength=Number.isFinite(force)?Math.abs(force):0;
   last={t,speed,strength};
   if(speed<=44){if(++quiet>=2&&t>=until)armed=true;return}
-  if(speed<96){quiet=0;return}
+  if(speed<SWING_ON){quiet=0;return}
   if(!armed||t<until)return;
   let peak=t;
-  if(prev && t-prev.t<=190 && prev.speed<96)
-    peak=prev.t+(96-prev.speed)/(speed-prev.speed)*(t-prev.t);
+  if(prev && t-prev.t<=190 && prev.speed<SWING_ON)
+    peak=prev.t+(SWING_ON-prev.speed)/(speed-prev.speed)*(t-prev.t);
   quiet=0;armed=false;until=t+290;
   // Use the strongest available acceleration around onset, without waiting for another packet.
   const measured=Math.max(strength,prev&&t-prev.t<=155?prev.strength:0);
@@ -27,10 +28,11 @@ function swingDetector(onSwing) {
 }
 function game(){
  let start=null, state='idle', last=null, swingAt=null, returnedAt=null, feedback='', feedbackUntil=0;
+ let attempt='';
  let hit=0, miss=0, streak=0, best=0, age=0, speed=1, returnMs=MAX_RETURN, serial=0;
  const note=(s,t)=>{feedback=s;feedbackUntil=t+650};
  function serve(t){
-  start=t;state='incoming';age=0;swingAt=returnedAt=null;
+  start=t;state='incoming';age=0;swingAt=returnedAt=null;attempt='';
   speed=Math.min(1.30,SPEEDS[serial++%SPEEDS.length]+Math.floor(streak/4)*.025);
  }
  function advance(t){
@@ -39,10 +41,10 @@ function game(){
   if(state==='incoming'){
    const impact=start+FLIGHT/speed;
    if(t>=impact && swingAt!==null){
-    state='return';returnedAt=impact;returnMs=returnDuration(swingAt.strength);
+    state='return';returnedAt=t;returnMs=returnDuration(swingAt.strength);
     hit++;streak++;best=Math.max(streak,best);note('好球',t);
    }
-   else if(t>impact+WINDOW){state='miss';returnedAt=impact;miss++;streak=0;note('漏球',t)}
+   else if(t>impact+LATE_MS){state='miss';returnedAt=t;miss++;streak=0;note(attempt||'未检测到挥拍',t)}
   }
   // On contact at the far paddle, the same ball starts the next flight with no serve pause.
   if(state==='return'&&t-returnedAt>=returnMs){serve(returnedAt+returnMs);age=(t-start)*speed}
@@ -50,15 +52,16 @@ function game(){
  }
  return {start(t){hit=miss=streak=best=serial=0;feedback='';last=t;serve(t+450)},stop(){state='idle';feedback='';last=null;age=0},
   advance,swing(t,arrival=t,strength=.5){
+   if(state==='miss'){if(arrival-returnedAt<130)note('挥晚了',arrival);return}
    if(state!=='incoming'||swingAt!==null||t<start)return;
    const delta=t-(start+FLIGHT/speed);
-   if(delta< -WINDOW)return note('早了',arrival);
-   if(delta>WINDOW)return note('晚了',arrival);
+   if(delta< -EARLY_MS){attempt='挥早了';return note(attempt,arrival)}
+   if(delta>LATE_MS){attempt='挥晚了';return note(attempt,arrival)}
    swingAt={strength:Number.isFinite(strength)?unit(strength):.5};advance(arrival);
   },
   view(t){
    const elapsed=state==='return'||state==='miss'?Math.max(0,t-returnedAt):0;
-   return {state,age,elapsed,hit,miss,streak,best,armed:state==='incoming'&&Math.abs(t-(start+FLIGHT/speed))<=WINDOW,
+   return {state,age,elapsed,hit,miss,streak,best,armed:state==='incoming'&&t>=start+FLIGHT/speed-EARLY_MS&&t<=start+FLIGHT/speed+LATE_MS,
      ready:state==='incoming'&&t<start,feedback:t<feedbackUntil?feedback:'',bounce:BOUNCE,flight:FLIGHT,returnMs};
   }};
 }
@@ -77,7 +80,7 @@ function parseWit(emit){
   }
  };
 }
-const api={game,swingDetector,parseWit,WINDOW,FLIGHT,BOUNCE,returnDuration};
+const api={game,swingDetector,parseWit,EARLY_MS,LATE_MS,FLIGHT,BOUNCE,returnDuration};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.Projection=api;
 })(globalThis);

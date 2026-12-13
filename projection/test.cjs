@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
 const {game,swingDetector,parseWit,FLIGHT}=require('./core');
 function run(g,from,to){for(let x=from;x<=to;x+=10)g.advance(x)}
-let g=game();g.start(0);run(g,0,1900);g.swing(1900);run(g,1910,2100);assert.equal(g.view(2100).hit,0);
+let g=game();g.start(0);run(g,0,1820);g.swing(1820);run(g,1830,2100);assert.equal(g.view(2100).hit,0);
 g.swing(2100);run(g,2110,2120);assert.equal(g.view(2120).hit,1);
 g.swing(2120);assert.equal(g.view(2120).hit,1);
-g=game();g.start(0);run(g,0,2300);assert.equal(g.view(2300).miss,1);g.swing(2300);assert.equal(g.view(2300).hit,0);run(g,2310,2800);assert.equal(g.view(2800).state,'incoming');
+g=game();g.start(0);run(g,0,2390);assert.equal(g.view(2390).miss,1);assert.equal(g.view(2390).feedback,'未检测到挥拍');g.swing(2390);assert.equal(g.view(2390).hit,0);assert.equal(g.view(2390).feedback,'挥晚了');run(g,2400,2850);assert.equal(g.view(2850).state,'incoming');
 g=game();g.start(0);run(g,0,2170);g.swing(2150,2180);assert.equal(g.view(2180).hit,1);
 const got=[];const d=swingDetector(t=>got.push(t));
 [10,20,170,205,20,25,240].forEach((n,i)=>d.push(i*100,n));
@@ -42,3 +42,10 @@ for(const accel of [.14,1.0]){
 }
 assert(powers[1]>powers[0]+.5);
 console.log('Continuous two-hit rally with no respawn gap and acceleration-driven return speed passed');
+for(const time of [1880,2340]){
+ const g=game();g.start(0);run(g,0,time);g.swing(time);
+ if(time<2100)run(g,time+10,2100);
+ assert.equal(g.view(Math.max(time,2100)).hit,1);
+ if(time>2100)assert.equal(g.view(time).elapsed,0);
+}
+console.log('Early and late tolerance widened; accepted late return starts moving at actual input');
