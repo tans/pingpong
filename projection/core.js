@@ -1,7 +1,8 @@
 (function(root){
 'use strict';
 const EARLY_MS=240, LATE_MS=280, FLIGHT=1650, BOUNCE=1020, MIN_RETURN=470, MAX_RETURN=1050, MISS_PAUSE=430;
-const SWING_ON=84;
+const SWING_ON=68;
+const gate=(speed,accel)=>Math.max(speed/SWING_ON,accel/.18,speed>=21?accel/.105:0);
 const SPEEDS=[1,.93,1.09,1.01,1.14,.97];
 const unit=n=>Math.max(0,Math.min(1,n));
 const returnDuration=strength=>MAX_RETURN-(MAX_RETURN-MIN_RETURN)*unit(strength);
@@ -13,13 +14,14 @@ function swingDetector(onSwing) {
   if(prev && t<=prev.t)return;
   if(!prev || t-prev.t>450){armed=false;quiet=0}
   const strength=Number.isFinite(force)?Math.abs(force):0;
-  last={t,speed,strength};
-  if(speed<=44){if(++quiet>=2&&t>=until)armed=true;return}
-  if(speed<SWING_ON){quiet=0;return}
+  const signal=gate(speed,strength);
+  last={t,speed,strength,signal};
+  if(speed<=38&&strength<=.075){if(++quiet>=2&&t>=until)armed=true;return}
+  if(signal<1){quiet=0;return}
   if(!armed||t<until)return;
   let peak=t;
-  if(prev && t-prev.t<=190 && prev.speed<SWING_ON)
-    peak=prev.t+(SWING_ON-prev.speed)/(speed-prev.speed)*(t-prev.t);
+  if(prev && t-prev.t<=190 && prev.signal<1)
+    peak=prev.t+(1-prev.signal)/(signal-prev.signal)*(t-prev.t);
   quiet=0;armed=false;until=t+290;
   // Use the strongest available acceleration around onset, without waiting for another packet.
   const measured=Math.max(strength,prev&&t-prev.t<=155?prev.strength:0);

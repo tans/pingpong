@@ -49,3 +49,12 @@ for(const time of [1880,2340]){
  if(time>2100)assert.equal(g.view(time).elapsed,0);
 }
 console.log('Early and late tolerance widened; accepted late return starts moving at actual input');
+function detected(speed,g){
+ const got=[]; const d=swingDetector((t,p)=>got.push([t,p]));
+ d.push(0,8,.02);d.push(100,13,.025);d.push(200,speed,g);return got;
+}
+assert.equal(detected(29,.12).length,1);
+assert.equal(detected(14,.21).length,1);
+assert.equal(detected(29,.065).length,0);
+assert(detected(90,1)[0][1]>detected(29,.12)[0][1]);
+console.log('Light gyro + acceleration and acceleration-only gestures trigger; low noise stays quiet.');
