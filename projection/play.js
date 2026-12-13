@@ -79,9 +79,112 @@ function segment(x,y,x2,y2,color,width=2){
  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
 }
 function ball(x,y){disc(x,y,10,'#fff6d8','#172023',2.5)}
-function racket(x,y,tilt,color){
- ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
- ctx.fillStyle='#b08760';ctx.fillRect(-4,7,8,29);disc(0,0,18,color,'#192121',2.5);ctx.restore();
+function gymBackground(){
+ const wall=ctx.createLinearGradient(0,0,0,382);
+ wall.addColorStop(0,'#293c3c');wall.addColorStop(.67,'#344b48');wall.addColorStop(1,'#253d3c');
+ ctx.fillStyle=wall;ctx.fillRect(0,0,960,371);
+ // Ceiling beams, frosted windows, and folded wooden bleachers.
+ shape([[0,0],[960,0],[960,27],[0,38]],'#203130');
+ segment(0,40,960,29,'#547069',2);
+ for(let i=0;i<4;i++){
+   const x=48+i*235;
+   shape([[x,47],[x+132,43],[x+151,50],[x+18,55]],'#61736a');
+   segment(x+17,54,x+147,50,'#9ca594',2);
+ }
+ for(let i=0;i<3;i++){
+   const x=103+i*286;
+   shape([[x,101],[x+181,101],[x+181,235],[x,235]],'#263a3b','#596c61',3);
+   const glass=ctx.createLinearGradient(x,101,x+137,244);
+   glass.addColorStop(0,'#647e78');glass.addColorStop(1,'#4c635a');
+   ctx.fillStyle=glass;ctx.fillRect(x+5,107,171,122);
+   ctx.fillStyle='#bcc9a215';ctx.fillRect(x+9,111,24,114);
+   segment(x+59,107,x+59,228,'#3c5850',3);segment(x+119,107,x+119,228,'#3c5850',3);
+   segment(x+5,165,x+177,165,'#3c5850',3);
+   segment(x+2,237,x+183,237,'#a0a188',2);
+ }
+ const deck=ctx.createLinearGradient(0,370,0,510);
+ deck.addColorStop(0,'#423f34');deck.addColorStop(1,'#665749');
+ ctx.fillStyle=deck;ctx.fillRect(0,370,960,140);
+ for(let i=-2;i<=12;i++)segment(480+(i-5)*58,370,480+(i-5)*116,510,'#252d28',1.1);
+ for(const y of [386,408,440,483])segment(0,y,960,y,'#342f29',1.2);
+ // Quiet court lights and painted lines recede behind the table.
+ segment(0,366,960,366,'#638079',3);
+ segment(0,469,960,469,'#a08f6c',1.7);
+ for(const y of [268,284,300]){
+   shape([[18,y],[942,y],[956,y+8],[4,y+8]],'#4c5447');
+   segment(7,y+8,953,y+8,'#303c34',2);
+ }
+ for(const x of [75,300,660,885])segment(x,272,x,324,'#343c33',6);
+ const vignette=ctx.createRadialGradient(480,275,155,480,275,570);
+ vignette.addColorStop(0,'#15251f00');vignette.addColorStop(1,'#11181865');
+ ctx.fillStyle=vignette;ctx.fillRect(0,0,960,510);
+}
+function ellipse(x,y,rx,ry,fill){
+ ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+ ctx.fillStyle=fill;ctx.fill();
+}
+function athlete(x,y,face,isSmile,stroke=0){
+ const ink='#172727',skin='#d8ad8a',shade='#b98670',light='#eac4a2';
+ const shirt=isSmile?'#527481':'#995747', fold=isSmile?'#354f5d':'#6e3f38';
+ ctx.save();ctx.translate(x,y);ctx.scale(face,1);
+ const p=(pts,f,w=2.4)=>shape(pts,f,ink,w);
+ ellipse(4,1,44,8,'#17242187');
+ // Feet and bent knees keep weight on the balls of the feet.
+ p([[-19,-71],[-3,-70],[8,-47],[-7,-16],[-15,-8],[-28,-12],[-13,-48],[-32,-61]],'#414749');
+ p([[7,-77],[28,-73],[36,-45],[21,-16],[22,-7],[9,-7],[10,-23],[22,-47],[4,-59]],'#555857');
+ p([[-27,-14],[-15,-10],[-7,-6],[-5,1],[-32,1],[-39,-3]],'#d5cdb4',2);
+ p([[10,-10],[21,-9],[28,-5],[36,-5],[41,1],[9,1]],'#f3e7cd',2);
+ segment(-36,-2,-8,-2,'#626459',1);segment(12,-2,38,-2,'#777467',1);
+ // Far arm is kept behind the torso and has a distinct relaxed hand.
+ p([[-14,-142],[-24,-146],[-32,-131],[-43,-112],[-47,-103],[-41,-100],[-33,-106],[-20,-118],[-8,-130]],shade,2);
+ p([[-16,-151],[1,-154],[19,-151],[27,-143],[26,-123],[16,-101],[25,-80],[8,-74],[-24,-80],[-18,-108],[-25,-128]],shirt);
+ p([[-20,-147],[-8,-149],[-9,-128],[-16,-114],[-10,-86],[-24,-81],[-18,-108],[-25,-128]],fold,1);
+ segment(-8,-113,7,-107,fold,2);segment(-11,-94,7,-89,fold,2);
+ segment(19,-143,25,-131,'#ede4cb',2);
+ // Neck, profile, eye, and Smile's square frames.
+ p([[-1,-157],[0,-176],[16,-174],[14,-154],[18,-149],[3,-147]],skin,2);
+ p([[-3,-201],[10,-208],[23,-199],[28,-187],[34,-179],[28,-176],[27,-170],[20,-164],[9,-166],[2,-172],[-3,-183]],skin);
+ p([[-9,-193],[-6,-203],[3,-212],[19,-211],[26,-204],[29,-195],[22,-195],[17,-200],[16,-194],[7,-196],[4,-184],[0,-178],[-5,-181]],isSmile?'#253537':'#322d29',2);
+ segment(-5,-199,7,-206,isSmile?'#62767a':'#765247',1.8);segment(7,-206,19,-205,'#7b8883',1.1);
+ ellipse(7,-183,3.2,5.1,shade);
+ segment(23,-174,27,-173,'#65483d',1.4);
+ if(isSmile){
+   ctx.fillStyle='#d1e0ce70';ctx.fillRect(16,-193,13,12);
+   ctx.strokeStyle=ink;ctx.lineWidth=2.4;ctx.strokeRect(16,-193,13,12);
+   segment(16,-188,8,-186,ink,2);segment(29,-188,31,-187,ink,1.5);
+ }
+ segment(22,-187,25,-187,'#2b3430',1.7);
+ if(!isSmile){segment(19,-192,27,-191,'#4c3b36',1.8)}
+ // A continuous shoulder–elbow–wrist contour and fingers closing around the handle.
+ // Both paddle and hand use this same moving grip point.
+ const k=pinch(stroke),elbowX=24+k*5,elbowY=-112-k*13;
+ const hx=35+k*(isSmile?8:22), hy=-124-k*(isSmile?34:3);
+ p([[12,-146],[24,-143],[elbowX+5,elbowY-3],[hx-5,hy-4],[hx+1,hy-4],[hx+5,hy+1],[hx+1,hy+6],[hx-4,hy+5],[elbowX,elbowY+6],[12,-131]],skin,2);
+ segment(17,-133,elbowX,elbowY+2,shade,1.4);
+ const angle=isSmile?-.53+k*.48:.22-k*.61;
+ ctx.save();ctx.translate(hx,hy);ctx.rotate(angle);
+ p([[-4,-13],[4,-13],[4,9],[-4,9]],'#a77853',1.6);
+ ellipse(0,-24,13,17,'#723d34');
+ disc(1,-25,13,isSmile?'#a34f3e':'#a65042',ink,2);
+ segment(-8,-31,7,-35,'#d27e60',1.1);
+ ellipse(0,0,5.4,5.8,light);
+ segment(-2,-3,3,-4,shade,1);segment(-1,0,4,-1,shade,1);
+ ctx.restore();ctx.restore();
+}
+
+const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+function impactMark(x,y,elapsed) {
+ const f=pinch(elapsed/142);
+ if(f>=1)return;
+ ctx.save();ctx.globalAlpha=(1-f)*.82;
+ for(let i=0;i<7;i++){
+   const angle=(i-3)*.36+Math.PI, a=17+f*35, b=a+15+(i%3)*7;
+   const cs=Math.cos(angle),sn=Math.sin(angle);
+   shape([[x+cs*a,y+sn*a],[x+Math.cos(angle+.08)*(b-2),y+Math.sin(angle+.08)*(b-2)],[x+cs*b,y+sn*b]],
+     i%3===0?'#ffd880':'#e4e8ce');
+ }
+ segment(x+18+f*32,y-12,x+34+f*39,y-17,'#ffe2a1',2);
+ ctx.restore();
 }
 function render(t){
  G.advance(t);const v=G.view(t);
@@ -90,11 +193,17 @@ function render(t){
  const s=Math.min(w/960,h/510),ox=(w-960*s)/2,oy=(h-510*s)/2;
  ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#142326';ctx.fillRect(0,0,w,h);
  ctx.translate(ox,oy);ctx.scale(s,s);
- ctx.fillStyle='#22383a';ctx.fillRect(0,0,960,365);
- for(let i=1;i<6;i++)segment(i*160,0,i*160,365,'#314749',1);
- segment(0,365,960,365,'#415450',3);
- ctx.fillStyle='#24312f';ctx.fillRect(0,366,960,144);
- // Long edge is horizontal. Shallow tabletop depth is only a visual cue.
+ const hitEffect=v.state==='return'&&v.elapsed<142;
+ ctx.save();
+ if(hitEffect&&!reduceMotion?.matches){
+   const fade=1-v.elapsed/142;
+   ctx.translate(Math.sin(v.elapsed*.135)*3.2*fade,Math.sin(v.elapsed*.23)*1.6*fade);
+ }
+ gymBackground();
+ const cpu=v.state==='incoming'&&!v.ready?Math.sin(Math.PI*pinch(v.age/200)):0;
+ const player=v.state==='return'?Math.sin(Math.PI*pinch(v.elapsed/235)):0;
+ athlete(78,420,1,true,cpu);
+ athlete(878,420,-1,false,player);
  shape([[167,318],[792,318],[822,TABLE_Y],[138,TABLE_Y]],'#397977','#b9d3ba',2);
  shape([[138,TABLE_Y],[822,TABLE_Y],[822,343],[138,343]],'#21504e','#76a69c',2);
  shape([[194,344],[209,344],[199,457],[183,457]],'#203f40');
@@ -104,11 +213,8 @@ function render(t){
  shape([[NET_X-12,266],[NET_X+10,277],[NET_X+10,TABLE_Y],[NET_X-12,319]],'#7c9a90','#d6dec3',2);
  for(let j=0;j<5;j++)segment(NET_X-12,277+j*9,NET_X+10,288+j*9,'#344f4b',1);
  segment(NET_X-1,273,NET_X-1,326,'#344f4b',1);
- text('对手',144,429,21,'#a8bcb1');text('你',816,429,21,'#ebd9ae');
- if(v.state==='incoming'&&!v.ready&&v.age<155)racket(122+v.age*.075,248,-.42+v.age*.006,'#893e35');
- else racket(120,248,-.42,'#893e35');
- if(v.state==='return'&&v.elapsed<200)racket(CATCH_X+17-v.elapsed*.16,287,.42-v.elapsed*.008,'#b44d3d');
- else racket(CATCH_X+26,302,.26,'#b44d3d');
+ ctx.restore(); // Screen-space type and the receive cue do not shake.
+ text('SMILE',79,454,16,'#bccac1');text('你',880,454,17,'#ebd9ae');
  disc(CATCH_X,281,v.armed?31:25,v.armed?'#ffdb7348':null,v.armed?'#ffdb73':'#adc9b7',v.armed?4:2);
  const board=v.state==='idle'?'挥拍接球':v.ready?'准备':v.feedback||(v.armed?'现在挥拍':'');
  if(board)text(board,480,75,44,v.armed||v.feedback==='好球'?'#ffda75':'#f4ecd7');
@@ -121,7 +227,7 @@ function render(t){
    }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
    const f=v.elapsed/v.returnMs;ball(...outgoing(f));
-   if(f<.26)disc(CATCH_X,281,32+f*75,null,'#ffd880',2);
+   if(hitEffect)impactMark(CATCH_X,281,v.elapsed);
  }else if(v.state==='miss'&&v.elapsed<300){
    const f=v.elapsed/300;ball(lerp(CATCH_X,946,f),281+f*22+f*f*128);
  }
