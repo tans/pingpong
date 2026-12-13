@@ -2,6 +2,8 @@
 
 参考 [Konterball](https://github.com/madebywild/konterball) 的双人玩法：隔网和电脑来回对打，先得 11 分获胜，可以立即重赛。不需要联网房间、VR 或真人对手。
 
+**在线试玩（H5）：[pingpong.minapp.xin](https://pingpong.minapp.xin/)**
+
 ## 运行
 
 - **浏览器（Node.js 18+）**：运行 `npm start`，打开 `http://127.0.0.1:4173`，点「开始对打」。移动鼠标、滑动屏幕或按方向键控制球拍，拍头靠近来球即自动回击，不用点击或挥拍。
