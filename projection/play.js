@@ -74,28 +74,6 @@ function text(str,x,y,size,color){ctx.font='700 '+size+'px system-ui';ctx.textAl
 const TABLE_Y=332, START_X=134, CATCH_X=805, NET_X=480;
 const lerp=(a,b,t)=>a+(b-a)*t;
 const pinch=t=>Math.min(1,Math.max(0,t));
-function incoming(v){
- const f=pinch(v.age/v.flight);
- const x=lerp(START_X,CATCH_X,f);
- // Contact is on the side of the table nearest the viewer, independent of depth.
- if(v.age>v.flight){const over=pinch((v.age-v.flight)/300);return [CATCH_X+18*over,281+15*over]}
- if(v.age<=v.bounce){const k=pinch(v.age/v.bounce);return [x,lerp(237,TABLE_Y-10,k)-Math.sin(Math.PI*k)*145]}
- const k=pinch((v.age-v.bounce)/(v.flight-v.bounce));
- return [x,lerp(TABLE_Y-10,281,k)-Math.sin(Math.PI*k)*86];
-}
-const SUPER_BOUNCE=.62, NORMAL_BOUNCE=.75, BALL_REST_Y=TABLE_Y-10;
-function outgoing(f,winning,superShot=false){
- const x=lerp(CATCH_X,winning?65:START_X,f);
- const bounce=superShot?SUPER_BOUNCE:NORMAL_BOUNCE;
- if(f<=bounce){
-  const k=f/bounce;
-  return [x,lerp(281,BALL_REST_Y,k)-Math.sin(Math.PI*k)*140];
- }
- const k=(f-bounce)/(1-bounce);
- // The ball compresses at the surface, then leaves it with a distinct second arc.
- const lift=superShot?(winning?105:76):23;
- return [x,lerp(BALL_REST_Y,winning?373:237,k)-4*lift*k*(1-k)];
-}
 function segment(x,y,x2,y2,color,width=2){
  ctx.beginPath();ctx.moveTo(x,y);wobble(x,y,x2,y2,.8);ctx.lineWidth=width;ctx.lineCap='round';ctx.strokeStyle=color;ctx.stroke();
 }
@@ -283,27 +261,17 @@ function render(t){
    text('用力挥拍接回去',480,116,19,'#373737');
  if(board)text(board,480,75,44,v.state==='point'?'#151515':'#464646');
  if(v.state==='idle')text('普通挥拍对拉，重挥打超级球',480,121,22,'#505050');
- if(v.state==='incoming'&&!v.ready){
-   const pos=incoming(v);
-   if(v.npcSuper)fastBall(...pos,1);else ball(...pos);
-   if(Math.abs(v.age-v.bounce)<160){
-     const k=Math.abs(v.age-v.bounce)/160,x=lerp(START_X,CATCH_X,v.bounce/v.flight);
-     ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#2a2a2a',2);ctx.restore();
-   }
- }else if(v.state==='return'&&v.elapsed<v.returnMs){
-   const f=v.elapsed/v.returnMs,pos=outgoing(f,v.winning,v.playerSuper);
-   const sinceBounce=v.elapsed-v.returnMs*SUPER_BOUNCE;
-   if(v.playerSuper&&sinceBounce>=0&&sinceBounce<115)
-    reboundInk(outgoing(SUPER_BOUNCE,v.winning,true)[0],TABLE_Y,sinceBounce);
-   if(v.playerSuper)fireBall(...pos,v.elapsed);else ball(...pos);
-   if(hitEffect)impactMark(CATCH_X,281,v.elapsed/ (1+v.strength*.35));
- }else if(v.state==='waiting'){
-   ball(CATCH_X,281);
- }else if(v.state==='lost'&&v.elapsed<300){
-   const f=v.elapsed/300;fastBall(lerp(CATCH_X,965,f),281+f*24+f*f*100,1);
- }else if(v.state==='point'&&v.elapsed<240){
-   const f=v.elapsed/240;ball(lerp(65,24,f),373+53*f-28*Math.sin(Math.PI*f));
+ if(v.bounce&&v.bounce.age<118){
+  const contactY=v.bounce.kind==='floor'?ProjectionPhysics.FLOOR_Y:TABLE_Y;
+  reboundInk(v.bounce.x,contactY,v.bounce.age);
  }
+ if(v.ball){
+  const {x,y}=v.ball;
+  if(v.state==='return'&&v.playerSuper)fireBall(x,y,v.elapsed);
+  else if(v.state==='incoming'&&v.npcSuper)fastBall(x,y,1);
+  else ball(x,y);
+ }
+ if(hitEffect)impactMark(CATCH_X,v.ball?.y??281,v.elapsed/(1+v.strength*.35));
  const label='你 '+v.points+' : '+v.npcPoints+' SMILE　回球 '+v.hit;
  if($('count').textContent!==label)$('count').textContent=label;
  requestAnimationFrame(render);
