@@ -124,7 +124,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=desktop-v0.2.0-preview.1
+          tag=desktop-v0.2.0-preview.2
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Preview exists; no release overwritten."
             exit 0

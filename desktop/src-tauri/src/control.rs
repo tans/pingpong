@@ -76,15 +76,77 @@ pub struct Control { pub aim:Aim, pub stroke:Option<Stroke>, pub diagnostic:Diag
 #[derive(Clone, Copy)]
 struct Candidate { start:f64, peak_at:f64, peak:f32, angle:f32, motion:bool, aim:Aim }
 
+// The accelerometer sees nearly the same thing at rest and at constant
+// speed. Preserve short coasts; let a braking pulse (or a bounded timeout)
+// end an episode instead of discarding velocity on the first quiet samples.
+#[derive(Clone, Copy, Default)]
+struct Axis {
+    v:f32, prev:f32, noise:f32, direction:f32, last_signal:f64, braking:bool, blocked:bool,
+}
+impl Axis {
+    fn step(&mut self,t:f64,dt:f32,raw:f32,gyro:f32,p:&mut f32,bound:f32) {
+        let turn=(gyro/1800.).min(0.052);
+        let threshold=(self.noise*2.4).clamp(0.017,0.032)+turn;
+        let a=if turn>0.012 && raw.abs()<threshold {0.} else {raw};
+        let signal=a.abs()>=threshold;
+        if self.blocked {
+            // The remainder of a braking pulse must not restart the paddle
+            // backward. Permit a new move after it quiets or changes sign.
+            if !signal || a*self.direction>0. {self.clear();}
+            else {return;}
+        }
+        if self.direction==0. {
+            if !signal {
+                self.prev=a;
+                if a.abs()<0.012 && gyro<10. {
+                    self.noise+=(a.abs()-self.noise)*(dt*2.).min(0.15);
+                }
+                return;
+            }
+            self.direction=a.signum();
+            self.prev=if self.prev*a>0. {self.prev} else {0.};
+        }
+        if a.abs()>=threshold*0.8 {
+            self.last_signal=t;
+            if a*self.direction < -threshold*0.7 {self.braking=true;}
+            if a*self.direction > threshold {self.braking=false;}
+        }
+        let quiet_ms=t-self.last_signal;
+        if quiet_ms>=780. || (self.braking && quiet_ms>=180. && self.v.abs()<0.11) {
+            self.clear();return;
+        }
+        let old=self.v;
+        let integrated=(old+(self.prev+a)*0.5*G*dt).clamp(-2.,2.);
+        self.prev=a;
+        if self.braking && integrated*self.direction<=0. {
+            // Integrate only up to the instant the velocity reached zero.
+            let stop_fraction=if old==0. {0.} else {(old/(old-integrated)).clamp(0.,1.)};
+            *p=(*p+old*dt*stop_fraction*0.5).clamp(-bound,bound);
+            self.v=0.;
+            self.blocked=signal;
+            if !signal {self.clear();}
+            return;
+        }
+        self.v=integrated;
+        let next=*p+(old+self.v)*0.5*dt;
+        *p=next.clamp(-bound,bound);
+        if next!=*p && self.v*next>0. {self.clear();}
+    }
+    fn clear(&mut self) {
+        *self=Self{noise:self.noise,..Self::default()};
+    }
+    fn moving(self)->bool {self.direction!=0. && !self.blocked}
+}
+
 pub struct Tracker {
-    basis:Option<Basis>, bias:Vec3, pos:Vec3, velocity:Vec3, prev_accel:Vec3,
+    basis:Option<Basis>, bias:Vec3, pos:Vec3, axes:[Axis;3],
     last_at:Option<f64>, quiet_since:Option<f64>, settle_since:Option<f64>,
-    previous_gyro:f32, confirmed_quiet:bool, candidate:Option<Candidate>, armed:bool, last_stroke:f64,
+    previous_gyro:f32, candidate:Option<Candidate>, armed:bool, last_stroke:f64,
 }
 impl Default for Tracker {
     fn default() -> Self {
-        Self {basis:None,bias:[0.;3],pos:[0.;3],velocity:[0.;3],prev_accel:[0.;3],last_at:None,
-            quiet_since:None, settle_since:None, previous_gyro:0., confirmed_quiet:true,
+        Self {basis:None,bias:[0.;3],pos:[0.;3],axes:[Axis::default();3],last_at:None,
+            quiet_since:None, settle_since:None, previous_gyro:0.,
             candidate:None,armed:true,last_stroke:f64::NEG_INFINITY}
     }
 }
@@ -116,39 +178,23 @@ impl Tracker {
         let dt=if interrupted {0.} else {(gap/1000.) as f32};
         self.last_at=Some(t);
         if interrupted {
-            self.velocity=[0.;3];self.prev_accel=[0.;3];self.quiet_since=None;
-            self.candidate=None;self.previous_gyro=0.;self.confirmed_quiet=true;
+            self.axes.iter_mut().for_each(Axis::clear);self.quiet_since=None;
+            self.candidate=None;self.previous_gyro=0.;
         }
         let linear=apply(view.view,sub(measured,self.bias));
-        // A small rotation-dependent dead band suppresses spurious translations
-        // from attitude error without suppressing a real simultaneous move.
-        let threshold=0.027+(speed/1800.).min(0.052);
-        let filtered=linear.map(|v|if v.abs()<threshold {0.} else {v});
-        let quiet=norm(linear)<0.045 && speed<15.;
+        let quiet=norm(linear)<0.024 && speed<15.;
         if quiet {self.quiet_since.get_or_insert(t);}else{self.quiet_since=None;}
-        let still=self.quiet_since.is_some_and(|q|t-q>=145.);
-        if still {
-            self.velocity=[0.;3];self.prev_accel=[0.;3];self.confirmed_quiet=true;
-            if (norm(accel)-1.).abs()<0.045 {
-                self.bias=cap(add(self.bias,scale(sub(measured,self.bias),(dt*0.55).min(0.1))),0.1);
+        if dt>0. {
+            for (i,bound) in LIMIT.into_iter().enumerate() {
+                self.axes[i].step(t,dt,linear[i],speed,&mut self.pos[i],bound);
             }
-        } else if dt>0. {
-            let previous=self.velocity;
-            let motion=norm(filtered)>0.;
-            if motion {self.confirmed_quiet=false;}
-            if !self.confirmed_quiet {
-                let acceleration=scale(add(self.prev_accel,filtered),G*0.5);
-                let decay=(-dt/if quiet {0.22} else {1.15}).exp();
-                self.velocity=cap(scale(add(previous,scale(acceleration,dt)),decay),2.0);
-                self.pos=add(self.pos,scale(add(previous,self.velocity),dt*0.5));
-                for (i,bound) in LIMIT.into_iter().enumerate() {
-                    let clipped=self.pos[i].clamp(-bound,bound);
-                    if clipped!=self.pos[i] && self.velocity[i]*clipped>0. {self.velocity[i]=0.;}
-                    self.pos[i]=clipped;
-                }
-            }
-            self.prev_accel=filtered;
         }
+        let still=self.quiet_since.is_some_and(|q|t-q>=145.)
+            && !self.axes.iter().any(|axis|axis.moving());
+        if still && norm(linear)<0.008 {
+            self.bias=cap(add(self.bias,scale(sub(measured,self.bias),(dt*0.55).min(0.1))),0.1);
+        }
+        let velocity=self.axes.map(|a|a.v);
         let aim=Aim{native_offset_m:self.pos,rotation:view.rotation(sensor)};
         // Swing is separate from translation: quiet moves still aim, and a wrist
         // flip alone can change the face without emitting a hit.
@@ -161,7 +207,7 @@ impl Tracker {
             if t-value.start>340. {self.candidate=None;}
             else {
                 value.angle+=0.5*(speed+self.previous_gyro)*dt;
-                value.motion|=norm(linear)>0.11 || norm(self.velocity)>0.22;
+                value.motion|=norm(linear)>0.11 || norm(velocity)>0.22;
                 if speed>=value.peak {value.peak=speed;value.peak_at=t;value.aim=aim;}
                 if value.motion && value.peak>=92. && value.angle>=10. {
                     stroke=Some(Stroke{aim:value.aim,age_ms:(t-value.peak_at).min(180.),
@@ -172,7 +218,7 @@ impl Tracker {
         }
         self.previous_gyro=speed;
         Some(Control{aim,stroke,diagnostic:Diagnostic{dt_ms:dt*1000.,linear_g:linear,
-            velocity_mps:self.velocity,still,uncertain:interrupted}})
+            velocity_mps:velocity,still,uncertain:interrupted}})
     }
 }
 
@@ -240,6 +286,63 @@ mod tests {
         let delayed=feed(&mut c,2400.,[0.,0.,1.],[0.,170.,0.],E).unwrap();
         assert_eq!(prior,delayed.aim.native_offset_m);
         assert!(delayed.stroke.is_none());
+    }
+    #[test]
+    fn pushes_keep_moving_during_coast_and_do_not_reverse_when_braking() {
+        for dt in [20,100] { for phase in [1,dt/4,dt/2,dt-1] {
+            for axis in 0..3 { for sign in [-1.,1.] {
+                let mut c=prepared();
+                // Average each sample interval of the exact analytic
+                // acceleration, modeling a finite integration/readout window.
+                let overlap=|lo:i32,hi:i32,start:i32,end:i32|
+                    ((hi.min(end)-lo.max(start)).max(0) as f32)/(dt as f32);
+                let mut peak=0.0_f32;
+                let mut result=0.;
+                for ms in (phase..=1700).step_by(dt as usize) {
+                    let mut a=[0.;3];
+                    a[axis]=sign*0.10*(overlap(ms-dt,ms,160,360)-overlap(ms-dt,ms,860,1060));
+                    let out=feed(&mut c,300.+ms as f64,a,[0.;3],E).unwrap();
+                    result=sign*out.aim.native_offset_m[axis];
+                    peak=peak.max(result);
+                    assert!(peak-result<0.015,"braking reversed at {dt}/{phase}/{axis}/{sign}: {peak} -> {result}");
+                    if (630..750).contains(&ms) {
+                        assert!(!out.diagnostic.still);
+                        assert!(sign*out.diagnostic.velocity_mps[axis]>0.13);
+                    }
+                    assert!(out.stroke.is_none());
+                }
+                assert!((0.10..0.17).contains(&result),"{dt}/{phase}/{axis}/{sign}: {result}");
+                let stop=feed(&mut c,2250.,[0.;3],[0.;3],E).unwrap();
+                assert!((sign*stop.aim.native_offset_m[axis]-result).abs()<0.003);
+            }}
+        }}
+    }
+    #[test]
+    fn low_acceleration_push_is_not_erased_at_either_sample_rate() {
+        for dt in [20,100] {for phase in [1,dt/2,dt-1] {for axis in 0..3 {for sign in [-1.,1.] {
+            let mut c=prepared();
+            let mut result=0.;
+            let mut peak=0.0_f32;
+            let mut held=None;
+            for ms in (phase..=3300).step_by(dt as usize) {
+                let t=ms as f32/1000.-0.12;
+                let mut a=[0.;3];
+                let noise=(ms as f32*0.028).sin()*0.0015;
+                a[axis]=sign*if (0.0..=2.3).contains(&t) {
+                    (0.20*std::f32::consts::TAU/(2.3*2.3*G))*(std::f32::consts::TAU*t/2.3).sin()
+                } else {0.}+noise;
+                a[(axis+1)%3]=noise+0.005;
+                let out=feed(&mut c,300.+ms as f64,a,[0.;3],E).unwrap();
+                result=sign*out.aim.native_offset_m[axis];
+                peak=peak.max(result);
+                assert!(peak-result<0.012);
+                assert!(out.aim.native_offset_m[(axis+1)%3].abs()<0.005);
+                assert!(out.stroke.is_none());
+                if ms>=2800 && held.is_none() {held=Some(result);}
+            }
+            assert!((0.10..0.24).contains(&result),"{dt}/{phase}/{axis}/{sign}: {result}");
+            assert!((result-held.unwrap()).abs()<0.007);
+        }}}}
     }
     #[test]
     fn sideways_mount_keeps_screen_axes() {
