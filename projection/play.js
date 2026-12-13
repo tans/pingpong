@@ -59,7 +59,30 @@ window.addEventListener('pagehide',()=>{if(device)close('球拍已断开。')});
 function shape(points,fill,stroke,line=2){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=line;ctx.stroke()}}
 function disc(x,y,r,fill,stroke,line=2){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=line;ctx.stroke()}}
 function text(str,x,y,size,color){ctx.font='700 '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(str,x,y)}
-const mix=(a,b,t)=>a+(b-a)*t;
+const TABLE_Y=332, START_X=134, CATCH_X=805, NET_X=480;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const pinch=t=>Math.min(1,Math.max(0,t));
+function incoming(v){
+ const f=pinch(v.age/v.flight);
+ const x=lerp(START_X,CATCH_X,f);
+ // Contact is on the side of the table nearest the viewer, independent of depth.
+ if(v.age<=v.bounce){const k=pinch(v.age/v.bounce);return [x,lerp(237,TABLE_Y-10,k)-Math.sin(Math.PI*k)*145]}
+ const k=pinch((v.age-v.bounce)/(v.flight-v.bounce));
+ return [x,lerp(TABLE_Y-10,281,k)-Math.sin(Math.PI*k)*86];
+}
+function outgoing(f){
+ const x=lerp(CATCH_X,START_X,f);
+ if(f<.75){const k=f/.75;return [x,lerp(281,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
+ const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,255,k)-Math.sin(Math.PI*k)*23];
+}
+function segment(x,y,x2,y2,color,width=2){
+ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+}
+function ball(x,y){disc(x,y,10,'#fff6d8','#172023',2.5)}
+function racket(x,y,tilt,color){
+ ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
+ ctx.fillStyle='#b08760';ctx.fillRect(-4,7,8,29);disc(0,0,18,color,'#192121',2.5);ctx.restore();
+}
 function render(t){
  G.advance(t);const v=G.view(t);
  const d=Math.min(2,window.devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight;
@@ -67,34 +90,42 @@ function render(t){
  const s=Math.min(w/960,h/510),ox=(w-960*s)/2,oy=(h-510*s)/2;
  ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#142326';ctx.fillRect(0,0,w,h);
  ctx.translate(ox,oy);ctx.scale(s,s);
- ctx.fillStyle='#22383a';ctx.fillRect(0,0,960,256);
- for(let i=0;i<6;i++){ctx.strokeStyle='#314749';ctx.beginPath();ctx.moveTo(i*192,0);ctx.lineTo(i*192,256);ctx.stroke()}
- shape([[0,254],[960,254],[960,510],[0,510]],'#253032');
- shape([[266,239],[694,239],[912,449],[48,449]],'#24605e','#9fb9a5',4);
- shape([[48,449],[912,449],[912,465],[48,465]],'#183b3a');
- ctx.strokeStyle='#cdd8be';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(480,240);ctx.lineTo(480,449);ctx.stroke();
- ctx.fillStyle='#132c32a8';ctx.fillRect(183,268,594,38);
- ctx.strokeStyle='#9cb4a9';for(let i=0;i<34;i++){ctx.beginPath();ctx.moveTo(183+i*18,268);ctx.lineTo(183+i*18,306);ctx.stroke()}
- ctx.fillStyle='#d9dfc8';ctx.fillRect(180,268,600,4);
- ctx.fillStyle='#b3bfaa';ctx.fillRect(181,267,4,52);ctx.fillRect(775,267,4,52);
- disc(480,389,v.armed?42:35,v.armed?'#ffdb7360':'#123a4350',v.armed?'#ffdb73':'#bdd6c5',v.armed?5:2);
- const board=v.state==='idle'?'挥拍接球':v.ready?'准备':v.feedback|| (v.armed?'现在挥拍':'');
- if(board)text(board,480,81,44,v.armed||v.feedback==='好球'?'#ffda75':'#f4ecd7');
- if(v.state==='idle')text('连球拍，或先用空格试节奏',480,127,22,'#adccc1');
+ ctx.fillStyle='#22383a';ctx.fillRect(0,0,960,365);
+ for(let i=1;i<6;i++)segment(i*160,0,i*160,365,'#314749',1);
+ segment(0,365,960,365,'#415450',3);
+ ctx.fillStyle='#24312f';ctx.fillRect(0,366,960,144);
+ // Long edge is horizontal. Shallow tabletop depth is only a visual cue.
+ shape([[167,318],[792,318],[822,TABLE_Y],[138,TABLE_Y]],'#397977','#b9d3ba',2);
+ shape([[138,TABLE_Y],[822,TABLE_Y],[822,343],[138,343]],'#21504e','#76a69c',2);
+ shape([[194,344],[209,344],[199,457],[183,457]],'#203f40');
+ shape([[752,344],[768,344],[779,457],[763,457]],'#203f40');
+ segment(197,402,760,402,'#203f40',4);
+ // Line of the net runs across the depth of the table, perpendicular to the flight.
+ shape([[NET_X-12,266],[NET_X+10,277],[NET_X+10,TABLE_Y],[NET_X-12,319]],'#7c9a90','#d6dec3',2);
+ for(let j=0;j<5;j++)segment(NET_X-12,277+j*9,NET_X+10,288+j*9,'#344f4b',1);
+ segment(NET_X-1,273,NET_X-1,326,'#344f4b',1);
+ text('对手',144,429,21,'#a8bcb1');text('你',816,429,21,'#ebd9ae');
+ racket(120,248,-.42,'#893e35');
+ if(v.state==='return'&&v.elapsed<200)racket(CATCH_X+17-v.elapsed*.16,287,.42-v.elapsed*.008,'#b44d3d');
+ else racket(CATCH_X+26,302,.26,'#b44d3d');
+ disc(CATCH_X,281,v.armed?31:25,v.armed?'#ffdb7348':null,v.armed?'#ffdb73':'#adc9b7',v.armed?4:2);
+ const board=v.state==='idle'?'挥拍接球':v.ready?'准备':v.feedback||(v.armed?'现在挥拍':'');
+ if(board)text(board,480,75,44,v.armed||v.feedback==='好球'?'#ffda75':'#f4ecd7');
+ if(v.state==='idle')text('看球落台，光圈亮起时挥拍',480,121,22,'#adccc1');
  if(v.state==='incoming'&&!v.ready){
-  const q=Math.min(1,v.age/v.flight);let y;
-  if(v.age<v.bounce){const f=v.age/v.bounce;y=mix(190,340,f)-Math.sin(Math.PI*f)*104}
-  else {const f=(v.age-v.bounce)/(v.flight-v.bounce);y=mix(340,389,f)-Math.sin(Math.PI*Math.min(1,f))*48}
-  disc(480,y,7+12*q,'#fff6d8','#171f22',2);
+   ball(...incoming(v));
+   if(Math.abs(v.age-v.bounce)<160){
+     const k=Math.abs(v.age-v.bounce)/160,x=lerp(START_X,CATCH_X,v.bounce/v.flight);
+     ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#ffdb73',3);ctx.restore();
+   }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
-  const f=v.elapsed/v.returnMs;
-  disc(mix(480,511,f),mix(389,225,f)-Math.sin(Math.PI*f)*125,mix(19,6,f),'#fff6d8','#171f22',2);
-  if(f<.28){
-   ctx.save();ctx.translate(480,389);ctx.rotate(-.42+1.6*f);ctx.fillStyle='#a87f5e';ctx.fillRect(-5,6,10,30);disc(0,0,19,'#a94737','#1b1d1b',2);ctx.restore();
-   disc(480,389,44+f*90,null,'#ffd880',2.5);
-  }
+   const f=v.elapsed/v.returnMs;ball(...outgoing(f));
+   if(f<.26)disc(CATCH_X,281,32+f*75,null,'#ffd880',2);
+ }else if(v.state==='miss'&&v.elapsed<300){
+   const f=v.elapsed/300;ball(lerp(CATCH_X,946,f),281+f*22+f*f*128);
  }
- $('count').textContent='连击 '+v.streak+'　接到 '+v.hit+'　漏球 '+v.miss;
+ const label='连击 '+v.streak+'　接到 '+v.hit+'　漏球 '+v.miss;
+ if($('count').textContent!==label)$('count').textContent=label;
  requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
