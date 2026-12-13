@@ -11,7 +11,7 @@
   const fmt = array => array ? array.map(x=>x === null ? '—' : x.toFixed(2)).join(' ') : '—';
   return function makeTrace({storage, clock, wall = Date.now, source, build = 'live-trace-v1'}) {
     let enabled = false, first, chunkStart, rows = [], hexSize = 0, dropped = 0, lastView = -Infinity;
-    let latestMotion = null, latestFrame = null, lastNotice = null, interval = null, storageFailed = false;
+    let latestMotion = null, latestFrame = null, lastNotice = null, interval = null, storageFailed = false, latestMagnetic = null;
     let meta = null, seq = 0, session = null;
     let saved = [], serial = 0;
     for (let i=0;i<KEEP;i++) {
@@ -43,7 +43,8 @@
     function start(options = {}) {
       if (enabled) return;
       first=chunkStart=clock(); session=String(wall())+'-'+Math.random().toString(36).slice(2,8);
-      seq=0; lastView=-Infinity; latestMotion=latestFrame=lastNotice=null; interval=null; meta={source,build,...options};
+      seq=0; lastView=-Infinity; latestMotion=latestFrame=lastNotice=latestMagnetic=null; interval=null;
+      meta={source,build,magneticSampling:'separate host-receive rows, not synchronized to motion',...options};
       rows=[]; hexSize=dropped=0; enabled=true;
       add(first,'event',{name:'start'});
     }
@@ -65,10 +66,19 @@
       add(now,'rx',{hex:bytes, gapMs:interval});
     }
 
+    function magnetic(reading, now) {
+      if (!enabled || now < first) return;
+      latestMagnetic={raw:reading.raw, microtesla:reading.microtesla.map(num), at:now};
+      add(now,'magnetometer',{raw:latestMagnetic.raw,microtesla:latestMagnetic.microtesla});
+    }
+
     function motion(m, now, control, result) {
       if (!enabled || !m) return;
       latestMotion={accelG:vec(m.accelerationG), gyroDps:vec(m.angularVelocityDps), eulerDeg:vec(m.eulerDeg),
-        attitudeReplyAgeMs:num(m.attitudeReply?.ageMs), offset:control?.aim?.offset?.map(num) ?? null,
+        attitudeReplyAgeMs:num(m.attitudeReply?.ageMs), attitudeSource:m.quaternion?'device-quaternion':'device-euler',
+        tracking:control?.diagnostic ? {dtMs:num(control.diagnostic.dtMs), linearG:control.diagnostic.linearG.map(num),
+          beforeLimit:control.diagnostic.beforeLimit.map(num), still:control.diagnostic.still,
+          uncertain:control.diagnostic.uncertain} : null, offset:control?.aim?.offset?.map(num) ?? null,
         rotation:control?.aim?.rotation?.map(row=>row.map(num)) ?? null,
         stroke:control?.stroke ? {ageMs:num(control.stroke.ageMs), power:num(control.stroke.power)} : null,
         decision:result?.outcome ?? null, timingMs:num(result?.timingMs)};
@@ -99,15 +109,17 @@
         'LIVE · '+(latestFrame?.mode||'等待输入')+' · '+((now-first)/1000).toFixed(1)+' s',
         '加速度 g  '+fmt(latestMotion?.accelG),
         '角速度 °/s '+fmt(latestMotion?.gyroDps),
+        '磁力计 μT '+(latestMagnetic && now-latestMagnetic.at<1800 ? fmt(latestMagnetic.microtesla) : '等待回包'),
         '姿态角 °  '+fmt(latestMotion?.eulerDeg),
         '估算位移  '+fmt(latestMotion?.offset),
+        '扣重力 g  '+fmt(latestMotion?.tracking?.linearG)+' · '+(latestMotion?.tracking?.uncertain?'姿态不确定':latestMotion?.tracking?.still?'已停稳':latestMotion?.attitudeSource==='device-quaternion'?'四元数':'设备角度'),
         '画面拍位 m '+fmt(latestFrame?.positionM),
         '收包间隔 '+(interval===null?'—':interval.toFixed(0)+' ms')+' · '+(latestMotion?.decision||latestFrame?.feedback||'—'),
         storageFailed?'仅内存 · 请导出':'本机 '+saved.length+' 段 · 每 10 秒'
       ]};
     }
 
-    return {start,stop,notification,motion,frame,event,exportText,overlay,
+    return {start,stop,notification,motion,magnetic,frame,event,exportText,overlay,
       get active(){return enabled;},get hasData(){return saved.length>0||rows.length>0;}};
   };
 });

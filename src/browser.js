@@ -37,12 +37,12 @@
   }
 
   play.addEventListener('click', startMatch);
-  const trace = PingpongLiveTrace({source:'browser',clock:()=>performance.now(),storage:{
+  const trace = PingpongLiveTrace({source:'browser',build:'h5-nine-axis-trace-20261212.1',clock:()=>performance.now(),storage:{
     get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)}});
   const traceToggle=document.querySelector('#trace-toggle'), traceExport=document.querySelector('#trace-export');
   traceToggle.onclick=()=>{
     if(trace.active) trace.stop();
-    else trace.start({calibration:paddle.calibration});
+    else trace.start({calibration:paddle.calibration,fusionAxes});
   };
   traceExport.onclick=()=>{
     const url=URL.createObjectURL(new Blob([trace.exportText()],{type:'application/json'}));
@@ -105,7 +105,7 @@
 
   window.addEventListener('pointerdown', sound.unlock, {once: true});
   button.addEventListener('click', sound.unlock);
-  let deviceName = '';
+  let deviceName = '', fusionAxes = null;
   bindBrowserPaddle(button, {
     onStatus(message,phase) {
       linkMessage = message;
@@ -117,6 +117,9 @@
       paddle.select(device.id, device.name);
     },
     onNotification: trace.notification,
+    onMagnetic: trace.magnetic,
+    recordMagnetic:()=>trace.active,
+    onFusionMode(axes) { fusionAxes = axes; trace.event('fusion-mode',{axes}); },
     onFrame(motion, now, packet) {
       if (!motion) return;
       const wasReady = paddle.ready;
@@ -140,6 +143,7 @@
     },
     onOffline(keepProgress) {
       game.interruptSwing();
+      fusionAxes = null;
       paddle.offline(keepProgress);
     },
     onManualConnect() {
@@ -184,3 +188,4 @@
   window.addEventListener('resize', resize);
   requestAnimationFrame(frame);
 })();
+

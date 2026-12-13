@@ -11,6 +11,9 @@
   const BLE_WRITE = '0000ffe9-0000-1000-8000-00805f9a34fb';
   const FRAME_SIZE = 20;
   const QUATERNION_REGISTER = 0x51;
+  const FUSION_REGISTER = 0x24;
+  const MAGNETIC_REGISTER = 0x3a;
+  const MAGNETIC_POLL_MS = 500;
   const QUATERNION_POLL_MS = 200;
   const MAX_QUATERNION_AGE_MS = 100;
   const MAX_QUATERNION_TRAVEL_DEG = 5;
@@ -55,7 +58,7 @@
     return {w, x, y, z};
   }
 
-  function createNotificationReader(onFrame, onQuaternion) {
+  function createNotificationReader(onFrame, onQuaternion, onFusionMode, onMagnetic) {
     const frame = new Uint8Array(FRAME_SIZE);
     let used = 0, latest = null, previousSpeed = 0;
     return function read(notification, time) {
@@ -78,6 +81,17 @@
         if (used !== FRAME_SIZE) continue;
         used = 0;
         if (frame[1] === 0x71) {
+          const view = packetView(frame);
+          if (onFusionMode && view.getUint16(2,true) === FUSION_REGISTER) {
+            const flag = view.getUint16(4,true);
+            onFusionMode(flag === 0 ? 9 : flag === 1 ? 6 : null);
+            continue;
+          }
+          if (onMagnetic && view.getUint16(2,true) === MAGNETIC_REGISTER) {
+            const raw = [4,6,8].map(i => view.getInt16(i,true));
+            onMagnetic({raw, microtesla:raw.map(n => n/150)},time);
+            continue;
+          }
           const quaternion = decodeQuaternion(frame);
           if (quaternion) {
             latest = {quaternion, time, packet: frame.slice()};
@@ -113,14 +127,30 @@
     };
   }
 
-  function pollQuaternion(write) {
-    let stopped = false, timer = null, failures = 0;
+  function pollQuaternion(write, {probeFusion = false, recordMagnetic} = {}) {
+    let stopped = false, timer = null, failures = 0, nextMagnetic = 0;
     async function request() {
+      if (probeFusion) {
+        probeFusion = false;
+        // 0x27 is a register read, not a firmware setting change.
+        try { await write(Uint8Array.of(0xff,0xaa,0x27,FUSION_REGISTER,0)); } catch (_) {}
+        if (!stopped) timer = setTimeout(request, QUATERNION_POLL_MS);
+        return;
+      }
       try {
         await write(Uint8Array.of(0xff, 0xaa, 0x27, QUATERNION_REGISTER, 0));
         failures = 0;
       } catch (_) { failures++; }
-      if (!stopped && failures < 2) timer = setTimeout(request, failures ? 600 : QUATERNION_POLL_MS);
+      if (stopped || failures >= 2) return;
+      let magneticElapsed = 0;
+      if (!failures && recordMagnetic?.() && Date.now() >= nextMagnetic) {
+        const start = Date.now();
+        nextMagnetic = start + MAGNETIC_POLL_MS;
+        // Keep writes serialized on GATT; optional telemetry cannot fail a motion poll.
+        try { await write(Uint8Array.of(0xff,0xaa,0x27,MAGNETIC_REGISTER,0)); } catch (_) {}
+        magneticElapsed = Date.now() - start;
+      }
+      if (!stopped) timer = setTimeout(request, failures ? 600 : Math.max(0,QUATERNION_POLL_MS-magneticElapsed));
     }
     // Give the BLE stack time to settle after enabling notifications.
     timer = setTimeout(request, QUATERNION_POLL_MS);
@@ -155,7 +185,7 @@
       const speed = Math.hypot(x, y, z);
       const interval = previous ? now - previous.time : 0;
       if (interval > MAX_FRAME_GAP_MS || interval < 0) candidate = null;
-      const {rotation, offset, linearG} = pose.sample(motion, now);
+      const {rotation, offset, linearG, diagnostic} = pose.sample(motion, now);
       const aim = {rotation, offset};
       const sample = {x, y, z, speed, time: now, aim};
       const aligned = previous && interval > 0 && interval <= MAX_FRAME_GAP_MS &&
@@ -186,7 +216,7 @@
         }
       }
       previous = sample;
-      return {aim, stroke};
+      return {aim, stroke, diagnostic};
     }
     track.center = function (motion) {
       pose.center(motion);
@@ -201,3 +231,4 @@
     STROKE_ACTIONS,
     DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });
+

@@ -1,6 +1,6 @@
 'use strict';
 
-window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion}) {
+window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion, onFusionMode, onMagnetic, recordMagnetic}) {
   const {createNotificationReader, pollQuaternion, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE, MOTION_TIMEOUT_MS} = PingpongSensor;
   const bluetooth = navigator.bluetooth;
   const key = 'pingpong.paddle-device';
@@ -72,7 +72,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
         }
       }
       onFrame(motion, time, packet);
-    }, onQuaternion);
+    }, onQuaternion, onFusionMode, onMagnetic);
 
     function disconnected() {
       close(session, '球拍暂时断开。', true);
@@ -97,7 +97,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
         const properties = writer.properties;
         const write = properties?.write ? writer.writeValueWithResponse || writer.writeValue :
           properties?.writeWithoutResponse ? writer.writeValueWithoutResponse || writer.writeValue : null;
-        if (write) session.stopQuaternion = pollQuaternion(bytes => write.call(writer, bytes));
+        if (write) session.stopQuaternion = pollQuaternion(bytes => write.call(writer, bytes), {probeFusion:!!onFusionMode,recordMagnetic});
       } catch (_) {
         // The normal motion stream also carries an attitude when register reads are unavailable.
       }
@@ -195,3 +195,4 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
   status(bluetooth ? 'idle' : 'unsupported', bluetooth ? '等待连接' : '当前浏览器不支持 Web Bluetooth，请使用 Chrome。');
   restore();
 };
+

@@ -50,12 +50,12 @@
 
   function trackPose() {
     const limit = (n, max) => Math.max(-max, Math.min(n, max));
-    let reference, firstUpright, previous, moving, velocity, position, lastRotation;
+    let reference, firstUpright, previous, moving, velocity, position, lastRotation, prevAccel, restSince;
 
     function resetMotion() {
       previous = null;
       moving = false;
-      lastRotation = null;
+      lastRotation = prevAccel = restSince = null;
       velocity = [0, 0, 0];
       position = [0, 0, 0];
     }
@@ -82,31 +82,44 @@
       }
       const gap = previous === null ? 0 : time - previous;
       const interrupted = gap < 0 || gap > 180;
-      if (interrupted) { velocity = [0,0,0]; moving = false; }
-      // Cap elapsed integration; a delayed notification cannot teleport the paddle.
-      const dt = interrupted ? 0 : Math.min(gap, 45) / 1000;
+      if (interrupted) { velocity = [0,0,0]; moving = false; prevAccel = restSince = null; }
+      // Integrate ordinary 10 Hz samples on their receive clock; never bridge a stall.
+      const dt = interrupted ? 0 : Math.min(gap, 150) / 1000;
       previous = time;
       const {x, y, z} = motion.accelerationG;
       const [ax, ay, az] = apply(turn, [x, y, z]);
       const linear = reference.inView([ax, ay, az - 1]);
       const linearG = Math.hypot(...linear);
-      moving = linearG >= (moving ? .09 : .14);
-      // This is a small, damped control offset, never an absolute tracker.
+      const g = motion.angularVelocityDps;
+      const rate = g ? Math.hypot(g.x,g.y,g.z) : Infinity;
+      const nearOneG = Math.abs(Math.hypot(x,y,z) - 1) < .07;
+      const nearlyUnchanged = prevAccel && Math.hypot(x-prevAccel[0],y-prevAccel[1],z-prevAccel[2]) < .028;
+      restSince = rate < 5 && nearOneG && nearlyUnchanged ? restSince ?? time : null;
+      prevAccel = [x,y,z];
+      const still = restSince !== null && time - restSince >= 200;
+      // An almost steady 1g sample whose attitude disagrees with gravity is not
+      // evidence of sustained translation. Wait for a coherent sample.
+      const uncertain = restSince !== null && time - restSince >= 300 && linearG > .18;
+      moving = !still && !uncertain && linearG >= (moving ? .09 : .14);
+      const beforeLimit = [];
       for (let i = 0; i < position.length; i++) {
-        const component = linear[i];
-        const force = moving ? Math.sign(component) * Math.min(1.0, Math.max(0, Math.abs(component)-.08)) * 9.81 : 0;
-        velocity[i] = limit((velocity[i] + force * dt * (i===2 ? .50 : .82)) *
-          Math.exp(-dt / (moving ? .20 : .055)), .78);
-        position[i] = limit((position[i] + velocity[i]*dt) * Math.exp(-dt / .50), i===2 ? .11 : .17);
-        if (!moving && Math.abs(position[i]) < .006) position[i] = 0;
+        const component = linear[i], bound = i===2 ? .11 : .17;
+        const force = moving ? Math.sign(component) * Math.min(.65, Math.max(0, Math.abs(component)-.09)) * 9.81 : 0;
+        velocity[i] = still || uncertain ? 0 : limit((velocity[i] + force * dt * (i===2 ? .40 : .65)) *
+          Math.exp(-dt / (moving ? .15 : .055)), .42);
+        // Preserve a settled offset; only back away from the rail when evidence is untrustworthy.
+        const bleed = uncertain || (still && Math.abs(position[i]) > bound*.88) ? Math.exp(-dt/.22) :
+          moving ? Math.exp(-dt/.85) : 1;
+        const next = (position[i] + velocity[i]*dt) * bleed;
+        beforeLimit.push(next);
+        position[i] = limit(next,bound);
+        if (position[i] !== next && Math.sign(velocity[i]) === Math.sign(next)) velocity[i] = 0;
       }
       const rotation = reference.rotation(turn);
-      const g = motion.angularVelocityDps;
-      const still = !moving && g && Math.hypot(g.x,g.y,g.z) <= 14;
       // Hold tiny idle angular deviations, but use the current frame on real turns.
       const trace = lastRotation && rotation.reduce((sum,row,i)=>sum + row.reduce((v,a,j)=>v+a*lastRotation[i][j],0),0);
       if (!still || !lastRotation || (trace-1)/2 < Math.cos(3*Math.PI/180)) lastRotation = rotation;
-      return {rotation:lastRotation, offset:position.map(value=>value/.32), linearG};
+      return {rotation:lastRotation, offset:position.map(value=>value/.32), linearG, diagnostic:{dtMs:dt*1000, linearG:linear, beforeLimit, still, uncertain}};
     }
 
     reset();
@@ -115,3 +128,4 @@
 
   return {fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};
 });
+
