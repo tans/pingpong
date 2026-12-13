@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id), canvas=$('screen'), ctx=canvas.getContext('2d');
 const G=Projection.game(), connect=$('connect'), demo=$('demo'), status=$('status');
 let input='none', device=null, stream=null, feed=null, timer=null, connecting=false, seenMotion=false;
-const swing=Projection.swingDetector(t=>{if(input==='ble')G.swing(t,performance.now())});
+const swing=Projection.swingDetector((t,strength)=>{if(input==='ble')G.swing(t,performance.now(),strength)});
 const setStatus=s=>{if(status.textContent!==s)status.textContent=s};
 const uuid=x=>'0000'+x+'-0000-1000-8000-00805f9a34fb', serviceId=uuid('ffe5');
 function close(message){
@@ -27,7 +27,7 @@ else connect.addEventListener('click',async()=>{
   stream=await service.getCharacteristic(uuid('ffe4'));
   const writer=await service.getCharacteristic(uuid('ffe9'));
   let mode=null, pending=null;
-  const parse=Projection.parseWit(null,p=>{
+  const parse=Projection.parseWit(p=>{
    if(device!==d)return;
    const now=performance.now();
    if('mode' in p){mode=p.mode;if(mode!==0){close('球拍还在位移模式。请先恢复游戏模式，再回来连接。');return}setStatus('已识别游戏模式，等待挥拍数据…');return}
@@ -39,9 +39,9 @@ else connect.addEventListener('click',async()=>{
     connect.textContent='断开球拍';connect.disabled=false;
     setStatus((d.name||'球拍')+' 已连接 · 光圈亮起时挥拍');
    }
-   pending=p.gyro;
+   if(!pending||p.gyro>pending.gyro)pending=p;
   });
-  feed=e=>{pending=null;parse(e.target.value);if(pending!==null)swing.push(performance.now(),pending)};
+  feed=e=>{pending=null;parse(e.target.value);if(pending!==null)swing.push(performance.now(),pending.gyro,pending.force)};
   stream.addEventListener('characteristicvaluechanged',feed);
   await stream.startNotifications();
   timer=setTimeout(()=>close(mode===0?'没收到挥拍数据，请重连球拍。':'没读到球拍模式，无法安全把这一路数据当成挥拍。'),3500);
@@ -73,7 +73,7 @@ function incoming(v){
 function outgoing(f){
  const x=lerp(CATCH_X,START_X,f);
  if(f<.75){const k=f/.75;return [x,lerp(281,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
- const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,255,k)-Math.sin(Math.PI*k)*23];
+ const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,237,k)-Math.sin(Math.PI*k)*23];
 }
 function segment(x,y,x2,y2,color,width=2){
  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
@@ -105,7 +105,8 @@ function render(t){
  for(let j=0;j<5;j++)segment(NET_X-12,277+j*9,NET_X+10,288+j*9,'#344f4b',1);
  segment(NET_X-1,273,NET_X-1,326,'#344f4b',1);
  text('对手',144,429,21,'#a8bcb1');text('你',816,429,21,'#ebd9ae');
- racket(120,248,-.42,'#893e35');
+ if(v.state==='incoming'&&!v.ready&&v.age<155)racket(122+v.age*.075,248,-.42+v.age*.006,'#893e35');
+ else racket(120,248,-.42,'#893e35');
  if(v.state==='return'&&v.elapsed<200)racket(CATCH_X+17-v.elapsed*.16,287,.42-v.elapsed*.008,'#b44d3d');
  else racket(CATCH_X+26,302,.26,'#b44d3d');
  disc(CATCH_X,281,v.armed?31:25,v.armed?'#ffdb7348':null,v.armed?'#ffdb73':'#adc9b7',v.armed?4:2);

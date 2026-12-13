@@ -10,9 +10,35 @@ const got=[];const d=swingDetector(t=>got.push(t));
 [10,20,170,205,20,25,240].forEach((n,i)=>d.push(i*100,n));
 assert.equal(got.length,2);assert(got[0]>100&&got[0]<200);
 d.reset();d.push(0,10);d.push(100,15);d.push(800,230);assert.equal(got.length,2);
-const m=[];const p=parseWit(null,v=>m.push(v));
+const m=[];const p=parseWit(v=>m.push(v));
 let frame=new Uint8Array(20); frame.set([0x55,0x71,0x96,0,0,0]);
 p(frame.subarray(0,7));p(frame.subarray(7));assert.deepEqual(m,[{mode:0}]);
 frame=new Uint8Array(20);frame.set([0x55,0x61]);new DataView(frame.buffer).setInt16(8,3277,true);p(frame);
 assert(Math.abs(m[1].gyro-200)<.1);
 console.log('Projection timing, autoplay negative, continuous feed, swing debounce, and WT packet fixtures passed');
+const {returnDuration}=require('./core');
+function impact(strength){
+ const gameState=game();gameState.start(0);run(gameState,0,2090);
+ gameState.swing(2090,2090,strength);run(gameState,2100,2110);
+ return gameState;
+}
+const light=impact(.15), hard=impact(.9);
+assert(hard.view(2110).returnMs<light.view(2110).returnMs-350);
+for(let strength=0;strength<1;strength+=.1)assert(returnDuration(strength+.08)<returnDuration(strength));
+const t=2100+hard.view(2110).returnMs;
+run(hard,2120,Math.floor(t/10)*10);
+hard.advance(t);
+assert.equal(hard.view(t).state,'incoming');
+assert.equal(hard.view(t).ready,false);
+assert.equal(hard.view(t).age,0);
+const t2=t+FLIGHT/.93;
+run(hard,t+10,t2-20);
+hard.swing(t2-10,t2-10,.4);hard.advance(t2+1);
+assert.equal(hard.view(t2+1).hit,2);assert.equal(hard.view(t2+1).streak,2);
+const powers=[];
+for(const accel of [.14,1.0]){
+ const d=swingDetector((_,p)=>powers.push(p));
+ d.push(0,10,0);d.push(100,12,0);d.push(200,140,accel);
+}
+assert(powers[1]>powers[0]+.5);
+console.log('Continuous two-hit rally with no respawn gap and acceleration-driven return speed passed');
