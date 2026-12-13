@@ -1,5 +1,6 @@
 'use strict';
-const $=id=>document.getElementById(id), canvas=$('screen'), ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id), canvas=$('screen');
+let ctx=canvas.getContext('2d'),backdrop=null,backdropScale=0;
 const G=Projection.game(), connect=$('connect'), demo=$('demo'), status=$('status');
 let input='none', device=null, stream=null, feed=null, timer=null, connecting=false, seenMotion=false;
 const swing=Projection.swingDetector((t,strength)=>{if(input==='ble')G.swing(t,performance.now(),strength)});
@@ -26,7 +27,7 @@ else connect.addEventListener('click',async()=>{
   const g=await d.gatt.connect(), service=await g.getPrimaryService(serviceId);
   stream=await service.getCharacteristic(uuid('ffe4'));
   const writer=await service.getCharacteristic(uuid('ffe9'));
-  let mode=null, pending=null;
+  let mode=null, pending=[];
   const parse=Projection.parseWit(p=>{
    if(device!==d)return;
    const now=performance.now();
@@ -39,9 +40,9 @@ else connect.addEventListener('click',async()=>{
     connect.textContent='断开球拍';connect.disabled=false;
     setStatus((d.name||'球拍')+' 已连接 · 球弹起、快到右侧球拍时挥拍');
    }
-   if(!pending||p.gyro>pending.gyro)pending=p;
+   pending.push(p);
   });
-  feed=e=>{pending=null;parse(e.target.value);if(pending!==null)swing.push(performance.now(),pending.gyro,pending.force)};
+  feed=e=>{pending=[];parse(e.target.value);const m=Projection.strongest(pending);if(m)swing.push(performance.now(),m.gyro,m.force,m.power)};
   stream.addEventListener('characteristicvaluechanged',feed);
   await stream.startNotifications();
   timer=setTimeout(()=>close(mode===0?'没收到挥拍数据，请重连球拍。':'没读到球拍模式，无法安全把这一路数据当成挥拍。'),3500);
@@ -77,13 +78,14 @@ function incoming(v){
  const f=pinch(v.age/v.flight);
  const x=lerp(START_X,CATCH_X,f);
  // Contact is on the side of the table nearest the viewer, independent of depth.
+ if(v.age>v.flight){const over=pinch((v.age-v.flight)/300);return [CATCH_X+18*over,281+15*over]}
  if(v.age<=v.bounce){const k=pinch(v.age/v.bounce);return [x,lerp(237,TABLE_Y-10,k)-Math.sin(Math.PI*k)*145]}
  const k=pinch((v.age-v.bounce)/(v.flight-v.bounce));
  return [x,lerp(TABLE_Y-10,281,k)-Math.sin(Math.PI*k)*86];
 }
-function outgoing(f){
- const x=lerp(CATCH_X,START_X,f);
- if(f<.75){const k=f/.75;return [x,lerp(281,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
+function outgoing(f,over){
+ const x=lerp(CATCH_X+18*over,START_X,f);
+ if(f<.75){const k=f/.75;return [x,lerp(281+15*over,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
  const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,237,k)-Math.sin(Math.PI*k)*23];
 }
 function segment(x,y,x2,y2,color,width=2){
@@ -208,24 +210,13 @@ function impactMark(x,y,elapsed) {
  segment(x+18+f*32,y-12,x+34+f*39,y-17,'#252525',2);
  ctx.restore();
 }
-function render(t){
- G.advance(t);const v=G.view(t);
- const d=Math.min(2,window.devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight;
- if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
- const s=Math.min(w/960,h/510),ox=(w-960*s)/2,oy=(h-510*s)/2;
- ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);
- ctx.translate(ox,oy);ctx.scale(s,s);
- const hitEffect=v.state==='return'&&v.elapsed<142;
- ctx.save();
- if(hitEffect&&!reduceMotion?.matches){
-   const fade=1-v.elapsed/142;
-   ctx.translate(Math.sin(v.elapsed*.135)*3.2*fade,Math.sin(v.elapsed*.23)*1.6*fade);
- }
- gymBackground();
- const cpu=v.state==='incoming'&&!v.ready?Math.sin(Math.PI*pinch(v.age/200)):0;
- const player=v.state==='return'?Math.sin(Math.PI*pinch(v.elapsed/235)):0;
- athlete(78,420,1,true,cpu);
- athlete(878,420,-1,false,player);
+function drawBackdrop(d){
+ const scale=d>1.2?2:1;
+ if(!backdrop||backdropScale!==scale){
+  backdrop=document.createElement('canvas');
+  backdrop.width=960*scale;backdrop.height=510*scale;backdropScale=scale;
+  const live=ctx;ctx=backdrop.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);
+  gymBackground();
  shape([[167,318],[792,318],[822,TABLE_Y],[138,TABLE_Y]],'#ffffff','#272727',2);
  shape([[138,TABLE_Y],[822,TABLE_Y],[822,343],[138,343]],'#f2f2f2','#272727',2);
  shape([[194,344],[209,344],[199,457],[183,457]],'#ffffff','#353535',1.8);
@@ -235,7 +226,24 @@ function render(t){
  shape([[NET_X-12,266],[NET_X+10,277],[NET_X+10,TABLE_Y],[NET_X-12,319]],'#ededed','#262626',2);
  for(let j=0;j<5;j++)segment(NET_X-12,277+j*9,NET_X+10,288+j*9,'#444444',1);
  segment(NET_X-1,273,NET_X-1,326,'#444444',1);
- ctx.restore(); // Screen-space type and the receive cue do not shake.
+  ctx=live;
+ }
+ ctx.drawImage(backdrop,0,0,960,510);
+}
+function render(t){
+ G.advance(t);const v=G.view(t);
+ const d=Math.min(2,window.devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight;
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+ const s=Math.min(w/960,h/510),ox=(w-960*s)/2,oy=(h-510*s)/2;
+ ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);
+ ctx.translate(ox,oy);ctx.scale(s,s);
+ const hitEffect=v.state==='return'&&v.elapsed<142;
+ drawBackdrop(d);
+ const cpu=v.state==='incoming'&&!v.ready?Math.sin(Math.PI*pinch(v.age/200)):0;
+ const player=Math.sin(Math.PI*pinch(v.swingAge/210));
+ const recoil=hitEffect&&!reduceMotion?.matches?Math.sin(v.elapsed*.22)*(1-v.elapsed/142)*1.5:0;
+ athlete(78,420,1,true,cpu);
+ athlete(878+recoil,420,-1,false,player);
  text('SMILE',79,454,16,'#323232');text('PECO · 你',880,454,16,'#323232');
  const board=v.state==='idle'?'挥拍接球':v.ready?'准备':v.feedback||(v.armed?'现在挥拍':'');
  if(board)text(board,480,75,44,v.armed||v.feedback==='好球'?'#151515':'#464646');
@@ -247,10 +255,10 @@ function render(t){
      ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#2a2a2a',2);ctx.restore();
    }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
-   const f=v.elapsed/v.returnMs;ball(...outgoing(f));
+   const f=v.elapsed/v.returnMs;ball(...outgoing(f,v.returnLead));
    if(hitEffect)impactMark(CATCH_X,281,v.elapsed);
  }else if(v.state==='miss'&&v.elapsed<300){
-   const f=v.elapsed/300;ball(lerp(CATCH_X,946,f),281+f*22+f*f*128);
+   const f=v.elapsed/300;ball(lerp(CATCH_X+18*v.returnLead,946,f),281+15*v.returnLead+f*22+f*f*128);
  }
  const label='连击 '+v.streak+'　接到 '+v.hit+'　漏球 '+v.miss;
  if($('count').textContent!==label)$('count').textContent=label;

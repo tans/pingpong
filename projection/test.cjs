@@ -58,3 +58,17 @@ assert.equal(detected(14,.21).length,1);
 assert.equal(detected(29,.065).length,0);
 assert(detected(90,1)[0][1]>detected(29,.12)[0][1]);
 console.log('Light gyro + acceleration and acceleration-only gestures trigger; low noise stays quiet.');
+const {strongest}=require('./core');
+const streamHits=[];
+const normalMoves=swingDetector((...v)=>streamHits.push(v));
+for(const [t,s,a] of [[0,40,.08],[100,46,.08],[200,84,.14],[300,44,.08],[400,45,.08],[500,82,.14],[600,84,.14]])
+ normalMoves.push(t,s,a);
+assert.equal(streamHits.length,2);
+const mixed=strongest([{gyro:42,force:.20},{gyro:52,force:.06}]);
+assert.deepEqual(mixed,{gyro:42,force:.2,power:.2});
+const mixedPower=strongest([{gyro:71,force:.01},{gyro:10,force:.17}]);
+assert.deepEqual(mixedPower,{gyro:71,force:.01,power:.17});
+const instant=game();instant.start(0);run(instant,0,1950);instant.swing(1950);
+assert.equal(instant.view(1966).swingAge,16);assert.equal(instant.view(1966).hit,0);
+run(instant,1960,2100);assert.equal(instant.view(2100).hit,1);
+console.log('Two moving swings, sustained-peak debounce, packet maxima and immediate animation verified.');
