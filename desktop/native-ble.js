@@ -29,7 +29,7 @@ window.bindBrowserPaddle = function (button, hooks) {
     const now = Math.max(lastTime, Math.min(received, payload.timeMs + clockOffset));
     lastTime = now;
     hooks.onNotification?.(Uint8Array.from(payload.bytes), now);
-    for(const frame of payload.frames)hooks.onFrame(frame.sample, now, Uint8Array.from(frame.raw));
+    for(const frame of payload.frames)hooks.onFrame(frame.sample, now, Uint8Array.from(frame.raw), frame.control);
   }
   async function cleanup(message){
     active = false; connecting = false; queued = null; busy = true;

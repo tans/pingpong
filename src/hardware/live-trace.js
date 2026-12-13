@@ -77,8 +77,8 @@
       latestMotion={accelG:vec(m.accelerationG), gyroDps:vec(m.angularVelocityDps), eulerDeg:vec(m.eulerDeg),
         attitudeReplyAgeMs:num(m.attitudeReply?.ageMs), attitudeSource:m.quaternion?'device-quaternion':'device-euler',
         tracking:control?.diagnostic ? {dtMs:num(control.diagnostic.dtMs), linearG:control.diagnostic.linearG.map(num),
-          beforeLimit:control.diagnostic.beforeLimit.map(num), still:control.diagnostic.still,
-          uncertain:control.diagnostic.uncertain} : null, offset:control?.aim?.offset?.map(num) ?? null,
+          beforeLimit:control.diagnostic.beforeLimit?.map(num) ?? null, velocityMps:control.diagnostic.velocityMps?.map(num) ?? null, still:control.diagnostic.still,
+          uncertain:control.diagnostic.uncertain} : null, offset:control?.aim?.offset?.map(num) ?? null, nativeOffsetM:control?.aim?.nativeOffsetM?.map(num) ?? null,
         rotation:control?.aim?.rotation?.map(row=>row.map(num)) ?? null,
         stroke:control?.stroke ? {ageMs:num(control.stroke.ageMs), power:num(control.stroke.power)} : null,
         decision:result?.outcome ?? null, timingMs:num(result?.timingMs)};

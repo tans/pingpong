@@ -16,6 +16,9 @@
     get: key => localStorage.getItem(key),
     set: (key, value) => localStorage.setItem(key, value)
   }, PingpongMotionStorage.createRecorder('网页训练'));
+  const native = !!window.__TAURI__?.core?.invoke;
+  let nativeReady=false;
+  const paddleReady=()=>native ? nativeReady : paddle.ready;
   let linkMessage = '等待连接';
   let width, height, previous;
   let pointerMode = false, started = false, restartAt = null;
@@ -31,7 +34,7 @@
     restartAt = null;
     game = Pingpong.createGame(gameOptions);
     started = true;
-    pointerMode = !paddle.ready;
+    pointerMode = !paddleReady();
     if (pointerMode) movePointer(0, 0.235);
     canvas.focus();
   }
@@ -78,7 +81,7 @@
   }
 
   function refreshControls() {
-    const actions = paddle.actions();
+    const actions = native ? (nativeReady ? {center:'校正拍面'} : {}) : paddle.actions();
     for (const control of controls) {
       const {action, label} = control.dataset;
       control.disabled = !actions[action];
@@ -86,10 +89,10 @@
       const text = actions[action] || label;
       if (control.textContent !== text) control.textContent = text;
     }
-    const panel = paddle.panel;
+    const panel = native ? null : paddle.panel;
     status.classList.toggle('sr-only', !!panel || linkMessage === '等待连接');
-    button.classList.toggle('btn-primary', !paddle.ready);
-    button.classList.toggle('btn-ghost', paddle.ready);
+    button.classList.toggle('btn-primary', !paddleReady());
+    button.classList.toggle('btn-ghost', paddleReady());
     const text = panel ? [panel.title, panel.detail, ...(panel.lines || [])].join('。') : (paddle.centerNotice || linkMessage);
     if (status.textContent !== text) status.textContent = text;
   }
@@ -98,7 +101,11 @@
     control.addEventListener('click', () => {
       game.interruptSwing();
       trace.event('calibration-button',{action:control.dataset.action});
-      paddle.act(control.dataset.action);
+      if(native){
+        nativeReady=false;
+        linkMessage='拍柄朝下，传感器朝自己，停稳片刻…';
+        window.__TAURI__.core.invoke('paddle_recenter').catch(error=>{linkMessage=String(error);refreshControls();});
+      } else paddle.act(control.dataset.action);
       refreshControls();
     });
   }
@@ -114,14 +121,31 @@
     },
     onDevice(device) {
       deviceName = device.name || '蓝牙球拍';
-      paddle.select(device.id, device.name);
+      if(!native)paddle.select(device.id, device.name);
     },
     onNotification: trace.notification,
     onMagnetic: trace.magnetic,
     recordMagnetic:()=>trace.active,
     onFusionMode(axes) { fusionAxes = axes; trace.event('fusion-mode',{axes}); },
-    onFrame(motion, now, packet) {
+    onFrame(motion, now, packet, nativeControl) {
       if (!motion) return;
+      if(native){
+        if(!nativeControl){
+          linkMessage='拍柄朝下，传感器朝自己，停稳片刻…';
+          trace.motion(motion,now,null,null);
+          refreshControls();
+          return;
+        }
+        if(!nativeReady)linkMessage=deviceName+' · 可以开始';
+        nativeReady=true;
+        if(pointerMode || !started){restartAt=null;game=Pingpong.createGame(gameOptions);}
+        pointerMode=false;started=true;
+        game.aim(nativeControl.aim);
+        const result=nativeControl.stroke ? game.swingWithResult(nativeControl.stroke) : null;
+        trace.motion(motion,now,nativeControl,result);
+        refreshControls();
+        return;
+      }
       const wasReady = paddle.ready;
       const before=paddle.calibration;
       let result;
@@ -144,9 +168,11 @@
     onOffline(keepProgress) {
       game.interruptSwing();
       fusionAxes = null;
-      paddle.offline(keepProgress);
+      if(native)nativeReady=false;
+      else paddle.offline(keepProgress);
     },
     onManualConnect() {
+      if(native)nativeReady=false;
       if (!pointerMode) {
         restartAt = null;
         game = Pingpong.createGame(gameOptions);
@@ -157,7 +183,7 @@
 
   function frame(now) {
     const elapsed = previous === undefined ? 0 : now - previous;
-    const ready = !paddle.panel && (pointerMode || paddle.ready);
+    const ready = !paddle.panel && (pointerMode || paddleReady());
     if (ready) game.tick(elapsed);
     previous = now;
     let view = game.view();
@@ -169,7 +195,7 @@
         restartAt=null; view=game.view(); trace.event('next-match');
       }
     }
-    trace.frame(now,view,{mode:pointerMode?'触控':'空间对打',connected:paddle.ready});
+    trace.frame(now,view,{mode:pointerMode?'触控':'空间对打',connected:paddleReady()});
     draw(width, height, view, ready, paddle.panel, 0, started);
     draw.trace(trace.overlay(now));
     const traceLabel=trace.active?'停录':'运动记录';
