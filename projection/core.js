@@ -1,6 +1,6 @@
 (function(root){
 'use strict';
-const EARLY_MS=240, LATE_MS=280, FLIGHT=1650, BOUNCE=1020, MIN_RETURN=470, MAX_RETURN=1050, MISS_PAUSE=430;
+const FLIGHT=1650, BOUNCE=1020, MIN_RETURN=680, MAX_RETURN=930, POINT_PAUSE=460;
 const SWING_ON=68;
 const gate=(speed,accel)=>Math.max(speed/SWING_ON,accel/.18,speed>=21?accel/.105:0);
 const SPEEDS=[1,.93,1.09,1.01,1.14,.97];
@@ -40,44 +40,50 @@ function swingDetector(onSwing) {
  }};
 }
 function game(){
- let start=null, state='idle', last=null, swingAt=null, returnedAt=null, feedback='', feedbackUntil=0;
- let attempt='',swingCue=-Infinity,returnLead=0;
- let hit=0, miss=0, streak=0, best=0, age=0, speed=1, returnMs=MAX_RETURN, serial=0;
- const note=(s,t)=>{feedback=s;feedbackUntil=t+650};
- function serve(t){
-  start=t;state='incoming';age=0;swingAt=returnedAt=null;attempt='';
-  speed=Math.min(1.30,SPEEDS[serial++%SPEEDS.length]+Math.floor(streak/4)*.025);
+ let start=0,state='idle',last=null,swingCue=-Infinity,queued=null,returnedAt=0,scoredAt=0;
+ let hit=0,points=0,age=0,speed=1,returnMs=MAX_RETURN,serial=0,pressure=0,winning=false,strength=0;
+ function feed(t){
+  start=t;state='incoming';age=0;winning=false;
+  speed=SPEEDS[serial++%SPEEDS.length];
  }
  function advance(t){
-  if(last!==null && t-last>500 && (state==='incoming'||state==='return'||state==='miss'))serve(t+330);
-  last=t;age=Math.max(0,t-start)*speed;
-  if(state==='incoming'){
-   const impact=start+FLIGHT/speed;
-   if(t>=impact && swingAt!==null){
-    state='return';returnedAt=t;returnLead=unit((t-impact)*speed/300);returnMs=returnDuration(swingAt.strength);
-    hit++;streak++;best=Math.max(streak,best);note('好球',t);
-   }
-   else if(t>impact+LATE_MS){state='miss';returnedAt=t;returnLead=unit((t-impact)*speed/300);miss++;streak=0;note(attempt||'未检测到挥拍',t)}
+  if(last!==null)t=Math.max(last,t);
+  last=t;
+  if(state==='return'&&t-returnedAt>=returnMs){
+   const end=returnedAt+returnMs;
+   if(winning){state='point';scoredAt=end;points++;pressure=0}
+   else feed(end);
   }
-  // On contact at the far paddle, the same ball starts the next flight with no serve pause.
-  if(state==='return'&&t-returnedAt>=returnMs){serve(returnedAt+returnMs);age=(t-start)*speed}
-  else if(state==='miss'&&t-returnedAt>MISS_PAUSE)serve(t);
+  if(state==='point'&&t-scoredAt>=POINT_PAUSE)feed(scoredAt+POINT_PAUSE);
+  if(state!=='incoming'&&state!=='waiting')return;
+  age=Math.max(0,t-start)*speed;
+  if(age<FLIGHT)return;
+  age=FLIGHT;
+  if(queued===null){state='waiting';return}
+  strength=queued;queued=null;
+  const heavy=strength>=.64;
+  pressure=heavy?pressure+1:Math.max(0,pressure-1);
+  // Only this stroke can score; lighter ones cannot convert earlier pressure into a point.
+  winning=heavy&&(strength>=.88||pressure>=2);
+  state='return';returnedAt=t;returnMs=returnDuration(strength);hit++;
  }
- return {start(t){hit=miss=streak=best=serial=0;feedback='';swingCue=-Infinity;last=t;serve(t+450)},stop(){state='idle';feedback='';swingCue=-Infinity;last=null;age=0},
-  advance,swing(t,arrival=t,strength=.5){
-   if(state!=='idle')swingCue=arrival;
-   if(state==='miss'){if(arrival-returnedAt<130)note('挥晚了',arrival);return}
-   if(state!=='incoming'||swingAt!==null||t<start)return;
-   const delta=t-(start+FLIGHT/speed);
-   if(delta< -EARLY_MS){attempt='挥早了';return note(attempt,arrival)}
-   if(delta>LATE_MS){attempt='挥晚了';return note(attempt,arrival)}
-   swingAt={strength:Number.isFinite(strength)?unit(strength):.5};advance(arrival);
+ return {
+  start(t){hit=points=serial=pressure=0;queued=null;last=t;swingCue=-Infinity;feed(t+450)},
+  stop(){state='idle';last=null;age=0;swingCue=-Infinity;queued=null},
+  advance,
+  swing(_t,arrival=_t,power=.5){
+   if(state==='idle'||!Number.isFinite(arrival))return;
+   swingCue=arrival;
+   const force=Number.isFinite(power)?unit(power):.5;
+   queued=Math.max(queued??0,force); // at most one pending return
+   advance(arrival);
   },
   view(t){
-   const elapsed=state==='return'||state==='miss'?Math.max(0,t-returnedAt):0;
-   return {state,age,elapsed,swingAge:t-swingCue,returnLead,hit,miss,streak,best,armed:state==='incoming'&&t>=start+FLIGHT/speed-EARLY_MS&&t<=start+FLIGHT/speed+LATE_MS,
-     ready:state==='incoming'&&t<start,feedback:t<feedbackUntil?feedback:'',bounce:BOUNCE,flight:FLIGHT,returnMs};
-  }};
+   const elapsed=state==='return'?Math.max(0,t-returnedAt):state==='point'?Math.max(0,t-scoredAt):0;
+   return {state,age,elapsed,swingAge:t-swingCue,hit,points,queued:queued!==null,winning,strength,
+    ready:state==='incoming'&&t<start,bounce:BOUNCE,flight:FLIGHT,returnMs};
+  }
+ };
 }
 function parseWit(emit){
  let bytes=[];
@@ -94,7 +100,7 @@ function parseWit(emit){
   }
  };
 }
-const api={game,swingDetector,parseWit,strongest,EARLY_MS,LATE_MS,FLIGHT,BOUNCE,returnDuration};
+const api={game,swingDetector,parseWit,strongest,FLIGHT,BOUNCE,returnDuration};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.Projection=api;
 })(globalThis);

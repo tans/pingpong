@@ -38,7 +38,7 @@ else connect.addEventListener('click',async()=>{
    if(!seenMotion){
     seenMotion=true;input='ble';G.start(now);
     connect.textContent='断开球拍';connect.disabled=false;
-    setStatus((d.name||'球拍')+' 已连接 · 球弹起、快到右侧球拍时挥拍');
+    setStatus((d.name||'球拍')+' 已连接 · 随时挥拍，挥得重一点有机会拿分');
    }
    pending.push(p);
   });
@@ -53,8 +53,8 @@ else connect.addEventListener('click',async()=>{
  }catch(e){close(e.name==='NotFoundError'&&!device?'没有选择球拍。旧游戏如果还连着，先退出再扫描。':'连接未完成：'+e.message)}
  finally{connecting=false}
 });
-demo.addEventListener('click',()=>{input='keyboard';G.start(performance.now());setStatus('键盘试玩 · 球快到右侧球拍时按空格，不需要球拍。');demo.blur()});
-window.addEventListener('keydown',e=>{if(input==='keyboard'&&e.code==='Space'&&!e.repeat&&!['BUTTON','INPUT'].includes(e.target?.tagName)){e.preventDefault();G.swing(performance.now())}});
+demo.addEventListener('click',()=>{input='keyboard';G.start(performance.now());setStatus('键盘试玩 · 空格轻挥，Shift + 空格重挥。');demo.blur()});
+window.addEventListener('keydown',e=>{if(input==='keyboard'&&e.code==='Space'&&!e.repeat&&!['BUTTON','INPUT'].includes(e.target?.tagName)){e.preventDefault();const now=performance.now();G.swing(now,now,e.shiftKey ? .92 : .35)}});
 $('full').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{setStatus('这个浏览器没有开启全屏，仍可以直接投屏。')}});
 window.addEventListener('pagehide',()=>{if(device)close('球拍已断开。')});
 function wobble(x,y,x2,y2,scale){
@@ -83,10 +83,10 @@ function incoming(v){
  const k=pinch((v.age-v.bounce)/(v.flight-v.bounce));
  return [x,lerp(TABLE_Y-10,281,k)-Math.sin(Math.PI*k)*86];
 }
-function outgoing(f,over){
- const x=lerp(CATCH_X+18*over,START_X,f);
- if(f<.75){const k=f/.75;return [x,lerp(281+15*over,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
- const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,237,k)-Math.sin(Math.PI*k)*23];
+function outgoing(f,winning){
+ const x=lerp(CATCH_X,winning?65:START_X,f);
+ if(f<.75){const k=f/.75;return [x,lerp(281,TABLE_Y-10,k)-Math.sin(Math.PI*k)*140]}
+ const k=(f-.75)/.25;return [x,lerp(TABLE_Y-10,winning?373:237,k)-Math.sin(Math.PI*k)*23];
 }
 function segment(x,y,x2,y2,color,width=2){
  ctx.beginPath();ctx.moveTo(x,y);wobble(x,y,x2,y2,.8);ctx.lineWidth=width;ctx.lineCap='round';ctx.strokeStyle=color;ctx.stroke();
@@ -240,14 +240,14 @@ function render(t){
  const hitEffect=v.state==='return'&&v.elapsed<142;
  drawBackdrop(d);
  const cpu=v.state==='incoming'&&!v.ready?Math.sin(Math.PI*pinch(v.age/200)):0;
- const player=Math.sin(Math.PI*pinch(v.swingAge/210));
+ const player=Math.max(Math.sin(Math.PI*pinch(v.swingAge/210)),hitEffect?Math.sin(Math.PI*pinch((v.elapsed+28)/170))*.82:0);
  const recoil=hitEffect&&!reduceMotion?.matches?Math.sin(v.elapsed*.22)*(1-v.elapsed/142)*1.5:0;
  athlete(78,420,1,true,cpu);
  athlete(878+recoil,420,-1,false,player);
  text('SMILE',79,454,16,'#323232');text('PECO · 你',880,454,16,'#323232');
- const board=v.state==='idle'?'挥拍接球':v.ready?'准备':v.feedback||(v.armed?'现在挥拍':'');
- if(board)text(board,480,75,44,v.armed||v.feedback==='好球'?'#151515':'#464646');
- if(v.state==='idle')text('看球落台，球弹起、快到右侧球拍时挥拍',480,121,22,'#505050');
+ const board=v.state==='idle'?'挥拍对拉':v.state==='point'?'得一分':v.state==='waiting'?'等你挥拍':v.ready?'准备':'';
+ if(board)text(board,480,75,44,v.state==='point'?'#151515':'#464646');
+ if(v.state==='idle')text('随时挥拍，重挥才有机会得分',480,121,22,'#505050');
  if(v.state==='incoming'&&!v.ready){
    ball(...incoming(v));
    if(Math.abs(v.age-v.bounce)<160){
@@ -255,12 +255,14 @@ function render(t){
      ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#2a2a2a',2);ctx.restore();
    }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
-   const f=v.elapsed/v.returnMs;ball(...outgoing(f,v.returnLead));
-   if(hitEffect)impactMark(CATCH_X,281,v.elapsed);
- }else if(v.state==='miss'&&v.elapsed<300){
-   const f=v.elapsed/300;ball(lerp(CATCH_X+18*v.returnLead,946,f),281+15*v.returnLead+f*22+f*f*128);
+   const f=v.elapsed/v.returnMs;ball(...outgoing(f,v.winning));
+   if(hitEffect)impactMark(CATCH_X,281,v.elapsed/ (1+v.strength*.35));
+ }else if(v.state==='waiting'){
+   ball(CATCH_X,281);
+ }else if(v.state==='point'&&v.elapsed<240){
+   const f=v.elapsed/240;ball(lerp(65,24,f),373+53*f-28*Math.sin(Math.PI*f));
  }
- const label='连击 '+v.streak+'　接到 '+v.hit+'　漏球 '+v.miss;
+ const label='得分 '+v.points+'　回球 '+v.hit;
  if($('count').textContent!==label)$('count').textContent=label;
  requestAnimationFrame(render);
 }
