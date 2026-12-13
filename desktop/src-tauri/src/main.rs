@@ -219,7 +219,10 @@ async fn paddle_connect(app: AppHandle, id: String, state: State<'_,Mutex<Native
 }
 
 #[tauri::command]
-async fn paddle_disconnect(state: State<'_,Mutex<Native>>) {state.lock().await.disconnect().await;}
+async fn paddle_disconnect(state: State<'_,Mutex<Native>>) -> AnyResult<()> {
+    state.lock().await.disconnect().await;
+    Ok(())
+}
 
 fn main() {
     tauri::Builder::default()
