@@ -65,9 +65,19 @@ jobs:
             pkg="$(find src-tauri/target/${{ matrix.target }}/release/bundle/dmg -type f -name '*.dmg' -print -quit)"
             test -n "$pkg"
             hdiutil verify "$pkg"
-            binary="$(find src-tauri/target/${{ matrix.target }}/release/bundle/macos -type f -path '*/Contents/MacOS/*' -print -quit)"
-            test -n "$binary"
-            lipo -verify_arch arm64 "$binary"
+            mount="$(mktemp -d)"
+            cleanup() {
+              hdiutil detach "$mount" >/dev/null 2>&1 || true
+              rmdir "$mount" 2>/dev/null || true
+            }
+            trap cleanup EXIT
+            hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$pkg"
+            app="$mount/Pingpong.app"
+            test -d "$app"
+            binary="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+            /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' "$app/Contents/Info.plist"
+            lipo -verify_arch arm64 "$app/Contents/MacOS/$binary"
+            codesign --verify --deep --strict "$app"
           else
             pkg="$(find src-tauri/target/${{ matrix.target }}/release/bundle/nsis -type f -name '*.exe' -print -quit)"
             test -n "$pkg"
