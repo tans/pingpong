@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Pingpong 使用蓝牙读取 WT9011DCL 球拍的挥拍和姿态数据。</string>
+<key>NSBluetoothPeripheralUsageDescription</key><string>Pingpong 需要连接蓝牙球拍。</string>
+</dict></plist>
