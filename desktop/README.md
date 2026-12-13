@@ -1,6 +1,6 @@
 # Pingpong 桌面版
 
-Tauri 2 桌面游戏，复用仓库的第一视角人机对打、球路和音效。桌面端以 btleplug 直接连接系统蓝牙，用 witmotion 0.9.0 在 Rust 解码 WT9011DCL。界面、现有挥拍识别、位移估计与碰撞仍复用游戏代码；不依赖 Chrome 或原厂 App。
+Tauri 2 桌面游戏，复用仓库的第一视角人机对打、球路和音效。桌面端以 btleplug 直接连接系统蓝牙，用 witmotion 0.9.0 在 Rust 解码 WT9011DCL。Rust 负责实时三轴相对控制和挥拍检测，原有球路、碰撞和界面继续复用；不依赖 Chrome 或原厂 App。
 
 1. 关掉正在连接球拍的网页或 App，确保球拍不处于原厂位移模式。
 2. 在桌面版点击「扫描蓝牙球拍」，必要时选择设备再连接。也可以直接用鼠标或键盘对打。
@@ -18,3 +18,11 @@ npx --yes @tauri-apps/cli@2 dev
 ```
 
 GitHub Actions 验证 Rust 解码并生成 macOS Apple Silicon DMG 和 Windows x64 NSIS 安装器。预览版不提供 Apple 公证或可信发布者签名。
+
+## 控制器参考与验收
+
+- [维特 WT9011DCL 手册](https://device.report/manual/19281043) 与 [witmotion 协议代码](https://docs.rs/witmotion/latest/src/witmotion/protocol.rs.html)：连接确认运动模式，保留加速度、角速度和姿态。没有把互斥的固件位移帧误当原始数据。
+- [Skog 等：零速检测比较](https://pubmed.ncbi.nlm.nih.gov/20667801/)、[x-io Gait-Tracking](https://github.com/xioTechnologies/Gait-Tracking)：借鉴加速度与角速度双判据；停稳时只归零速度，不把球拍拉回中心。不直接搬用步态阈值，也不等待未来的停稳数据才更新画面。
+- [单 IMU 上肢位移与漂移校正](https://pmc.ncbi.nlm.nih.gov/articles/PMC9823748/) 与 [x-io Fusion](https://github.com/xioTechnologies/Fusion)：独立姿态与运动估计，并拒绝把小的旋转误差放大成位置。没有摄像头的单 IMU 不能保证持续三维绝对位置。
+- 桌面控制采用统一三轴位移增益、球台范围限位、独立挥拍检测。使用传感器朝自己的姿势，拍柄向下持稳即可对齐；手动「校正拍面」可重设中心。浏览器仍使用原来的控制。
+- Rust fixture 在 10/50 Hz 测六个方向、保持位置、静止加噪、纯翻拍、撞限和断包；模拟通过不等于实物球拍手感通过。

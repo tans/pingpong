@@ -1,12 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod control;
+
 use btleplug::{
     api::{Central, Characteristic, Manager as _, Peripheral as _, ScanFilter, ValueNotification, WriteType},
     platform::{Manager, Peripheral},
 };
 use futures::{Stream, StreamExt};
 use serde::Serialize;
-use std::{collections::HashMap, pin::Pin, time::{Duration, Instant}};
+use std::{collections::HashMap, pin::Pin, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, State};
 use tokio::{sync::{oneshot, Mutex}, task::JoinHandle, time::{sleep, timeout}};
 use uuid::Uuid;
@@ -64,11 +66,11 @@ fn quaternion(words: &[u16]) -> Option<Quaternion> {
     Some(Quaternion { w:q[0]/n, x:q[1]/n, y:q[2]/n, z:q[3]/n })
 }
 #[derive(Clone, Serialize)]
-struct Motion { sample: Sample, raw: Vec<u8> }
+struct Motion { sample: Sample, raw: Vec<u8>, control: Option<control::Control> }
 #[derive(Serialize, Clone)]
 #[serde(rename_all="camelCase")]
 struct Batch { time_ms: f64, bytes: Vec<u8>, frames: Vec<Motion> }
-struct Session { peripheral: Peripheral, task: JoinHandle<()> }
+struct Session { peripheral: Peripheral, task: JoinHandle<()>, recenter: Arc<AtomicBool> }
 
 #[derive(Default)]
 struct Native {
@@ -79,7 +81,7 @@ struct Native {
 
 impl Native {
     async fn disconnect(&mut self) {
-        if let Some(Session { peripheral, task }) = self.session.take() {
+        if let Some(Session { peripheral, task, .. }) = self.session.take() {
             task.abort();
             let _ = timeout(Duration::from_secs(2),peripheral.disconnect()).await;
         }
@@ -159,7 +161,10 @@ async fn paddle_connect(app: AppHandle, id: String, state: State<'_,Mutex<Native
     };
     let (ready_tx,ready_rx)=oneshot::channel::<()>();
     let stream_peripheral=peripheral.clone();
+    let recenter=Arc::new(AtomicBool::new(false));
+    let worker_recenter=Arc::clone(&recenter);
     let task=tokio::spawn(async move {
+        let mut tracker=control::Tracker::default();
         let _=ready_rx.await;
         let start=Instant::now();
         let mut expires=tokio::time::Instant::now()+DEAD_LINE;
@@ -196,7 +201,12 @@ async fn paddle_connect(app: AppHandle, id: String, state: State<'_,Mutex<Native
                             }
                             previous_speed=speed;
                             expires=tokio::time::Instant::now()+DEAD_LINE;
-                            frames.push(Motion{sample,raw:raw(&words)});
+                            if worker_recenter.swap(false,Ordering::Relaxed) {tracker.reset();}
+                            let q=sample.quaternion.map(|q|[q.w,q.x,q.y,q.z]);
+                            let vector=|axes:&Axes|[axes.x,axes.y,axes.z];
+                            let control=tracker.sample(time_ms,vector(&sample.acceleration_g),
+                                vector(&sample.angular_velocity_dps),vector(&sample.euler_deg),q);
+                            frames.push(Motion{sample,raw:raw(&words),control});
                         }
                     }
                     WitPacket::Register{addr,words} if addr==wt::reg::QUAT=>{
@@ -213,7 +223,7 @@ async fn paddle_connect(app: AppHandle, id: String, state: State<'_,Mutex<Native
         }
         let _=app.emit("paddle-offline","3 秒没有有效球拍数据，请重新连接。");
     });
-    state.session=Some(Session{peripheral,task});
+    state.session=Some(Session{peripheral,task,recenter});
     let _=ready_tx.send(());
     Ok(OptionRow{id,name})
 }
@@ -224,10 +234,18 @@ async fn paddle_disconnect(state: State<'_,Mutex<Native>>) -> AnyResult<()> {
     Ok(())
 }
 
+#[tauri::command]
+async fn paddle_recenter(state: State<'_,Mutex<Native>>) -> AnyResult<()> {
+    let state=state.lock().await;
+    let session=state.session.as_ref().ok_or("请先连接球拍。")?;
+    session.recenter.store(true,Ordering::Relaxed);
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(Mutex::new(Native::default()))
-        .invoke_handler(tauri::generate_handler![paddle_scan,paddle_connect,paddle_disconnect])
+        .invoke_handler(tauri::generate_handler![paddle_scan,paddle_connect,paddle_disconnect,paddle_recenter])
         .run(tauri::generate_context!())
         .expect("run Pingpong");
 }

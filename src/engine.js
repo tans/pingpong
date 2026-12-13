@@ -76,7 +76,13 @@
       return [x * 0.86, clamp(HOME_Y + y * 0.24, 0.07, 0.62), HOME_Z + z * 0.13];
     }
 
-    function aim({offset, rotation}) {
+    function nativePaddlePosition(offset) {
+      if (!Array.isArray(offset) || offset.length!==3 || !offset.every(Number.isFinite)) return null;
+      const [x,y,z]=offset;
+      return [clamp(x,-0.55,0.55),0.35+clamp(y,-0.28,0.28),HOME_Z+clamp(z,-0.32,0.32)];
+    }
+
+    function aim({offset, rotation, nativeOffsetM}) {
       if (timingTraining) return;
       if (pointer) animation = null;
       pointer = false;
@@ -85,7 +91,7 @@
         if (bladeFace === null) bladeFace = rotation[2][2] < 0 ? -1 : 1;
         else if (rotation[2][2] * bladeFace < -.35) bladeFace *= -1;
       }
-      target = {position: paddlePosition(offset), rotation: playerRotation(rotation)};
+      target = {position: nativePaddlePosition(nativeOffsetM) || paddlePosition(offset), rotation: playerRotation(rotation)};
     }
 
     function pointAt(x, y) {
@@ -270,8 +276,8 @@
       const start = peak - SWING_LEAD_MS;
       const result = {drill: '对拉', outcome: '判定中',
         timingMs: state.idealAt === null ? null : Math.round(peak - state.idealAt)};
-      const swing = {start, end: start + SWING_MS, reach: 0.21 + 0.23 * power, result,
-        pose: {position: stroke.offset ? paddlePosition(stroke.offset) : poseAtPeak.position,
+      const swing = {start, end: start + SWING_MS, reach: stroke.nativeOffsetM ? 0.08 + 0.06 * power : 0.21 + 0.23 * power, result,
+        pose: {position: nativePaddlePosition(stroke.nativeOffsetM) || (stroke.offset ? paddlePosition(stroke.offset) : poseAtPeak.position),
           rotation: stroke.rotation ? playerRotation(stroke.rotation) : poseAtPeak.rotation},
         reached: false, behind: false};
       // Collision can rewind to the BLE peak; the visible paddle must keep tracking live aim.

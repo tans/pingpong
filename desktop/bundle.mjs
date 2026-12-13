@@ -18,4 +18,4 @@ writeFileSync(resolve(dist,'index.html'),html);
 const browser=resolve(dist,'src/browser.js');
 writeFileSync(browser,readFileSync(browser,'utf8')
   .replace("createRecorder('网页训练')","createRecorder('桌面训练')")
-  .replace("source:'browser',build:'h5-nine-axis-trace-20261212.1'","source:'desktop',build:'desktop-0.1.0'"));
+  .replace("source:'browser',build:'h5-nine-axis-trace-20261212.1'","source:'desktop',build:'desktop-0.2.0-native-control'"));

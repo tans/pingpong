@@ -1,7 +1,7 @@
 name: Desktop packages
 on:
   push:
-    branches: [feat/paddle-tauri]
+    branches: [feat/native-three-axis-control]
     paths: ['desktop/**', '.github/workflows/desktop.yml', 'index.html', 'src/**']
   workflow_dispatch:
     inputs:
@@ -17,7 +17,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  input-checks:
+    name: Check native controls and rendering
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Test game integration
+        run: node --test desktop/test-controls.cjs
+      - name: Test the standalone Rust control core
+        shell: bash
+        run: |
+          python3 -c 'import pathlib; p=pathlib.Path("desktop/src-tauri/src/control.rs"); s=p.read_text().replace("use serde::Serialize;", "").replace(", Serialize", ""); pathlib.Path("/tmp/control-test.rs").write_text("\n".join(l for l in s.splitlines() if not l.strip().startswith("#[serde(")))'
+          rustc --crate-name control_test --edition 2021 --test /tmp/control-test.rs -o /tmp/control-test
+          /tmp/control-test
   build:
+    needs: input-checks
     name: ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -50,8 +66,8 @@ jobs:
           cd desktop
           python icon.py
           npx --yes @tauri-apps/cli@2 icon icon.png
-      - name: Test Rust packet decoding
-        run: cargo +stable test --manifest-path desktop/src-tauri/Cargo.toml --target ${{ matrix.target }}
+      - name: Test Rust packet decoding and six-direction controller
+        run: cargo +stable test --release --manifest-path desktop/src-tauri/Cargo.toml --target ${{ matrix.target }}
       - name: Package
         working-directory: desktop
         shell: bash
@@ -95,7 +111,7 @@ jobs:
   preview:
     name: Publish both installers together
     needs: build
-    if: github.repository == 'tans/pingpong' && (github.ref == 'refs/heads/feat/paddle-tauri' || inputs.publish_preview)
+    if: github.repository == 'tans/pingpong' && (github.ref == 'refs/heads/feat/native-three-axis-control' || inputs.publish_preview)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -108,7 +124,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=desktop-v0.1.0-preview.1
+          tag=desktop-v0.2.0-preview.2
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Preview exists; no release overwritten."
             exit 0
@@ -118,5 +134,5 @@ jobs:
           test -s Pingpong-Windows-x64.exe
           sha256sum Pingpong-macOS-arm64.dmg Pingpong-Windows-x64.exe > SHA256SUMS.txt
           gh release create "$tag" Pingpong-macOS-arm64.dmg Pingpong-Windows-x64.exe SHA256SUMS.txt \
-            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Pingpong 桌面预览 v0.1.0" \
-            --notes "完整人机对打，系统蓝牙直连 WT9011DCL，Rust 解码，不依赖 Chrome。macOS Apple Silicon（未公证）和 Windows x64（未签名）。CI 校验打包，实体球拍仍待试玩。"
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "Pingpong 桌面预览 v0.2.0" \
+            --notes "完整人机对打，系统蓝牙直连 WT9011DCL，Rust 原生三轴相对追踪，不依赖 Chrome。macOS Apple Silicon（未公证）和 Windows x64（未签名）。CI 校验打包，实体球拍仍待试玩。"
