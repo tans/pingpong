@@ -230,6 +230,13 @@ function drawBackdrop(d){
  }
  ctx.drawImage(backdrop,0,0,960,510);
 }
+function fastBall(x,y,heading){
+ ctx.save();
+ for(const [offset,dx,dy] of [[-3,35,-5],[0,56,0],[4,28,5]]) {
+  segment(x-heading*17,y+offset,x-heading*(17+dx),y+offset+dy,'#414141',1.6);
+ }
+ ctx.restore();ball(x,y);
+}
 function render(t){
  G.advance(t);const v=G.view(t);
  const d=Math.min(2,window.devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight;
@@ -245,24 +252,34 @@ function render(t){
  athlete(78,420,1,true,cpu);
  athlete(878+recoil,420,-1,false,player);
  text('SMILE',79,454,16,'#323232');text('PECO · 你',880,454,16,'#323232');
- const board=v.state==='idle'?'挥拍对拉':v.state==='point'?'得一分':v.state==='waiting'?'等你挥拍':v.ready?'准备':'';
+ const board=v.state==='idle'?'挥拍对拉':v.state==='point'?'得一分':
+   v.state==='lost'?'超级球没接住':
+   v.state==='return'&&v.playerSuper&&v.elapsed<450?'你的超级球':
+   (v.state==='incoming'||v.state==='waiting')&&v.npcSuper?'SMILE · 超级球':
+   v.state==='waiting'?'等你挥拍':v.ready?'准备':'';
+ if(v.npcSuper&&(v.state==='incoming'||v.state==='waiting'))
+   text('用力挥拍接回去',480,116,19,'#373737');
  if(board)text(board,480,75,44,v.state==='point'?'#151515':'#464646');
- if(v.state==='idle')text('随时挥拍，重挥才有机会得分',480,121,22,'#505050');
+ if(v.state==='idle')text('普通挥拍对拉，重挥打超级球',480,121,22,'#505050');
  if(v.state==='incoming'&&!v.ready){
-   ball(...incoming(v));
+   const pos=incoming(v);
+   if(v.npcSuper)fastBall(...pos,1);else ball(...pos);
    if(Math.abs(v.age-v.bounce)<160){
      const k=Math.abs(v.age-v.bounce)/160,x=lerp(START_X,CATCH_X,v.bounce/v.flight);
      ctx.save();ctx.globalAlpha=1-k;segment(x-16,TABLE_Y-2,x+16,TABLE_Y-2,'#2a2a2a',2);ctx.restore();
    }
  }else if(v.state==='return'&&v.elapsed<v.returnMs){
-   const f=v.elapsed/v.returnMs;ball(...outgoing(f,v.winning));
+   const f=v.elapsed/v.returnMs,pos=outgoing(f,v.winning);
+   if(v.playerSuper)fastBall(...pos,-1);else ball(...pos);
    if(hitEffect)impactMark(CATCH_X,281,v.elapsed/ (1+v.strength*.35));
  }else if(v.state==='waiting'){
    ball(CATCH_X,281);
+ }else if(v.state==='lost'&&v.elapsed<300){
+   const f=v.elapsed/300;fastBall(lerp(CATCH_X,965,f),281+f*24+f*f*100,1);
  }else if(v.state==='point'&&v.elapsed<240){
    const f=v.elapsed/240;ball(lerp(65,24,f),373+53*f-28*Math.sin(Math.PI*f));
  }
- const label='得分 '+v.points+'　回球 '+v.hit;
+ const label='你 '+v.points+' : '+v.npcPoints+' SMILE　回球 '+v.hit;
  if($('count').textContent!==label)$('count').textContent=label;
  requestAnimationFrame(render);
 }

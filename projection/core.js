@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const FLIGHT=1650, BOUNCE=1020, MIN_RETURN=680, MAX_RETURN=930, POINT_PAUSE=460;
-const SWING_ON=68;
+const SWING_ON=68, SUPER_SWING=.59, COUNTER_SWING=.78, NPC_SUPER_SPEED=1.67;
 const gate=(speed,accel)=>Math.max(speed/SWING_ON,accel/.18,speed>=21?accel/.105:0);
 const SPEEDS=[1,.93,1.09,1.01,1.14,.97];
 const unit=n=>Math.max(0,Math.min(1,n));
@@ -41,10 +41,12 @@ function swingDetector(onSwing) {
 }
 function game(){
  let start=0,state='idle',last=null,swingCue=-Infinity,queued=null,returnedAt=0,scoredAt=0;
- let hit=0,points=0,age=0,speed=1,returnMs=MAX_RETURN,serial=0,pressure=0,winning=false,strength=0;
- function feed(t){
-  start=t;state='incoming';age=0;winning=false;
-  speed=SPEEDS[serial++%SPEEDS.length];
+ let hit=0,points=0,npcPoints=0,npcReturns=0,age=0,speed=1,returnMs=MAX_RETURN,serial=0,pressure=0,winning=false,strength=0,npcSuper=false,playerSuper=false;
+ function feed(t,fromRally=false){
+  start=t;state='incoming';age=0;winning=false;playerSuper=false;
+  npcSuper=fromRally && ++npcReturns%5===0;
+  const pace=SPEEDS[serial++%SPEEDS.length];
+  speed=npcSuper?NPC_SUPER_SPEED:pace;
  }
  function advance(t){
   if(last!==null)t=Math.max(last,t);
@@ -52,23 +54,25 @@ function game(){
   if(state==='return'&&t-returnedAt>=returnMs){
    const end=returnedAt+returnMs;
    if(winning){state='point';scoredAt=end;points++;pressure=0}
-   else feed(end);
+   else feed(end,true);
   }
-  if(state==='point'&&t-scoredAt>=POINT_PAUSE)feed(scoredAt+POINT_PAUSE);
+  if((state==='point'||state==='lost')&&t-scoredAt>=POINT_PAUSE)feed(scoredAt+POINT_PAUSE);
   if(state!=='incoming'&&state!=='waiting')return;
   age=Math.max(0,t-start)*speed;
   if(age<FLIGHT)return;
   age=FLIGHT;
   if(queued===null){state='waiting';return}
   strength=queued;queued=null;
-  const heavy=strength>=.64;
-  pressure=heavy?pressure+1:Math.max(0,pressure-1);
-  // Only this stroke can score; lighter ones cannot convert earlier pressure into a point.
-  winning=heavy&&(strength>=.88||pressure>=2);
-  state='return';returnedAt=t;returnMs=returnDuration(strength);hit++;
+  if(npcSuper&&strength<COUNTER_SWING){
+   state='lost';scoredAt=t;npcPoints++;pressure=0;return;
+  }
+  playerSuper=strength>=SUPER_SWING;
+  pressure=playerSuper?pressure+1:Math.max(0,pressure-1);
+  winning=playerSuper&&(strength>=.85||pressure>=2);
+  state='return';returnedAt=t;returnMs=playerSuper?Math.round(565-120*strength):returnDuration(strength);hit++;
  }
  return {
-  start(t){hit=points=serial=pressure=0;queued=null;last=t;swingCue=-Infinity;feed(t+450)},
+  start(t){hit=points=npcPoints=npcReturns=serial=pressure=0;queued=null;last=t;swingCue=-Infinity;feed(t+450)},
   stop(){state='idle';last=null;age=0;swingCue=-Infinity;queued=null},
   advance,
   swing(_t,arrival=_t,power=.5){
@@ -79,8 +83,8 @@ function game(){
    advance(arrival);
   },
   view(t){
-   const elapsed=state==='return'?Math.max(0,t-returnedAt):state==='point'?Math.max(0,t-scoredAt):0;
-   return {state,age,elapsed,swingAge:t-swingCue,hit,points,queued:queued!==null,winning,strength,
+   const elapsed=state==='return'?Math.max(0,t-returnedAt):(state==='point'||state==='lost')?Math.max(0,t-scoredAt):0;
+   return {state,age,elapsed,swingAge:t-swingCue,hit,points,npcPoints,npcSuper,playerSuper,queued:queued!==null,winning,strength,
     ready:state==='incoming'&&t<start,bounce:BOUNCE,flight:FLIGHT,returnMs};
   }
  };
@@ -100,7 +104,7 @@ function parseWit(emit){
   }
  };
 }
-const api={game,swingDetector,parseWit,strongest,FLIGHT,BOUNCE,returnDuration};
+const api={game,swingDetector,parseWit,strongest,FLIGHT,BOUNCE,returnDuration,SUPER_SWING,COUNTER_SWING};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.Projection=api;
 })(globalThis);

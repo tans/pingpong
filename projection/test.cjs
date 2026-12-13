@@ -33,3 +33,33 @@ assert.equal(recognized.length,2);
 const frames=[];const p=parseWit(v=>frames.push(v));const frame=new Uint8Array(20);frame.set([0x55,0x71,0x96]);
 p(frame.subarray(0,8));p(frame.subarray(8));assert.deepEqual(frames,[{mode:0}]);
 console.log('No early/late cutoff, wait without autoplay, one queued return, close power speeds and heavy-only wins verified.');
+function fifth(){
+ const g=game();g.start(0);
+ let t=0,npc=0,lastState='';
+ for(;t<30000;t+=10){
+  g.advance(t);const v=g.view(t);
+  if(v.state==='incoming'&&lastState==='return'){
+   npc++;
+   assert.equal(v.npcSuper,npc%5===0);
+   if(npc===5)break;
+  }
+  if(v.state==='waiting'&&!v.npcSuper)g.swing(t,t,.31);
+  lastState=g.view(t).state;
+ }
+ assert.equal(npc,5);
+ return {g,t};
+}
+const a=fifth(),b=fifth(),c=fifth();
+const count=a.g.view(a.t).hit;
+a.g.swing(a.t,a.t,.7);tick(a.g,a.t+10,a.t+1250);
+assert.equal(a.g.view(a.t+1250).npcPoints,1);
+assert.equal(a.g.view(a.t+1250).hit,count);
+b.g.swing(b.t+2300,b.t+2300,.92);
+assert(b.g.view(b.t+2300).state==='return');
+assert(b.g.view(b.t+2300).playerSuper);
+assert.equal(b.g.view(b.t+2300).hit,count+1);
+tick(c.g,c.t+10,c.t+4200);
+assert.equal(c.g.view(c.t+4200).state,'waiting');
+assert.equal(c.g.view(c.t+4200).npcPoints,0);
+assert(hitAt(.67).view(flight).returnMs<hitAt(.40).view(flight).returnMs-220);
+console.log('Every fifth Smile return is super; weak fails, extra-hard counters even well after arrival.');
