@@ -44,3 +44,21 @@ test('guided H5 connects, captures a trial, renders and unlocks export',()=>{
  assert(context.localStorage.data[0].result.directionOK);
  assert.match(element('result-test').children[0].textContent,/方向正确/);
 });
+
+
+test('readiness distinguishes a stationary grip from pre-cue movement',()=>{
+ const {startIsStable}=require('../src/hardware/displacement');
+ const data=synthetic(100,15,0,1);
+ assert(startIsStable(data.filter(s=>s.t>250&&s.t<1500)));
+ assert(!startIsStable(data.filter(s=>s.t>1750&&s.t<2950)));
+});
+
+test('report a robust launch direction without claiming distance during a turn',()=>{
+ const rows=synthetic(100,15,0,1);
+ // Tilt channel disagrees with gravity after launch: no publishable centimetre result.
+ for(const row of rows.filter(s=>s.t>=2350&&s.t<2950))row.eulerDeg.z=18;
+ const r=analyze(rows,'left');
+ assert(!r.valid);
+ assert.equal(r.observedDirection,'right');
+ assert.equal(r.signedCm,undefined);
+});

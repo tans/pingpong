@@ -10,6 +10,26 @@
   const AXES={left:[0,-1],right:[0,1],up:[1,1],down:[1,-1],forward:[2,-1],back:[2,1]};
   const axis3=v=>[v.x,v.y,v.z];
   const valid=v=>v&&axis3(v).every(Number.isFinite);
+  function startIsStable(rows){
+    if(rows.length<5)return false;
+    const values=rows.map(s=>o.apply(o.fromEuler(s.eulerDeg),axis3(s.accelerationG)));
+    const avg=mean(values);
+    return Math.sqrt(values.reduce((n,a)=>n+norm(sub(a,avg))**2,0)/values.length)*G<=.42 &&
+      rows.every(s=>norm(axis3(s.angularVelocityDps))<=20);
+  }
+  const DIRECTION_NAMES=[['left','right'],['down','up'],['forward','back']];
+  function launchDirection(acceleration, threshold){
+    let prior=null;
+    for(const v of acceleration){
+      const axis=[0,1,2].sort((a,b)=>Math.abs(v[b])-Math.abs(v[a]))[0];
+      const side=Math.abs(v[axis])>=threshold && Math.abs(v[axis])>=.70*norm(v)
+        ? DIRECTION_NAMES[axis][v[axis]>0?1:0] : null;
+      if(side && side===prior)return side;
+      prior=side;
+    }
+    return null;
+  }
+
   function integrate(samples, accel, constrain){
     const times=samples.map(s=>s.t);
     const T=(times[times.length-1]-times[0])/1000;
@@ -77,7 +97,10 @@
       const angle=Math.acos(Math.min(1,Math.max(-1,(R[0][0]+R[1][1]+R[2][2]-1)/2)))*180/Math.PI;
       return Math.max(peak,angle);
     },0);
-    if(poseDrift>12||movingGyro(section)>80)return invalid('这一段混进了转拍，请只平移');
+    if(poseDrift>12||movingGyro(section)>80){
+      const observedDirection=launchDirection(section.map(acc),threshold);
+      return {...invalid('拍面转动，无法可靠估算距离'),observedDirection,poseDriftDeg:poseDrift};
+    }
     const moveResult=integrate(section,section.map(acc),true);
     const axesCm=moveResult.position.map(v=>v*100);
     const holdCm=100*norm(integrate(end,finalAcc,false).position);
@@ -87,5 +110,5 @@
       errorCm:signedCm-cm,otherAxesCm:norm(axesCm.filter((_,i)=>i!==axis)),holdCm,
       moveDurationMs:section.at(-1).t-section[0].t,poseDriftDeg:poseDrift,terminalSpeedBeforeCorrectionMps:norm(moveResult.end)};
   }
-  return {analyze,STILL_END,MOVE_END,END_MS};
+  return {analyze,startIsStable,STILL_END,MOVE_END,END_MS};
 });

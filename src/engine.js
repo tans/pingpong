@@ -70,7 +70,7 @@
     let timingBall = null, timingStroke = null, strokeFeedback = null;
     const readyPose = {position: [0, HOME_Y, HOME_Z], rotation: playerRotation()};
     const otherPose = {position: [0, HOME_Y, OPPONENT_HOME_Z], rotation: IDENTITY};
-    let target = readyPose, pointer = false;
+    let target = readyPose, pointer = false, bladeFace = null;
 
     function paddlePosition([x, y, z]) {
       return [x * 0.86, clamp(HOME_Y + y * 0.24, 0.07, 0.62), HOME_Z + z * 0.13];
@@ -80,12 +80,18 @@
       if (timingTraining) return;
       if (pointer) animation = null;
       pointer = false;
+      if (rotation) {
+        // Hold the last face when edge-on; do not reproduce wrist pitch or roll in the drawing.
+        if (bladeFace === null) bladeFace = rotation[2][2] < 0 ? -1 : 1;
+        else if (rotation[2][2] * bladeFace < -.35) bladeFace *= -1;
+      }
       target = {position: paddlePosition(offset), rotation: playerRotation(rotation)};
     }
 
     function pointAt(x, y) {
       if (timingTraining) return;
       pointer = true;
+      bladeFace = null;
       const lateral = clamp(x, -0.88, 0.88);
       target = {position: [lateral, clamp(y, 0.07, 0.62), HOME_Z], rotation: playerRotation()};
     }
@@ -308,6 +314,7 @@
       if (timingStroke) timingStroke.outcome = '判定中断';
       pending = timingStroke = strokeFeedback = null;
       animation = null;
+      bladeFace = null;
     }
 
     function settle(winner, reason, time) {
@@ -431,7 +438,7 @@
         inPlay ? viewPosition(court.position.toArray()) : null;
       const bounceAge = state.bounce ? state.clock - state.bounce.time : Infinity;
       return {phase: state.phase, ball, trail: inPlay ? trail : [],
-        racket: bladeOutline(pose.position, pose.rotation), opponent: bladeOutline(otherPose.position, otherPose.rotation),
+        racket: bladeOutline(pose.position, bladeFace === null ? pose.rotation : bladeFace > 0 ? IDENTITY : [0, 1, 0, 0]), opponent: bladeOutline(otherPose.position, otherPose.rotation),
         impact: visualImpact && inPlay && state.clock - visualImpact.time < 205
           ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
         bounce: bounceAge < 190 ? {position: state.bounce.position, progress: bounceAge / 190} : null,
