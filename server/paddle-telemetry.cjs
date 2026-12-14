@@ -42,7 +42,8 @@ function makeServer({dir,origin,maxBytes=512*1024*1024,now=Date.now}){
  const server=http.createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
   if(req.url!==endpoint)return reply(res,404,'not_found');
   if(req.method!=='POST'){res.setHeader('Allow','POST');return reply(res,405,'method');}
-  if(req.headers.origin!==origin)return reply(res,403,'origin');
+  const requestOrigin = req.headers.origin;
+  if (requestOrigin !== undefined && requestOrigin !== origin) return reply(res, 403, 'origin');
   if(req.headers['content-type']?.split(';')[0]?.trim()!=='application/json')return reply(res,415,'json_required');
   const encoding=req.headers['content-encoding']??'identity';
   if(!['identity','gzip'].includes(encoding))return reply(res,415,'encoding');

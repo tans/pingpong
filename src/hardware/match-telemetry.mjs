@@ -1,7 +1,7 @@
 import createPaddleUploader from './telemetry-uploader.js';
 
-// Isolated playtest instrumentation: no samples, storage or requests until an
-// operator enables the same-origin private deployment and this player clicks.
+// Collection starts when the deployment supplies a same-origin endpoint and
+// the player clicks the upload button.
 let recorder=null, lastFrame=-Infinity, lastState='', queued=false, pendingFrame=null;
 const unit=v=>Math.min(1,Math.max(0,v));
 const vector=v=>v&&[v.x,v.y,v.z??0].every(Number.isFinite)?[v.x,v.y,v.z??0]:undefined;
@@ -10,7 +10,7 @@ export const matchTelemetry={
  mount(view,footer){
   const config=document.querySelector('meta[name="paddle-telemetry"]');
   const endpoint=config?.dataset?.endpoint;
-  // Use only a local, absolute-path route supplied by the private reverse proxy.
+  // The reverse proxy supplies an absolute path on the current origin.
   // Refuse protocol-relative, traversal and mistaken external endpoints.
   if(recorder||!footer||config?.content!=='enabled'||typeof endpoint!=='string'||
     !/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]+$/.test(endpoint)||

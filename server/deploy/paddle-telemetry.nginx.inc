@@ -5,12 +5,26 @@ location = /paddle-log {
 location ^~ /paddle-log/ {
     alias /www/sites/pingpong.minapp.xin/current/;
     index index.html;
-    auth_basic "Pingpong Paddle Log";
-    auth_basic_user_file /usr/local/openresty/nginx/conf/conf.d/pingpong-paddle-telemetry.htpasswd;
     access_log off;
 
     sub_filter '<meta name="paddle-telemetry" content="disabled">'
         '<meta name="paddle-telemetry" content="enabled" data-endpoint="/paddle-log/api/paddle-telemetry/v1/batches">';
+
+    location = /paddle-log/estella-first-person {
+        return 302 /paddle-log/estella-first-person/;
+    }
+
+    location ^~ /paddle-log/estella-first-person/ {
+        alias /www/sites/pingpong.minapp.xin/estella-current/estella-first-person/;
+    }
+
+    location = /paddle-log/estella-projection {
+        return 302 /paddle-log/estella-projection/;
+    }
+
+    location ^~ /paddle-log/estella-projection/ {
+        alias /www/sites/pingpong.minapp.xin/estella-current/estella-projection/;
+    }
 
     location = /paddle-log/api/paddle-telemetry/v1/batches {
         limit_req zone=pingpong_paddle_log burst=12 nodelay;
