@@ -1,8 +1,5 @@
 name: Estella Web Preview
 on:
-  push:
-    branches: [feat/estella-projection]
-    paths: [estella-projection/**, .github/workflows/estella-preview.yml]
   workflow_dispatch:
 permissions:
   contents: read
