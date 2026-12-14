@@ -1,0 +1,53 @@
+(function(root,factory){
+ if(typeof module!=='undefined'&&module.exports)module.exports=factory;
+ else root.createPaddleUploader=factory;
+})(globalThis,function({view,fetchImpl=globalThis.fetch.bind(globalThis),clock=()=>performance.now(),
+ newId=()=>crypto.randomUUID(),schedule=setInterval,cancel=clearInterval,status=()=>{}}){
+ const endpoint='/api/paddle-telemetry/v1/batches', cap=1125, queueCap=6;
+ let timer=null, session=null, started=0, seq=0, rows=[], queue=[], pending=false, active=false,dropped=0;
+ const vector=o=>o&&[o.x,o.y,o.z].every(Number.isFinite)?[o.x,o.y,o.z]:null;
+ const message=s=>status(s+(dropped?' · 丢弃 '+dropped+' 帧':''));
+ function stage(){
+  if(!rows.length)return;
+  while(queue.length>=queueCap){const i=pending?1:0;dropped+=queue[i].rows.length;queue.splice(i,1);}
+  queue.push({v:1,session,seq:seq++,view,rows});rows=[];
+ }
+ async function flush(){
+  stage();
+  if(pending||!queue.length)return;
+  pending=true;let delivered=false;const batch=queue[0];
+  try{
+   const body=JSON.stringify(batch);
+   const r=await fetchImpl(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
+    body,keepalive:body.length<60000,signal:AbortSignal.timeout(4500)});
+   if(r.ok){delivered=true;queue.shift();message(active?'上传中 · 每 5 秒':'已停止上传');}
+   else if(r.status===429||r.status>=500){message('服务器暂不可用，将重试');}
+   else {dropped+=batch.rows.length;queue.shift();message('上传被拒绝 ('+r.status+')');}
+  }catch{message('网络未通，将重试');}
+  finally{
+   pending=false;
+   if(!active){
+    if(delivered&&queue.length){void flush();return;}
+    if(queue.length){for(const batch of queue)dropped+=batch.rows.length;queue=[];message('已停止 · 未送达数据已丢弃');}
+   }
+  }
+ }
+ return {
+  get active(){return active;},
+  start(){if(active||pending)return false;session=newId();seq=0;started=clock();dropped=0;rows=[];queue=[];active=true;
+   timer=schedule(()=>void flush(),5000);message('上传中 · 每 5 秒');return true;},
+  stop(){if(!active)return;active=false;cancel(timer);timer=null;void flush();},
+  push(motion,time,position,power){
+   if(!active||!motion)return;
+   const a=vector(motion.accelerationG),g=vector(motion.angularVelocityDps),e=vector(motion.eulerDeg);
+   if(!a||!g||!Number.isFinite(time))return;
+   const last=rows.at(-1)?.t||0,t=Math.max(last,Math.round(time-started));
+   if(t>86400000){this.stop();return;}
+   if(rows.length>=cap){dropped++;return;}
+   const r={t,a,g};if(e)r.e=e;
+   if(Array.isArray(position)&&position.length===3&&position.every(Number.isFinite))r.p=position;
+   if(Number.isFinite(power))r.s=Math.max(0,Math.min(1,power));
+   rows.push(r);
+  }
+ };
+});

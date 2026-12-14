@@ -7,7 +7,8 @@
     "analyze:paddle": "node scripts/analyze-paddle.cjs",
     "build:tools": "tailwindcss -i src/tools/ui.source.css -o src/tools/ui.css --minify",
     "test": "node --test",
-    "build:physics": "node scripts/build-physics.cjs"
+    "build:physics": "node scripts/build-physics.cjs",
+    "start:telemetry": "node server/paddle-telemetry.cjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
