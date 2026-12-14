@@ -32,7 +32,7 @@ addStartupSystem(defineSystem([Commands()],cmd=>{
    .insert(RallyBody,{role:kind}).insert(RigidBody2D,{bodyType:BodyType.Static})
    .insert(BoxCollider2D,{halfExtents:{x:w/200,y:h/200},radius:0,friction:0,restitution:rest});
  }
- mountHud();mountControls({start:()=>rally.start(simulationMs),stop:()=>rally.stop(),swing:(_event:number,_arrival:number,power:number)=>rally.swing(simulationMs,simulationMs,power)});mountArt(rally);
+ mountHud();mountControls({start:()=>rally.start(simulationMs),stop:()=>rally.stop(),cue:()=>rally.cue(simulationMs),confirm:(token:number|null,power:number)=>rally.confirm(token,power),swing:(_event:number,_arrival:number,power:number)=>rally.swing(simulationMs,simulationMs,power)});mountArt(rally);
 }));
 const tick=defineSystem([Commands(),Res(Physics2D),Res(Physics2DEvents),Res(Time),Query(RallyBody,Transform)],(cmd,physics,events,time,rows)=>{
  simulationMs=time.fixedTick*time.fixedDelta*1000;

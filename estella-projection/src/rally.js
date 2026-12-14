@@ -24,10 +24,11 @@ export function serveVelocity(ball,target,duration,landingFraction){
 export function makeRally(driver){
  const trace=[];
  const record=(entry)=>{trace.push({t, ...entry});if(trace.length>36)trace.shift()};
+ let serveToken=0;
  let state='idle',t=0,at=0,due=0,queued=null,ball=null,points=0,npcPoints=0,hit=0,serial=0,npcReturns=0;
  let swingAt=-Infinity,pressure=0,strength=0,npcSuper=false,playerSuper=false,counter=false,winning=false,landings=0,floors=0,bounce=null,strike=null;
  function ready(){
-  driver.park();state='ready';at=t;due=t+350;ball={x:COURT.start,y:250};
+  serveToken++;driver.park();state='ready';at=t;due=t+350;ball={x:COURT.start,y:250};
   queued=null;playerSuper=npcSuper=counter=winning=false;bounce=strike=null;
  }
  function fly(next,target,ms,fraction){
@@ -43,7 +44,7 @@ export function makeRally(driver){
  }
  function drop(won,why='contact'){
   record({phase:state,event:'drop',why,ball,landings,won});
-  queued=null;state=won?'point':'lost';at=t;floors=0;pressure=0;
+  serveToken++;queued=null;state=won?'point':'lost';at=t;floors=0;pressure=0;
   if(won)points++;else npcPoints++;
  }
  function playSwing(){
@@ -58,7 +59,15 @@ export function makeRally(driver){
  }
  return {
   start(now){t=now;points=npcPoints=hit=serial=npcReturns=pressure=0;swingAt=-Infinity;ready()},
-  stop(){driver.park();state='idle';ball=null;queued=null;bounce=strike=null},
+  stop(){serveToken++;driver.park();state='idle';ball=null;queued=null;bounce=strike=null},
+  cue(now){
+   if(state==='idle'||state==='point'||state==='lost')return null;
+   swingAt=now;return serveToken;
+  },
+  confirm(token,power=.5){
+   if(token!==serveToken||state==='idle'||state==='point'||state==='lost')return;
+   queued=Math.max(queued??0,Number.isFinite(power)?clamp(power):.5);
+  },
   swing(_t,now,power=.5){
    if(state==='idle')return;swingAt=now;
    if(state==='point'||state==='lost')return;

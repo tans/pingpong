@@ -1,15 +1,37 @@
-import {parseWit,swingDetector,strongest} from './input.js';
+import {createSwingStates} from './swing-states.js';
+import {parseWit,strongest} from './input.js';
 export function mountControls(G){
 const $=id=>document.getElementById(id), connect=$('connect'),demo=$('demo'), status=$('status');
 let input='none', device=null, stream=null, feed=null, timer=null, connecting=false, seenMotion=false;
-const swing=swingDetector((t,strength)=>{if(input==='ble')G.swing(t,performance.now(),strength)});
+const history=[];
+const detectorNames={idle:'静止',onset:'起手',accelerating:'加速',tracking:'观察中',peak:'力度确认',recovering:'回落'};
+let swingClock=null;
+const swing=createSwingStates({
+ onCue:t=>{
+  clearTimeout(swingClock);swingClock=setTimeout(()=>swing.advance(t+120),120);
+  return input==='ble'?G.cue():null;
+ },
+ onCommit:(_t,strength,token)=>{
+  clearTimeout(swingClock);swingClock=null;
+  if(input==='ble'&&token!==null)G.confirm(token,strength);
+ },
+ onState:event=>{
+  history.push(event);if(history.length>480)history.shift();
+  const readout=$('swing-readout');
+  if(readout)readout.textContent=detectorNames[event.state]+(event.power===undefined?'':' · 力度 '+Math.round(event.power*100)+'%');
+ },
+});
+$('swing-export')?.addEventListener('click',()=>{
+ const out=new Blob([JSON.stringify({schema:1,units:{t:'ms at browser receipt',gyro:'degrees/sec',force:'g magnitude deviation'},events:history},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(out),a=document.createElement('a');a.href=url;a.download='pingpong-swing-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
 const setStatus=s=>{if(status.textContent!==s)status.textContent=s};
 const uuid=x=>'0000'+x+'-0000-1000-8000-00805f9a34fb', serviceId=uuid('ffe5');
 function close(message){
  const d=device;device=null;clearTimeout(timer);timer=null;
  if(stream&&feed)stream.removeEventListener('characteristicvaluechanged',feed);
  stream=feed=null;if(d){d.removeEventListener('gattserverdisconnected',gone);if(d.gatt.connected)d.gatt.disconnect()}
- input='none';swing.reset();G.stop();connect.textContent='连接球拍';connect.disabled=false;demo.disabled=false;setStatus(message);
+ input='none';clearTimeout(swingClock);swingClock=null;swing.reset();G.stop();connect.textContent='连接球拍';connect.disabled=false;demo.disabled=false;setStatus(message);
 }
 function gone(){close('球拍已断开。点「连接球拍」重连。')}
 if(!navigator.bluetooth){connect.disabled=true;setStatus('这个浏览器不能连球拍。请用 Mac 或 Windows 的 Chrome；可先空格试玩。')}
@@ -20,7 +42,7 @@ else connect.addEventListener('click',async()=>{
  setStatus('请选择列表里的 WT901BLE 或 WT9011DCL。');
  try{
   const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'WT901'},{services:[serviceId]}],optionalServices:[serviceId]});
-  device=d;input='none';G.stop();swing.reset();seenMotion=false;
+  device=d;input='none';G.stop();swing.reset();history.length=0;seenMotion=false;
   d.addEventListener('gattserverdisconnected',gone);
   setStatus('正在连接 '+(d.name||'WT 球拍')+'…');
   const g=await d.gatt.connect(), service=await g.getPrimaryService(serviceId);
