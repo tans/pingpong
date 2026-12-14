@@ -107,9 +107,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.27,
-              "g": 0.33,
-              "b": 0.33,
+              "r": 0.74,
+              "g": 0.74,
+              "b": 0.74,
               "a": 1
             },
             "lit": false,
@@ -188,9 +188,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.22,
-              "g": 0.22,
-              "b": 0.22,
+              "r": 0.2,
+              "g": 0.2,
+              "b": 0.2,
               "a": 1
             },
             "lit": false,
@@ -269,9 +269,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.81,
-              "g": 0.81,
-              "b": 0.81,
+              "r": 0.94,
+              "g": 0.94,
+              "b": 0.94,
               "a": 1
             },
             "lit": false,
@@ -307,9 +307,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.88,
-              "g": 0.88,
-              "b": 0.88,
+              "r": 0.17,
+              "g": 0.17,
+              "b": 0.17,
               "a": 1
             },
             "lit": false,
@@ -345,9 +345,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.88,
-              "g": 0.88,
-              "b": 0.88,
+              "r": 0.17,
+              "g": 0.17,
+              "b": 0.17,
               "a": 1
             },
             "lit": false,
@@ -459,9 +459,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.88,
-              "g": 0.88,
-              "b": 0.88,
+              "r": 0.17,
+              "g": 0.17,
+              "b": 0.17,
               "a": 1
             },
             "lit": false,
@@ -497,9 +497,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.88,
-              "g": 0.88,
-              "b": 0.88,
+              "r": 0.17,
+              "g": 0.17,
+              "b": 0.17,
               "a": 1
             },
             "lit": false,
@@ -611,9 +611,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.82,
-              "g": 0.82,
-              "b": 0.82,
+              "r": 0.34,
+              "g": 0.34,
+              "b": 0.34,
               "a": 1
             },
             "lit": false,
@@ -625,7 +625,7 @@
     },
     {
       "id": 16,
-      "name": "Back wall",
+      "name": "Paper wall",
       "parent": null,
       "children": [],
       "components": [
@@ -634,12 +634,12 @@
           "data": {
             "position": {
               "x": 0,
-              "y": 22,
+              "y": 31,
               "z": -320
             },
             "scale": {
               "x": 7,
-              "y": 2,
+              "y": 2.14,
               "z": 0.04
             }
           }
@@ -649,9 +649,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.92,
-              "g": 0.92,
-              "b": 0.92,
+              "r": 0.98,
+              "g": 0.98,
+              "b": 0.98,
               "a": 1
             },
             "lit": false,
@@ -736,9 +736,9 @@
           "data": {
             "mesh": "builtin:sphere",
             "color": {
-              "r": 0.55,
-              "g": 0.18,
-              "b": 0.17,
+              "r": 0.15,
+              "g": 0.15,
+              "b": 0.15,
               "a": 1
             },
             "lit": false,
@@ -823,9 +823,9 @@
           "data": {
             "mesh": "builtin:sphere",
             "color": {
-              "r": 0.23,
-              "g": 0.23,
-              "b": 0.23,
+              "r": 0.29,
+              "g": 0.29,
+              "b": 0.29,
               "a": 1
             },
             "lit": false,
@@ -870,6 +870,1222 @@
               "r": 1,
               "g": 0.66,
               "b": 0.025,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 22,
+      "name": "Wall seam",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -44,
+              "z": -316
+            },
+            "scale": {
+              "x": 7,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.66,
+              "g": 0.66,
+              "b": 0.66,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 23,
+      "name": "Wainscot base",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -72,
+              "z": -316
+            },
+            "scale": {
+              "x": 7,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.56,
+              "g": 0.56,
+              "b": 0.56,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 24,
+      "name": "Overhead seam",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 106,
+              "z": -316
+            },
+            "scale": {
+              "x": 7,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.66,
+              "g": 0.66,
+              "b": 0.66,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 25,
+      "name": "Window paper",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 59,
+              "z": -316
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.92,
+              "g": 0.92,
+              "b": 0.92,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 26,
+      "name": "Window mullion",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -186,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.01,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 27,
+      "name": "Window mullion",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.01,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 28,
+      "name": "Window mullion",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -94,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.01,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 29,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 36,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 30,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 31,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 82,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 32,
+      "name": "Window sill",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 34,
+              "z": -314
+            },
+            "scale": {
+              "x": 0.99,
+              "y": 0.012,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.43,
+              "g": 0.43,
+              "b": 0.43,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 33,
+      "name": "Window paper",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 140,
+              "y": 59,
+              "z": -316
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.92,
+              "g": 0.92,
+              "b": 0.92,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 34,
+      "name": "Window mullion",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 94,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.01,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 35,
+      "name": "Window mullion",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 140,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.01,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 36,
+      "name": "Window mullion",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 186,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.01,
+              "y": 0.46,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 37,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 140,
+              "y": 36,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 38,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 140,
+              "y": 59,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 39,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 140,
+              "y": 82,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 40,
+      "name": "Window sill",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 140,
+              "y": 34,
+              "z": -314
+            },
+            "scale": {
+              "x": 0.99,
+              "y": 0.012,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.43,
+              "g": 0.43,
+              "b": 0.43,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 41,
+      "name": "Wall upright",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -242,
+              "y": -6,
+              "z": -316
+            },
+            "scale": {
+              "x": 0.0075,
+              "y": 0.73,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.76,
+              "g": 0.76,
+              "b": 0.76,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 42,
+      "name": "Wall upright",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -80,
+              "y": -6,
+              "z": -316
+            },
+            "scale": {
+              "x": 0.0075,
+              "y": 0.73,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.76,
+              "g": 0.76,
+              "b": 0.76,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 43,
+      "name": "Wall upright",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 80,
+              "y": -6,
+              "z": -316
+            },
+            "scale": {
+              "x": 0.0075,
+              "y": 0.73,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.76,
+              "g": 0.76,
+              "b": 0.76,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 44,
+      "name": "Wall upright",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 242,
+              "y": -6,
+              "z": -316
+            },
+            "scale": {
+              "x": 0.0075,
+              "y": 0.73,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.76,
+              "g": 0.76,
+              "b": 0.76,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 45,
+      "name": "Floor court boundary",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -70,
+              "y": -75.88,
+              "z": -170
+            },
+            "scale": {
+              "x": 0.0075,
+              "y": 0.0016,
+              "z": 0.95
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.62,
+              "g": 0.62,
+              "b": 0.62,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 46,
+      "name": "Floor court boundary",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 70,
+              "y": -75.88,
+              "z": -170
+            },
+            "scale": {
+              "x": 0.0075,
+              "y": 0.0016,
+              "z": 0.95
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.62,
+              "g": 0.62,
+              "b": 0.62,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 47,
+      "name": "Table ink edge",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -76.25,
+              "y": -1.1,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.006,
+              "y": 0.022000000000000002,
+              "z": 2.74
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.22,
+              "g": 0.22,
+              "b": 0.22,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 48,
+      "name": "Table ink edge",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 76.25,
+              "y": -1.1,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.006,
+              "y": 0.022000000000000002,
+              "z": 2.74
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.22,
+              "g": 0.22,
+              "b": 0.22,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 49,
+      "name": "Table end edge",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -1.1,
+              "z": -137
+            },
+            "scale": {
+              "x": 1.525,
+              "y": 0.022000000000000002,
+              "z": 0.006500000000000001
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.22,
+              "g": 0.22,
+              "b": 0.22,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 50,
+      "name": "Table end edge",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -1.1,
+              "z": 137
+            },
+            "scale": {
+              "x": 1.525,
+              "y": 0.022000000000000002,
+              "z": 0.006500000000000001
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.22,
+              "g": 0.22,
+              "b": 0.22,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 51,
+      "name": "Net paper tape",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 14.8,
+              "z": 0
+            },
+            "scale": {
+              "x": 1.83,
+              "y": 0.009000000000000001,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.94,
+              "g": 0.94,
+              "b": 0.94,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 52,
+      "name": "Net post",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -91.5,
+              "y": 7.625,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.013999999999999999,
+              "y": 0.1525,
+              "z": 0.013999999999999999
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.18,
+              "g": 0.18,
+              "b": 0.18,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 53,
+      "name": "Net post",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 91.5,
+              "y": 7.625,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.013999999999999999,
+              "y": 0.1525,
+              "z": 0.013999999999999999
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.18,
+              "g": 0.18,
+              "b": 0.18,
               "a": 1
             },
             "lit": false,

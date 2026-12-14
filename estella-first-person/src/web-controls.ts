@@ -15,18 +15,26 @@ export function mountFirstPerson(api:any){
  if(root)return;
  root=document.createElement('div');root.id='match-ui';
  root.innerHTML=`<style>
-#match-ui{position:fixed;inset:0;pointer-events:none;z-index:10;font:600 16px system-ui;color:#252525}
-#match-ui header{position:absolute;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;gap:1em}
-#match-ui #scoreline{padding:.35em .6em;background:#fafafa;border:1px solid #252525}
-#match-ui #game-result{position:absolute;top:21%;left:8%;right:8%;text-align:center;font-size:clamp(23px,5vw,56px);font-weight:800}
-#match-ui footer{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:center;gap:.5em;flex-wrap:wrap}
-#match-ui button{pointer-events:auto;background:#fff;border:1px solid #252525;padding:.45em .7em;color:#151515;border-radius:3px;font:inherit}
-#match-ui #rate-readout{position:absolute;top:54px;right:18px;padding:.25em .45em;background:#fafafaeb;border:1px solid #252525;font:600 11px system-ui}
-#match-ui button:disabled{opacity:.45}
-#match-ui #paddle-status{flex-basis:100%;text-align:center;font-size:12px;margin:0}
+#match-ui{position:fixed;inset:0;pointer-events:none;z-index:10;color:#181818;font:600 15px system-ui,sans-serif;--paper:#fafafa;--ink:#181818;--line:#d5d5d5}
+#match-ui header{position:absolute;top:max(18px,env(safe-area-inset-top));left:clamp(14px,4vw,54px);right:clamp(14px,4vw,54px);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#match-ui .match-brand{display:grid;gap:2px;color:var(--ink);border-left:4px solid var(--ink);padding:2px 0 2px 11px;text-shadow:0 1px var(--paper)}
+#match-ui .match-brand b{font-size:clamp(18px,3vw,31px);font-weight:900;font-style:italic;letter-spacing:-.065em;line-height:1}
+#match-ui .match-brand small{font-size:10px;font-weight:750;letter-spacing:.13em}
+#match-ui .match-meter{display:grid;justify-items:end;gap:6px}
+#match-ui #scoreline{white-space:nowrap;padding:.48em .8em;background:var(--paper);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font-size:clamp(13px,2.1vw,23px);font-weight:900;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+#match-ui #game-result{position:absolute;top:21%;left:8%;right:8%;text-align:center;font-size:clamp(23px,5vw,56px);font-weight:900;letter-spacing:.04em;text-shadow:2px 2px var(--paper),-1px -1px var(--paper)}
+#match-ui footer{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+#match-ui button{pointer-events:auto;background:var(--paper);border:1px solid var(--ink);padding:.55em .85em;color:var(--ink);border-radius:2px;font:inherit;cursor:pointer}
+#match-ui #start-match{background:var(--ink);color:white;font-weight:800;box-shadow:2px 2px 0 var(--paper),3px 3px 0 var(--ink)}
+#match-ui button:not(:disabled):hover{outline:1px solid var(--ink);outline-offset:2px}
+#match-ui button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#match-ui #rate-readout{max-width:min(54vw,320px);text-align:right;padding:.18em .42em;background:var(--paper);border:1px solid var(--line);font:650 11px system-ui;font-variant-numeric:tabular-nums}
+#match-ui button:disabled{opacity:.45;cursor:default}
+#match-ui #paddle-status{flex-basis:100%;text-align:center;font-size:12px;margin:2px 0 0;text-shadow:0 1px var(--paper)}
+@media(max-width:540px){#match-ui header{gap:8px}#match-ui footer{gap:7px}#match-ui button{font-size:13px}#match-ui #rate-readout{font-size:10px}}
 canvas{touch-action:none}
-</style><header><span>PINGPONG · 第一视角</span><span id="scoreline">你 0 : 0 SMILE</span></header>
-<div id="rate-readout">实收 — Hz · 未连接</div><div id="game-result"></div><footer><button id="start-match">开始对打</button><button id="connect-paddle">连接蓝牙球拍</button><button id="center-paddle" hidden>校正拍面</button><p id="paddle-status" role="status">鼠标、触屏或方向键移动球拍；先到 11 分获胜。</p></footer>`;
+</style><header><div class="match-brand"><b>PINGPONG</b><small>第一视角 · 11 分制</small></div><div class="match-meter"><span id="scoreline">你 0 : 0 SMILE</span><div id="rate-readout">实收 — Hz · 未连接</div></div></header>
+<div id="game-result"></div><footer><button id="start-match">开始对打</button><button id="connect-paddle">连接蓝牙球拍</button><button id="center-paddle" hidden>校正拍面</button><p id="paddle-status" role="status">鼠标、触屏或方向键移动球拍；先到 11 分获胜。</p></footer>`;
  document.body.append(root);
  matchTelemetry.mount('first-person',root.querySelector('footer'));
  const start=field('start-match') as HTMLButtonElement, connect=field('connect-paddle') as HTMLButtonElement, center=field('center-paddle') as HTMLButtonElement;
