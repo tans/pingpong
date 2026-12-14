@@ -92,3 +92,5 @@ jobs:
           name: pingpong-estella-web
           path: estella-web/
           if-no-files-found: error
+
+# Trigger the warm-cache export verification without changing game source.
