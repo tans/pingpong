@@ -42,16 +42,27 @@
   play.addEventListener('click', startMatch);
   const trace = PingpongLiveTrace({source:'browser',build:'h5-nine-axis-trace-20261212.1',clock:()=>performance.now(),storage:{
     get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)}});
-  const cloudToggle=document.querySelector('#cloud-trace-toggle'),cloudStatus=document.querySelector('#cloud-trace-status');
-  const cloudEnabled=document.querySelector('meta[name="paddle-telemetry"]')?.content==='enabled';
-  const uploader=cloudToggle&&cloudEnabled&&window.createPaddleUploader({view:'classic',status:s=>{
-    cloudStatus.textContent=s;cloudToggle.textContent=uploader.active?'停止上传':'上传球拍数据';
-  }});
-  if(uploader&&!native){
-   cloudToggle.hidden=false;
-   cloudToggle.onclick=()=>{if(uploader.active)uploader.stop();else uploader.start();};
+  const cloudToggle = document.querySelector('#cloud-trace-toggle');
+  const cloudStatus = document.querySelector('#cloud-trace-status');
+  const cloudConfig = document.querySelector('meta[name="paddle-telemetry"]');
+  const uploader = !native && cloudToggle && cloudConfig?.content === 'enabled'
+    ? window.createPaddleUploader({
+      view: 'classic',
+      endpoint: cloudConfig.dataset.endpoint || undefined,
+      status(message) {
+        cloudStatus.textContent = message;
+        cloudToggle.textContent = uploader.active ? '停止上传' : '上传球拍数据';
+      }
+    })
+    : null;
+  if (uploader) {
+    cloudToggle.hidden = false;
+    cloudToggle.onclick = () => {
+      if (uploader.active) uploader.stop();
+      else uploader.start();
+    };
+    window.addEventListener('pagehide', () => uploader.stop());
   }
-  window.addEventListener('pagehide',()=>uploader?.stop());
   const traceToggle=document.querySelector('#trace-toggle'), traceExport=document.querySelector('#trace-export');
   traceToggle.onclick=()=>{
     if(trace.active) trace.stop();

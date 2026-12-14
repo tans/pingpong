@@ -1,13 +1,14 @@
 (function(root,factory){
  if(typeof module!=='undefined'&&module.exports)module.exports=factory;
  else root.createPaddleUploader=factory;
-})(globalThis,function({view,fetchImpl=globalThis.fetch.bind(globalThis),clock=()=>performance.now(),
+})(globalThis,function({view,endpoint='/api/paddle-telemetry/v1/batches',
+ fetchImpl=globalThis.fetch.bind(globalThis),clock=()=>performance.now(),
  newId=()=>crypto.randomUUID(),schedule=setInterval,cancel=clearInterval,status=()=>{},
  compress=async blob=>{
   if(typeof CompressionStream!=='function')return null;
   return new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
  }}){
- const endpoint='/api/paddle-telemetry/v1/batches', cap=1125, queueCap=6;
+ const cap=1125, queueCap=6;
  let timer=null, session=null, started=0, seq=0, rows=[], queue=[], pending=false, active=false,dropped=0;
  const vector=o=>o&&[o.x,o.y,o.z].every(Number.isFinite)?[o.x,o.y,o.z]:null;
  const message=s=>status(s+(dropped?' · 丢弃 '+dropped+' 帧':''));

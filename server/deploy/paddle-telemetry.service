@@ -1,0 +1,22 @@
+[Unit]
+Description=Pingpong paddle telemetry receiver
+After=network.target
+
+[Service]
+User=pingpong-telemetry
+Group=pingpong-telemetry
+WorkingDirectory=/data/pingpong-telemetry
+Environment=TELEMETRY_ORIGIN=https://pingpong.minapp.xin
+Environment=TELEMETRY_PORT=17888
+Environment=TELEMETRY_DIR=/data/pingpong-telemetry/batches
+ExecStart=/usr/bin/node /data/pingpong-telemetry/current/server/paddle-telemetry.cjs
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/data/pingpong-telemetry/batches
+
+[Install]
+WantedBy=multi-user.target
