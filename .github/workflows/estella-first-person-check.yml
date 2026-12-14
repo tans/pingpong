@@ -32,6 +32,7 @@ jobs:
       - name: Verify checked-in court can be regenerated
         working-directory: estella-first-person
         run: |
+          node --test tests/rules.test.mjs
           node generate-scene.mjs
           git diff --exit-code -- assets/scenes/main.esscene
       - name: Build Estella WebAssembly and SDK
@@ -44,21 +45,23 @@ jobs:
       - name: Export the first-person diagnostic court
         working-directory: upstream-estella
         run: |
-          node pipeline/bin/estella.mjs export ../estella-first-person --platform web --wasm build/wasm/web --out ../estella-court
-          cp LICENSE ../estella-court/ESTELLA-LICENSE
-          if test -f NOTICE; then cp NOTICE ../estella-court/ESTELLA-NOTICE; fi
+          node pipeline/bin/estella.mjs export ../estella-first-person/diagnostic --platform web --wasm build/wasm/web --out ../estella-court
+          node pipeline/bin/estella.mjs export ../estella-first-person --platform web --wasm build/wasm/web --out ../estella-first-person-web
+          cp LICENSE ../estella-first-person-web/ESTELLA-LICENSE
+          if test -f NOTICE; then cp NOTICE ../estella-first-person-web/ESTELLA-NOTICE; fi
       - name: Test the exported web game in Chromium
         working-directory: upstream-estella
         run: |
           pnpm exec playwright install --with-deps chromium
           cp ../estella-first-person/tests/smoke.mjs ./pingpong-smoke.mjs
           node pingpong-smoke.mjs ../estella-court ../estella-court-smoke.png
+          node pingpong-smoke.mjs ../estella-first-person-web ../estella-first-person-smoke.png --match
       - uses: actions/upload-artifact@v4
         with:
-          name: pingpong-estella-court
-          path: estella-court/
+          name: pingpong-estella-first-person-web
+          path: estella-first-person-web/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: estella-court-smoke
-          path: estella-court-smoke.png
+          path: '*-smoke.png'

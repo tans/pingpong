@@ -64,7 +64,7 @@ canvas{touch-action:none}
 }
 export function updateFirstPerson(v:any,reason:string,left:number,manual:boolean,_pointAt:number,hitAt:number){
  if(!root)return;
- root.dataset.phase=v.phase;root.dataset.leg=String(v.leg);
+ root.dataset.phase=v.phase;root.dataset.leg=String(v.leg);root.dataset.receiver=v.receiver;
  put('scoreline','你 '+v.score.player+' : '+v.score.opponent+' SMILE');
  put('game-result',v.phase==='finished'?(v.winner==='player'?'你赢了':'SMILE 获胜'):
    v.phase==='point'?reason:v.phase==='ready'?(Number.isFinite(left)?'准备':'11 分对打'):'');
