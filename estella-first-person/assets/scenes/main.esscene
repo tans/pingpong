@@ -4,7 +4,7 @@
   "entities": [
     {
       "id": 0,
-      "name": "Player camera",
+      "name": "First-person camera",
       "parent": null,
       "children": [],
       "components": [
@@ -13,14 +13,14 @@
           "data": {
             "position": {
               "x": 0,
-              "y": 86,
+              "y": 75,
               "z": 268
             },
             "rotation": {
-              "x": -0.15643447,
+              "x": -0.135,
               "y": 0,
               "z": 0,
-              "w": 0.98768834
+              "w": 0.990845
             }
           }
         },
@@ -52,6 +52,12 @@
               "y": -1.25,
               "z": 0
             }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "table"
           }
         },
         {
@@ -101,9 +107,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.25,
-              "g": 0.29,
-              "b": 0.29,
+              "r": 0.27,
+              "g": 0.33,
+              "b": 0.33,
               "a": 1
             },
             "lit": false,
@@ -127,6 +133,12 @@
               "y": 7.625,
               "z": 0
             }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "net"
           }
         },
         {
@@ -176,9 +188,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.17,
-              "g": 0.17,
-              "b": 0.17,
+              "r": 0.22,
+              "g": 0.22,
+              "b": 0.22,
               "a": 1
             },
             "lit": false,
@@ -202,6 +214,12 @@
               "y": -79,
               "z": 0
             }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "floor"
           }
         },
         {
@@ -251,9 +269,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.79,
-              "g": 0.79,
-              "b": 0.79,
+              "r": 0.81,
+              "g": 0.81,
+              "b": 0.81,
               "a": 1
             },
             "lit": false,
@@ -265,7 +283,7 @@
     },
     {
       "id": 7,
-      "name": "Table drop",
+      "name": "Sideline -1",
       "parent": null,
       "children": [],
       "components": [
@@ -273,34 +291,29 @@
           "type": "Transform",
           "data": {
             "position": {
-              "x": 0,
-              "y": 32,
-              "z": 45
+              "x": -75.05,
+              "y": 0.12,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.012,
+              "y": 0.0024,
+              "z": 2.74
             }
           }
         },
         {
-          "type": "RigidBody3D",
+          "type": "MeshRenderer",
           "data": {
-            "bodyType": 2,
-            "mass": 0.0027,
-            "linearDamping": 0,
-            "angularDamping": 0.11,
-            "continuousCollision": true
-          }
-        },
-        {
-          "type": "SphereCollider3D",
-          "data": {
-            "radius": 2,
-            "restitution": 0.08,
-            "friction": 0.18
-          }
-        },
-        {
-          "type": "CourtProbe",
-          "data": {
-            "surface": "Table"
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.88,
+              "g": 0.88,
+              "b": 0.88,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
           }
         }
       ],
@@ -308,50 +321,7 @@
     },
     {
       "id": 8,
-      "name": "Floor drop",
-      "parent": null,
-      "children": [],
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": {
-              "x": 102,
-              "y": -44,
-              "z": 45
-            }
-          }
-        },
-        {
-          "type": "RigidBody3D",
-          "data": {
-            "bodyType": 2,
-            "mass": 0.0027,
-            "linearDamping": 0,
-            "angularDamping": 0.11,
-            "continuousCollision": true
-          }
-        },
-        {
-          "type": "SphereCollider3D",
-          "data": {
-            "radius": 2,
-            "restitution": 0.08,
-            "friction": 0.18
-          }
-        },
-        {
-          "type": "CourtProbe",
-          "data": {
-            "surface": "Floor"
-          }
-        }
-      ],
-      "visible": true
-    },
-    {
-      "id": 9,
-      "name": "Table drop mesh",
+      "name": "Endline -1",
       "parent": null,
       "children": [],
       "components": [
@@ -360,42 +330,36 @@
           "data": {
             "position": {
               "x": 0,
-              "y": 32,
-              "z": 45
+              "y": 0.12,
+              "z": -136.3
             },
             "scale": {
-              "x": 0.04,
-              "y": 0.04,
-              "z": 0.04
+              "x": 1.525,
+              "y": 0.0024,
+              "z": 0.012
             }
           }
         },
         {
           "type": "MeshRenderer",
           "data": {
-            "mesh": "builtin:sphere",
+            "mesh": "builtin:cube",
             "color": {
-              "r": 1,
-              "g": 0.68,
-              "b": 0.02,
+              "r": 0.88,
+              "g": 0.88,
+              "b": 0.88,
               "a": 1
             },
             "lit": false,
             "opaque": true
-          }
-        },
-        {
-          "type": "CourtProbeMesh",
-          "data": {
-            "surface": "Table"
           }
         }
       ],
       "visible": true
     },
     {
-      "id": 10,
-      "name": "Floor drop mesh",
+      "id": 9,
+      "name": "Leg",
       "parent": null,
       "children": [],
       "components": [
@@ -403,9 +367,487 @@
           "type": "Transform",
           "data": {
             "position": {
-              "x": 102,
-              "y": -44,
-              "z": 45
+              "x": -62,
+              "y": -39,
+              "z": -108
+            },
+            "scale": {
+              "x": 0.05,
+              "y": 0.74,
+              "z": 0.05
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.25,
+              "g": 0.25,
+              "b": 0.25,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 10,
+      "name": "Leg",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -62,
+              "y": -39,
+              "z": 108
+            },
+            "scale": {
+              "x": 0.05,
+              "y": 0.74,
+              "z": 0.05
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.25,
+              "g": 0.25,
+              "b": 0.25,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 11,
+      "name": "Sideline 1",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 75.05,
+              "y": 0.12,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.012,
+              "y": 0.0024,
+              "z": 2.74
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.88,
+              "g": 0.88,
+              "b": 0.88,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 12,
+      "name": "Endline 1",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 0.12,
+              "z": 136.3
+            },
+            "scale": {
+              "x": 1.525,
+              "y": 0.0024,
+              "z": 0.012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.88,
+              "g": 0.88,
+              "b": 0.88,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 13,
+      "name": "Leg",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 62,
+              "y": -39,
+              "z": -108
+            },
+            "scale": {
+              "x": 0.05,
+              "y": 0.74,
+              "z": 0.05
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.25,
+              "g": 0.25,
+              "b": 0.25,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 14,
+      "name": "Leg",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 62,
+              "y": -39,
+              "z": 108
+            },
+            "scale": {
+              "x": 0.05,
+              "y": 0.74,
+              "z": 0.05
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.25,
+              "g": 0.25,
+              "b": 0.25,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 15,
+      "name": "Center line",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 0.12,
+              "z": 0
+            },
+            "scale": {
+              "x": 0.006999999999999999,
+              "y": 0.0024,
+              "z": 2.74
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.82,
+              "g": 0.82,
+              "b": 0.82,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 16,
+      "name": "Back wall",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 22,
+              "z": -320
+            },
+            "scale": {
+              "x": 7,
+              "y": 2,
+              "z": 0.04
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.92,
+              "g": 0.92,
+              "b": 0.92,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 17,
+      "name": "player paddle body",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 23.5,
+              "z": 156
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "player"
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 1
+          }
+        },
+        {
+          "type": "BoxCollider3D",
+          "data": {
+            "halfExtents": {
+              "x": 8.4,
+              "y": 8.8,
+              "z": 0.75
+            },
+            "restitution": 0.6,
+            "friction": 0.55
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 18,
+      "name": "player paddle face",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 23.5,
+              "z": 156
+            },
+            "scale": {
+              "x": 0.168,
+              "y": 0.17600000000000002,
+              "z": 0.015
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "player-mesh"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:sphere",
+            "color": {
+              "r": 0.55,
+              "g": 0.18,
+              "b": 0.17,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 19,
+      "name": "opponent paddle body",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 23.5,
+              "z": -147
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "opponent"
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 1
+          }
+        },
+        {
+          "type": "BoxCollider3D",
+          "data": {
+            "halfExtents": {
+              "x": 8.4,
+              "y": 8.8,
+              "z": 0.75
+            },
+            "restitution": 0.6,
+            "friction": 0.55
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 20,
+      "name": "opponent paddle face",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 23.5,
+              "z": -147
+            },
+            "scale": {
+              "x": 0.168,
+              "y": 0.17600000000000002,
+              "z": 0.015
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "opponent-mesh"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:sphere",
+            "color": {
+              "r": 0.23,
+              "g": 0.23,
+              "b": 0.23,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 21,
+      "name": "Yellow match ball",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -130,
+              "z": 0
             },
             "scale": {
               "x": 0.04,
@@ -415,23 +857,23 @@
           }
         },
         {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "ball-mesh"
+          }
+        },
+        {
           "type": "MeshRenderer",
           "data": {
             "mesh": "builtin:sphere",
             "color": {
               "r": 1,
-              "g": 0.68,
-              "b": 0.02,
+              "g": 0.66,
+              "b": 0.025,
               "a": 1
             },
             "lit": false,
             "opaque": true
-          }
-        },
-        {
-          "type": "CourtProbeMesh",
-          "data": {
-            "surface": "Floor"
           }
         }
       ],

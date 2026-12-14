@@ -1,10 +1,18 @@
 {
   "formatVersion": "1",
   "name": "Pingpong First Person",
-  "description": "Private Estella 3D court validation scene; not a playable replacement.",
+  "description": "First-person 11-point Pingpong game, with an Estella Jolt court.",
   "version": "0.1.0",
   "defaultScene": "assets/scenes/main.esscene",
-  "designResolution": {"width":960,"height":640},
-  "spineVersion":"none",
-  "features":{"rendering":{"colorSpace":"linear","outputTransform":"neutral"}}
+  "designResolution": {
+    "width": 960,
+    "height": 640
+  },
+  "spineVersion": "none",
+  "features": {
+    "rendering": {
+      "colorSpace": "linear",
+      "outputTransform": "neutral"
+    }
+  }
 }

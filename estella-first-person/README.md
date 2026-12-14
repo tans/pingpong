@@ -1,6 +1,6 @@
-# Estella first-person migration: 3D court checkpoint
+## First-person Estella game source
 
-A diagnostic project for the first-person game. It is **not yet** the replacement game. It has the original court dimensions and a real Estella 3D scene (camera, separate mesh and collider entities, two 40 mm balls using continuous collision). Use the Estella editor to open `project.esproject`, or use the pinned v0.132.0 build and the same Web exporter as the projection preview. Run `node generate-scene.mjs` to regenerate the checked-in scene. Runtime checks report table and floor rebound separately.
+The main project wires the 11-point match to the Estella 3D court, with a browser pointer/touch/keyboard adapter and the existing optional WT901 BLE session/calibration. The two-ball drop diagnostic is separated under `diagnostic/`. Export/browser and real hardware are still unverified; no distribution until both web modes are ready.
 
 Targets after court validation:
 
