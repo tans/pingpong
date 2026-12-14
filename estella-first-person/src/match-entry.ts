@@ -1,0 +1,110 @@
+import { addSystemToSchedule, defineSystem, Schedule, Query, Mut, Commands, Res, Transform,
+    RigidBody3D, SphereCollider3D, BodyType, Physics3D, Physics3DEvents } from 'esengine';
+import { ArenaPart, RallySphere } from './components';
+import { court } from './court.mjs';
+import { firstPersonJudge } from './first-person-rules.mjs';
+import { mountFirstPerson, updateFirstPerson } from './web-controls';
+import { serves, replyVelocity, aimPose, npcPose, strokeGate } from './match-motion.mjs';
+
+const judge=firstPersonJudge();
+let startRequested=false, pendingAt=Infinity, launched=-1, generation=0, issued=-1;
+let aim={x:0,y:0,z:0}, rotation:any=null, manual=false, strokeAt=-Infinity, strength=0, misses='';
+let pointAt=-Infinity, lastAudio=-Infinity;
+let ballPosition={x:0,y:25,z:-159}, desiredVelocity=serves[0].velocity, serveIndex=0, lastFixed=0;
+let contactBatch:any[]=[];
+const commands={
+ start(){startRequested=true;},
+ target(x:number,y:number,z=0,matrix:any=null){aim={x,y,z};rotation=matrix;},
+ mode(value:boolean){manual=value;if(!manual)strokeAt=-Infinity;},
+ stroke(t:number,power:number){if(Number.isFinite(t)){strokeAt=t;strength=power;}},
+ cancel(){strokeAt=-Infinity;},
+};
+const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
+function quat(m:any){
+ if(!Array.isArray(m)||m.length!==3)return {x:0,y:0,z:0,w:1};
+ const [a,b,c]=m[0],[d,e,f]=m[1],[g,h,i]=m[2];const tr=a+e+i;
+ let v:number[];
+ if(tr>0){const x=2*Math.sqrt(1+tr);v=[(h-f)/x,(c-g)/x,(d-b)/x,x/4];}
+ else if(a>e&&a>i){const x=2*Math.sqrt(1+a-e-i);v=[x/4,(b+d)/x,(c+g)/x,(h-f)/x];}
+ else if(e>i){const x=2*Math.sqrt(1+e-a-i);v=[(b+d)/x,x/4,(f+h)/x,(c-g)/x];}
+ else{const x=2*Math.sqrt(1+i-a-e);v=[(c+g)/x,(f+h)/x,x/4,(d-b)/x];}
+ const n=Math.hypot(...v);return n>0&&Number.isFinite(n)?{x:v[0]/n,y:v[1]/n,z:v[2]/n,w:v[3]/n}:{x:0,y:0,z:0,w:1};
+}
+addSystemToSchedule(Schedule.Startup,defineSystem([],()=>{if(typeof document!=='undefined')mountFirstPerson(commands);}));
+const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Query(ArenaPart,Mut(Transform)),Query(RallySphere,Transform)],(physics,events,cmd,arena,balls)=>{
+ if(!physics)return;
+ const now=performance.now();const dt=clamp((now-lastFixed)/1000,0,.08);lastFixed=now;
+ if(startRequested){
+  startRequested=false;judge.restart();generation++;launched=-1;issued=-1;
+  pendingAt=now+1200;pointAt=-Infinity;strokeAt=-Infinity;serveIndex=0;misses='';contactBatch=[];
+ }
+ if(now>=pendingAt){
+  const row=serves[serveIndex++%serves.length];
+  if(judge.serve(now)){generation++;ballPosition={...row.position};desiredVelocity=row.velocity;issued=-1;launched=-1;}
+  pendingAt=Infinity;
+ }
+ const view=judge.view();
+ if(view.phase==='flight'&&issued!==generation){
+  cmd.spawn('Match ball').insert(Transform,{position:ballPosition})
+   .insert(RallySphere,{generation})
+   .insert(RigidBody3D,{bodyType:BodyType.Dynamic,mass:court.ballMass,linearDamping:0,angularDamping:.11,continuousCollision:true})
+   .insert(SphereCollider3D,{radius:court.ballRadius,restitution:.05,friction:.18});
+  issued=generation;
+ }
+ const roles=new Map<number,string>();
+ for(const [id,tag,pose] of arena){
+  roles.set(id,tag.kind);
+  if(tag.kind==='player'||tag.kind==='player-mesh'){
+   const swing=manual&&now-strokeAt>=0&&now-strokeAt<=130;
+   const p=aimPose(aim,swing,now-strokeAt);
+   pose.position=tag.kind==='player'&&(view.receiver!=='player'||!view.landed||(manual&&!strokeGate(strokeAt,now)))?{x:p.x,y:-145,z:p.z}:p;pose.rotation=quat(rotation);
+  }else if(tag.kind==='opponent'||tag.kind==='opponent-mesh'){
+   const p=npcPose(pose.position,ballPosition,view.receiver==='opponent'&&view.phase==='flight',dt);
+   pose.position=tag.kind==='opponent'&&(view.receiver!=='opponent'||!view.landed)?{...p,y:-145}:p;
+  }else if(tag.kind==='ball-mesh'){
+   pose.position=view.phase==='ready'?{x:0,y:-130,z:0}:ballPosition;
+  }
+ }
+ function reflect(id:any,side:string,point:any){
+  const v=replyVelocity(side,point,side==='player'?strength:.40,serveIndex);
+  physics!.setLinearVelocity(id,v);
+  lastAudio=now;
+ }
+ function process(result:any){
+  if(result?.kind==='point'){pointAt=now;strokeAt=-Infinity;misses=result.reason;if(!result.finished)pendingAt=now+1200;}
+ }
+ for(const [entity,tag,tr] of balls){
+  if(tag.generation!==generation){cmd.despawn(entity);continue;}
+  if(launched!==generation){
+   if(physics.setLinearVelocity(entity,desiredVelocity))launched=generation;
+   continue;
+  }
+  ballPosition={x:tr.position.x,y:tr.position.y,z:tr.position.z};
+  if(view.phase!=='flight')continue;
+  contactBatch=events.contactEnters.filter(e=>e.entityA===entity||e.entityB===entity);
+  // Resolve court contacts first so a legal bounce and paddle on one step are read in that order.
+  contactBatch.sort((a,b)=>{
+   const kind=(e:any)=>roles.get(e.entityA===entity?e.entityB:e.entityA);
+   return Number(['player','opponent'].includes(kind(a)??''))-Number(['player','opponent'].includes(kind(b)??''));
+  });
+  for(const e of contactBatch){
+   const kind=roles.get(e.entityA===entity?e.entityB:e.entityA);
+   if(kind==='table'||kind==='net'||kind==='floor'){
+    process(judge.contact({kind,at:now,z:e.pointZ,top:kind!=='table'||e.pointY>=-1.1}));
+    if(now-lastAudio>33)lastAudio=now;
+   }else if(kind==='player'||kind==='opponent'){
+    const authorized=kind==='opponent'||!manual||strokeGate(strokeAt,now);
+    const result=judge.contact({kind:'paddle',at:now,side:kind,authorized});
+    if(result?.kind==='return'){
+      reflect(entity,kind,{x:e.pointX,y:e.pointY,z:e.pointZ});misses='';
+      if(kind==='player')strokeAt=-Infinity;
+    }
+   }
+  }
+  if(Math.abs(ballPosition.z)>254||Math.abs(ballPosition.x)>230||ballPosition.y<-96)process(judge.contact({kind:'out',at:now}));
+ }
+ if(typeof document!=='undefined')updateFirstPerson(judge.view(),misses,pendingAt-now,manual,pointAt,lastAudio);
+});
+// Jolt publishes contactEnters per fixed tick. Sample where those events live,
+// not from an RAF that can collapse multiple steps into one.
+addSystemToSchedule(Schedule.FixedUpdate,gameplay);
