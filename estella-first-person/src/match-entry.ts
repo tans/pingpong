@@ -56,19 +56,35 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
  }
  const roles=new Map<number,string>();
  let drawnBall,drawnPaddle;
+ const cosmeticGrips:{kind:string,pose:any}[]=[];
+ const cosmeticFaces=new Map<string,{position:any,rotation:any}>();
  for(const [id,tag,pose] of arena){
-  roles.set(id,tag.kind);
+  if(!tag.kind.endsWith('-grip'))roles.set(id,tag.kind);
   if(tag.kind==='player'||tag.kind==='player-mesh'){
    const swing=manual&&now-strokeAt>=0&&now-strokeAt<=130;
    const p=aimPose(aim,swing,now-strokeAt);
    if(tag.kind==='player-mesh'&&matchTelemetry.active)drawnPaddle=p;
    pose.position=tag.kind==='player'&&(view.receiver!=='player'||!view.landed||(manual&&!strokeGate(strokeAt,now)))?{x:p.x,y:-145,z:p.z}:p;pose.rotation=quat(rotation);
+   if(tag.kind==='player-mesh')cosmeticFaces.set('player-grip',{position:pose.position,rotation:pose.rotation});
   }else if(tag.kind==='opponent'||tag.kind==='opponent-mesh'){
    const p=npcPose(pose.position,ballPosition,view.receiver==='opponent'&&view.phase==='flight',dt);
    pose.position=tag.kind==='opponent'&&(view.receiver!=='opponent'||!view.landed)?{...p,y:-145}:p;
+   if(tag.kind==='opponent-mesh')cosmeticFaces.set('opponent-grip',{position:pose.position,rotation:pose.rotation});
+  }else if(tag.kind==='player-grip'||tag.kind==='opponent-grip'){
+   cosmeticGrips.push({kind:tag.kind,pose});
   }else if(tag.kind==='ball-mesh'){
    pose.position=view.phase==='ready'?{x:0,y:-130,z:0}:ballPosition;
    if(view.phase!=='ready'&&matchTelemetry.active)drawnBall=ballPosition;
+  }
+ }
+ // Attach decorative grips to the visible paddle after the physics poses are set.
+ for(const {kind,pose} of cosmeticGrips){
+  {
+   const face=cosmeticFaces.get(kind);
+   if(!face)continue;
+   const {position}=face;const r=face.rotation??{x:0,y:0,z:0,w:1};const dy=-11.3;
+   pose.position={x:position.x+dy*2*(r.x*r.y-r.z*r.w),y:position.y+dy*(1-2*(r.x*r.x+r.z*r.z)),z:position.z+dy*2*(r.y*r.z+r.x*r.w)};
+   pose.rotation=r;
   }
  }
  if(drawnBall)matchTelemetry.beforePaint({ball:drawnBall,paddle:drawnPaddle,phase:view.phase,leg:view.leg,landed:view.landed});
