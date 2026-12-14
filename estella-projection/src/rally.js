@@ -2,20 +2,21 @@ export const COURT={start:134,catch:805,table:332,net:270,floor:456,radius:10,g:
 const flight=1470, variation=[1,.96,1.07,1.02,1.11,.98], e=Math.sqrt(23/30);
 const clamp=n=>Math.max(0,Math.min(1,n));
 export function serveVelocity(ball,target,duration,landingFraction){
- const t=duration/1000,t1=t*landingFraction,t2=t-t1;
+ const t=duration/1000,t1=t*landingFraction;
  // Aim the launch; only Box2D applies gravity, contacts and rebound after launch.
  // Select an arc that bounces once near the target half and clears the net.
  const netTime=t*(480-ball.x)/(target-ball.x);
  const h=(y,v,s)=>y+v*s+.5*COURT.g*s*s;
  const surface=COURT.table-COURT.radius;
  let best=null;
- for(let s=t1-.11;s<=t1+.115;s+=.005){
-  if(s<=netTime+.025||s>=t-.06)continue;
+ const latest=Math.min(t-.09, t-Math.abs(target>ball.x?target-810:target-150)/Math.abs((target-ball.x)/t));
+ for(let s=Math.max(netTime+.08,t1-.17);s<=latest;s+=.004){
   const v=(surface-ball.y-.5*COURT.g*s*s)/s;
-  const netY=h(ball.y,v,netTime);
+  const margin=Math.max(0,Math.min(.036,netTime*.10));
+  const netY=Math.max(h(ball.y,v,netTime-margin),h(ball.y,v,netTime+margin));
   const end=h(surface,-e*(v+COURT.g*s),t-s);
-  const cost=Math.abs(end-242)+8*Math.max(0,netY-(COURT.net-COURT.radius-7))+
-     6*Math.max(0,end-306)+4*Math.max(0,190-end)+3*Math.max(0,82-h(ball.y,v,Math.max(0,-v/COURT.g)));
+  const cost=Math.abs(end-236)+300*Math.max(0,netY-(COURT.net-COURT.radius-26))+
+     10*Math.max(0,end-300)+3*Math.max(0,176-end)+3*Math.max(0,38-h(ball.y,v,Math.max(0,-v/COURT.g)))+25*Math.abs(s-t1);
   if(!best||cost<best.cost)best={v,cost};
  }
  return {vx:(target-ball.x)/t,vy:best?.v??(surface-ball.y-.5*COURT.g*t1*t1)/t1};

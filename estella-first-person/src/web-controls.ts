@@ -43,13 +43,26 @@ canvas{touch-action:none}
    api.target(keyboard.x,keyboard.y);
  });
  const session=(paddleFactory as any)(storageForPaddle(localStorage));
+ (globalThis as any).PingpongSensor=sensor;
+ const bind=(window as any).bindBrowserPaddle;
+ if(typeof bind==='function')bind(connect,{
+   onManualConnect:bootSound,
+   onStatus:(s:string)=>put('paddle-status',s),
+   onDevice:(device:BluetoothDevice)=>session.select(device.id,device.name??'WT 球拍'),
+   onOffline:(reconnect:boolean)=>{session.offline(reconnect);ble=false;api.mode(false);api.cancel();center.hidden=true;},
+   onFrame:(frame:unknown,now:number,packet:DataView)=>{
+     session.receive(frame,now,packet,(control:any)=>{
+       ble=true;api.mode(true);center.hidden=false;
+       if(control.aim){const [x,y,z]=control.aim.offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
+       if(control.stroke)api.stroke(now-(control.stroke.ageMs??0),control.stroke.power);
+     });
      if(session.panel?.detail)put('paddle-status',session.panel.detail);
    },
  });
 }
 export function updateFirstPerson(v:any,reason:string,left:number,manual:boolean,_pointAt:number,hitAt:number){
  if(!root)return;
- root.dataset.phase=v.phase;root.dataset.leg=String(v.leg);root.dataset.receiver=v.receiver;
+ root.dataset.phase=v.phase;root.dataset.leg=String(v.leg);
  put('scoreline','你 '+v.score.player+' : '+v.score.opponent+' SMILE');
  put('game-result',v.phase==='finished'?(v.winner==='player'?'你赢了':'SMILE 获胜'):
    v.phase==='point'?reason:v.phase==='ready'?(Number.isFinite(left)?'准备':'11 分对打'):'');
