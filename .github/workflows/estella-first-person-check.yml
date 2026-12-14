@@ -1,5 +1,7 @@
 name: Estella First Person Check
 on:
+  push:
+    branches: [qa/estella-forward-lean-20261214]
   workflow_dispatch:
     inputs:
       browser_smoke:
@@ -94,3 +96,24 @@ jobs:
           name: pingpong-estella-first-person-web
           path: estella-first-person-web/
           if-no-files-found: error
+      - name: Export unchanged control with the same engine
+        run: |
+          git fetch --no-tags --depth=1 origin 2ad776a413799293f5af3e72f777c666aa660b39
+          git worktree add --detach ../pingpong-ink-baseline 2ad776a413799293f5af3e72f777c666aa660b39
+          cd upstream-estella
+          node pipeline/bin/estella.mjs export ../../pingpong-ink-baseline/estella-first-person --platform web --wasm build/wasm/web --out ../estella-baseline-web
+          node ../scripts/mark-estella-telemetry.cjs ../estella-baseline-web/index.html
+      - name: Compare browser rendering and match with unchanged control
+        run: |
+          npm install --prefix estella-first-person --no-package-lock --no-save playwright
+          cd estella-first-person
+          npx playwright install --with-deps chromium
+          node tests/ink-compare.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pingpong-ink-court-screenshot
+          path: |
+            ink-*.png
+            ink-results.json
+          if-no-files-found: warn
