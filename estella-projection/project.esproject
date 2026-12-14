@@ -1,0 +1,21 @@
+{
+  "formatVersion": "1",
+  "name": "Pingpong",
+  "tag": "Starter",
+  "description": "Side-view rally powered by Estella",
+  "version": "0.1.0",
+  "defaultScene": "assets/scenes/main.esscene",
+  "designResolution": {
+    "width": 960,
+    "height": 510
+  },
+  "spineVersion": "none",
+  "features": {
+    "rendering": {
+      "colorSpace": "linear"
+    },
+    "physics": {
+      "enabled": true
+    }
+  }
+}
