@@ -1,6 +1,6 @@
 'use strict';
 
-window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion, onFusionMode, onMagnetic, recordMagnetic}) {
+window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion, onFusionMode, onMagnetic, recordMagnetic, rate}) {
   const {createNotificationReader, pollQuaternion, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE, MOTION_TIMEOUT_MS} = PingpongSensor;
   const bluetooth = navigator.bluetooth;
   const key = 'pingpong.paddle-device';
@@ -45,6 +45,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
       if (device.gatt.connected) device.gatt.disconnect();
     }
     const reconnect = retry && wanted && !suspended && !!selected;
+    rate?.reset();
     onOffline(reconnect || suspended);
     if (!reconnect) {
       status('idle', message);
@@ -61,6 +62,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
   async function connect() {
     const session = {device: null, stream: null, watchdog: null, live: false, receive, disconnected};
     connection = session;
+    rate?.reset(true);
     if (!selected) status('connecting', '请选择蓝牙球拍…', true);
     const read = createNotificationReader((motion, time, packet) => {
       if (motion) {
@@ -72,7 +74,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
         }
       }
       onFrame(motion, time, packet);
-    }, onQuaternion, onFusionMode, onMagnetic);
+    }, onQuaternion, onFusionMode, onMagnetic, rate?.register);
 
     function disconnected() {
       close(session, '球拍暂时断开。', true);
@@ -87,7 +89,8 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
       if (connection !== session) return;
       const now = performance.now();
       onNotification?.(event.target.value, now);
-      read(event.target.value, now);
+      const [motionFrames] = read(event.target.value, now);
+      if (motionFrames) rate?.packet(now, motionFrames);
     }
 
     async function readAttitude(service) {
@@ -97,8 +100,13 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
         const properties = writer.properties;
         const write = properties?.write ? writer.writeValueWithResponse || writer.writeValue :
           properties?.writeWithoutResponse ? writer.writeValueWithoutResponse || writer.writeValue : null;
-        if (write) session.stopQuaternion = pollQuaternion(bytes => write.call(writer, bytes), {probeFusion:!!onFusionMode,recordMagnetic});
+        if (write) {
+          const send = bytes => write.call(writer, bytes);
+          if (rate) await rate.prepare(send, () => connection === session);
+          if (connection === session) session.stopQuaternion = pollQuaternion(send, {probeFusion:!!onFusionMode,recordMagnetic});
+        } else if (connection === session) rate?.unavailable();
       } catch (_) {
+        if (connection === session) rate?.unavailable();
         // The normal motion stream also carries an attitude when register reads are unavailable.
       }
     }

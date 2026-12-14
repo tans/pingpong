@@ -2,6 +2,7 @@ import sensor from '../../src/hardware/wt9011dcl.js';
 import paddleFactory from '../../src/hardware/paddle-session.js';
 import '../../src/hardware/browser-ble.js';
 import { storageForPaddle } from './paddle-storage.mjs';
+import { createPaddleRate } from './paddle-rate.mjs';
 
 let root:HTMLDivElement|null=null, sound:AudioContext|null=null, audioAt=-Infinity;
 const pointerStart={x:0,y:0};let keyboard={x:0,y:0};let ble=false;
@@ -18,11 +19,12 @@ export function mountFirstPerson(api:any){
 #match-ui #game-result{position:absolute;top:21%;left:8%;right:8%;text-align:center;font-size:clamp(23px,5vw,56px);font-weight:800}
 #match-ui footer{position:absolute;bottom:12px;left:12px;right:12px;display:flex;justify-content:center;gap:.5em;flex-wrap:wrap}
 #match-ui button{pointer-events:auto;background:#fff;border:1px solid #252525;padding:.45em .7em;color:#151515;border-radius:3px;font:inherit}
+#match-ui #rate-readout{position:absolute;top:54px;right:18px;padding:.25em .45em;background:#fafafaeb;border:1px solid #252525;font:600 11px system-ui}
 #match-ui button:disabled{opacity:.45}
 #match-ui #paddle-status{flex-basis:100%;text-align:center;font-size:12px;margin:0}
 canvas{touch-action:none}
 </style><header><span>PINGPONG · 第一视角</span><span id="scoreline">你 0 : 0 SMILE</span></header>
-<div id="game-result"></div><footer><button id="start-match">开始对打</button><button id="connect-paddle">连接蓝牙球拍</button><button id="center-paddle" hidden>校正拍面</button><p id="paddle-status" role="status">鼠标、触屏或方向键移动球拍；先到 11 分获胜。</p></footer>`;
+<div id="rate-readout">实收 — Hz · 未连接</div><div id="game-result"></div><footer><button id="start-match">开始对打</button><button id="connect-paddle">连接蓝牙球拍</button><button id="center-paddle" hidden>校正拍面</button><p id="paddle-status" role="status">鼠标、触屏或方向键移动球拍；先到 11 分获胜。</p></footer>`;
  document.body.append(root);
  const start=field('start-match') as HTMLButtonElement, connect=field('connect-paddle') as HTMLButtonElement, center=field('center-paddle') as HTMLButtonElement;
  start.addEventListener('click',()=>{bootSound();api.start();start.blur();});
@@ -46,6 +48,7 @@ canvas{touch-action:none}
  (globalThis as any).PingpongSensor=sensor;
  const bind=(window as any).bindBrowserPaddle;
  if(typeof bind==='function')bind(connect,{
+   rate:createPaddleRate((s:string)=>put('rate-readout',s)),
    onManualConnect:bootSound,
    onStatus:(s:string)=>put('paddle-status',s),
    onDevice:(device:BluetoothDevice)=>session.select(device.id,device.name??'WT 球拍'),
