@@ -5,6 +5,11 @@ const fs = require('node:fs');
 const {homedir} = require('node:os');
 const path = require('node:path');
 const pages = Object.freeze({
+  "/paddle-lab.html": ["paddle-lab.html","text/html"],
+  "/src/tools/paddle-lab.js": ["src/tools/paddle-lab.js","text/javascript"],
+  "/src/hardware/motion-stream.js": ["src/hardware/motion-stream.js","text/javascript"],
+  "/src/hardware/sample-clock.mjs": ["src/hardware/sample-clock.mjs","text/javascript"],
+  "/src/hardware/telemetry-uploader.js": ["src/hardware/telemetry-uploader.js","text/javascript"],
   '/': ['index.html', 'text/html'],
   '/displacement': ['displacement.html', 'text/html'],
   '/displacement/': ['displacement.html', 'text/html'],

@@ -26,6 +26,15 @@ location ^~ /paddle-log/ {
         alias /www/sites/pingpong.minapp.xin/estella-current/estella-projection/;
     }
 
+    location = /paddle-log/api/paddle-telemetry/v1/sessions {
+        limit_except GET { deny all; }
+        limit_req zone=pingpong_paddle_log burst=12 nodelay;
+        limit_req_status 429;
+        proxy_set_header Authorization $http_authorization;
+        proxy_cache off;
+        proxy_pass http://127.0.0.1:17888/api/paddle-telemetry/v1/sessions;
+    }
+
     location = /paddle-log/api/paddle-telemetry/v1/batches {
         limit_req zone=pingpong_paddle_log burst=12 nodelay;
         limit_req_status 429;

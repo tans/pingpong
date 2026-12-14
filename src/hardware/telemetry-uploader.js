@@ -46,18 +46,24 @@
   start(){if(active||pending)return false;session=newId();seq=0;started=clock();dropped=0;rows=[];events=[];queue=[];active=true;
    timer=schedule(()=>void flush(),5000);message('上传中 · 每 5 秒');return true;},
   stop(){if(!active)return;active=false;cancel(timer);timer=null;void flush();},
-  push(motion,time,position,power,receivedAt){
+  push(motion,time,position,power,receivedAt,d){
    if(!active||!motion)return;
    const a=vector(motion.accelerationG),g=vector(motion.angularVelocityDps),e=vector(motion.eulerDeg);
-   if(!a||!g||!Number.isFinite(time)||version===2&&time<started)return;
+   if(!a||!g||!Number.isFinite(time)||time<started)return;
    const last=rows.at(-1)?.t||0,t=Math.max(last,Math.round(time-started));
    if(t>86400000){this.stop();return;}
    if(rows.length>=cap){dropped++;return;}
    const r={t,a,g};if(e)r.e=e;
    if(Array.isArray(position)&&position.length===3&&position.every(Number.isFinite))r.p=position;
    if(Number.isFinite(power))r.s=Math.max(0,Math.min(1,power));
-   if(version===2&&Number.isFinite(receivedAt))r.r=Math.max(t,Math.min(86400000,Math.round(receivedAt-started)));
+   if((version===2||d?.algorithmVersion===2)&&Number.isFinite(receivedAt))r.r=Math.max(t,Math.min(86400000,Math.round(receivedAt-started)));
+   if(d?.algorithmVersion===2){
+    const round=v=>v.map(x=>Math.round(x*1e5)/1e5);
+    r.d={v:2,l:round(d.linearG),b:round(d.bias),u:round(d.velocity),x:round(d.beforeLimit),
+     m:round(d.mappedM),state:d.state,c:Math.round(d.confidence*100)/100,source:d.attitudeSource};
+   }
    rows.push(r);
+   if(rows.length===400)void flush();
   },
   event(kind,time,fields={}){
    if(!active||version!==2||!Number.isFinite(time)||time<started)return;

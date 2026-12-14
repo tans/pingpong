@@ -48,84 +48,119 @@
     };
   }
 
-  function trackPose() {
-    const limit = (n, max) => Math.max(-max, Math.min(n, max));
-    let reference, firstUpright, previous, moving, velocity, position, lastRotation, prevAccel, restSince;
-
-    function resetMotion() {
-      previous = null;
-      moving = false;
-      lastRotation = prevAccel = restSince = null;
-      velocity = [0, 0, 0];
-      position = [0, 0, 0];
+  // All internal distances are metres in the neutral view. Geometry vectors
+  // are sensor-local metres from the grip pivot, never inferred from handedness.
+  function trackPose({sensorArm=[0,0,0], bladeArm=sensorArm, gain=[1,1,1]}={}) {
+    const zero=()=>[0,0,0], norm=v=>Math.hypot(...v);
+    const clamp=(x,m)=>Math.max(-m,Math.min(m,x));
+    const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+    let reference, firstUpright, previous, window, bias, noise, velocity, position;
+    let initial, degraded, prior, elapsed, active, lastRotation, display, originGrip, originArm, lastArm;
+    function stop(){
+      velocity=zero(); prior=zero(); elapsed=0; active=false; degraded=false;
     }
-
-    function reset() {
-      reference = null;
-      firstUpright = false;
-      resetMotion();
+    function resetMotion(){
+      initial=true; previous=null; window=[]; bias=zero(); noise=.003;
+      position=zero(); display=zero(); lastRotation=null; originGrip=originArm=lastArm=null;stop();
     }
-
-    function center(motion) {
-      reference = referenceFor(fromMotion(motion));
-      firstUpright = true;
-      resetMotion();
+    function reset(){reference=null;firstUpright=false;resetMotion();}
+    function attitude(m){return m.eulerDeg?fromEuler(m.eulerDeg):fromMotion(m);}
+    function center(m){reference=referenceFor(attitude(m));firstUpright=true;resetMotion();}
+    // Optional independent observation of blade centre, relative to neutral.
+    // Null axes (e.g. depth for one camera) do not constrain the estimator.
+    function observe(point,weight=.35){
+      if(!lastArm||!Array.isArray(point)||!Number.isFinite(weight))return;
+      point.slice(0,3).forEach((x,i)=>{
+        if(!Number.isFinite(x)||Math.abs(x)>.8)return;
+        const step=clamp(x-position[i]-lastArm[i],.08)*Math.max(0,Math.min(1,weight));
+        position[i]+=step;
+      });
     }
-
-    function sample(motion, time) {
-      const turn = fromMotion(motion);
-      const upright = Math.abs(bladeNormal(turn)[2]) < 0.65;
-      if (!reference || (!firstUpright && upright)) {
-        reference = referenceFor(turn);
-        firstUpright = upright;
-        resetMotion();
+    function sample(m,time){
+      const turn=attitude(m), upright=Math.abs(bladeNormal(turn)[2])<.65;
+      if(!reference||(!firstUpright&&upright)){
+        reference=referenceFor(turn); firstUpright=upright; resetMotion();
       }
-      const gap = previous === null ? 0 : time - previous;
-      const interrupted = gap < 0 || gap > 180;
-      if (interrupted) { velocity = [0,0,0]; moving = false; prevAccel = restSince = null; }
-      // Integrate ordinary 10 Hz samples on their receive clock; never bridge a stall.
-      const dt = interrupted ? 0 : Math.min(gap, 150) / 1000;
-      previous = time;
-      const {x, y, z} = motion.accelerationG;
-      const [ax, ay, az] = apply(turn, [x, y, z]);
-      const linear = reference.inView([ax, ay, az - 1]);
-      const linearG = Math.hypot(...linear);
-      const g = motion.angularVelocityDps;
-      const rate = g ? Math.hypot(g.x,g.y,g.z) : Infinity;
-      const nearOneG = Math.abs(Math.hypot(x,y,z) - 1) < .07;
-      const nearlyUnchanged = prevAccel && Math.hypot(x-prevAccel[0],y-prevAccel[1],z-prevAccel[2]) < .028;
-      restSince = rate < 5 && nearOneG && nearlyUnchanged ? restSince ?? time : null;
-      prevAccel = [x,y,z];
-      const still = restSince !== null && time - restSince >= 200;
-      // An almost steady 1g sample whose attitude disagrees with gravity is not
-      // evidence of sustained translation. Wait for a coherent sample.
-      const uncertain = restSince !== null && time - restSince >= 300 && linearG > .18;
-      moving = !still && !uncertain && linearG >= (moving ? .09 : .14);
-      const beforeLimit = [];
-      for (let i = 0; i < position.length; i++) {
-        const component = linear[i], bound = i===2 ? .11 : .17;
-        const force = moving ? Math.sign(component) * Math.min(.65, Math.max(0, Math.abs(component)-.09)) * 9.81 : 0;
-        velocity[i] = still || uncertain ? 0 : limit((velocity[i] + force * dt * (i===2 ? .40 : .65)) *
-          Math.exp(-dt / (moving ? .15 : .055)), .42);
-        // Preserve a settled offset; only back away from the rail when evidence is untrustworthy.
-        const bleed = uncertain || (still && Math.abs(position[i]) > bound*.88) ? Math.exp(-dt/.22) :
-          moving ? Math.exp(-dt/.85) : 1;
-        const next = (position[i] + velocity[i]*dt) * bleed;
-        beforeLimit.push(next);
-        position[i] = limit(next,bound);
-        if (position[i] !== next && Math.sign(velocity[i]) === Math.sign(next)) velocity[i] = 0;
+      const gap=previous===null?0:time-previous;
+      const interrupted=gap<0||gap>180,dt=interrupted?0:gap/1000;
+      if(interrupted){stop();window=[];}
+      previous=time;
+      const view=v=>reference.inView(apply(turn,v));
+      const {x,y,z}=m.accelerationG;
+      const world=apply(turn,[x,y,z]); world[2]-=1;
+      const raw=reference.inView(world);
+      const g=m.angularVelocityDps||{x:0,y:0,z:0};
+      const rate=Math.hypot(g.x,g.y,g.z);
+      // Integrate sensor motion, then subtract the rigid arm displacement.
+      // This avoids differentiating the noisy gyro to obtain angular acceleration.
+      const arm=view(sub(bladeArm,sensorArm));
+      originGrip??=view(sensorArm); originArm??=arm; lastArm=sub(arm,originArm);
+      window.push({time,raw,rate});
+      while(window.length>1&&time-window[1].time>=160)window.shift();
+      const mean=zero().map((_,i)=>window.reduce((s,w)=>s+w.raw[i],0)/window.length);
+      const rms=f=>Math.sqrt(window.reduce((s,w)=>s+f(w)**2,0)/window.length);
+      const sigma=rms(w=>norm(sub(w.raw,mean)));
+      const quiet=time-window[0].time>=140&&rms(w=>w.rate)<9&&sigma<Math.max(.012,noise*3);
+      // Estimate startup offset only from the very first quiet window.
+      if(initial&&(rate>=9||norm(raw)>.035))initial=false;
+      if(initial&&time-window[0].time>=140){
+        initial=false;
+        if(quiet){bias=mean;position=zero();stop();}
       }
-      const rotation = reference.rotation(turn);
-      // Hold tiny idle angular deviations, but use the current frame on real turns.
-      const trace = lastRotation && rotation.reduce((sum,row,i)=>sum + row.reduce((v,a,j)=>v+a*lastRotation[i][j],0),0);
-      if (!still || !lastRotation || (trace-1)/2 < Math.cos(3*Math.PI/180)) lastRotation = rotation;
-      return {rotation:lastRotation, offset:position.map(value=>value/.32), linearG, diagnostic:{dtMs:dt*1000, linearG:linear, beforeLimit, still, uncertain}};
+      const uncertain=interrupted||(quiet&&sigma<.002&&norm(mean)>.09&&Math.abs(Math.hypot(x,y,z)-1)<.01);
+      const still=quiet&&!uncertain&&norm(sub(raw,bias))<.016&&norm(sub(mean,bias))<(active ? .018 : .035);
+      const linear=sub(raw,bias),linearG=norm(linear);
+      if(uncertain)stop();
+      else if(still){
+        // Zero-velocity endpoint constraint for a constant acceleration error.
+        if(active&&!degraded&&elapsed<=1.6&&norm(velocity)<.8)
+          position=position.map((p,i)=>p-clamp(.5*elapsed*velocity[i],.12));
+        stop();
+        bias=bias.map((v,i)=>clamp(v+.2*(mean[i]-v),.04));
+        noise=Math.min(.008,.9*noise+.1*sigma);
+      }else if(dt>0){
+        if(!initial&&!active&&linearG>Math.max(.014,4*noise)){active=true;}
+        if(active){
+          elapsed+=dt;
+          // Sustained, high-spin or clipped gestures lack a reliable endpoint.
+          // Use a short velocity memory until rest instead of resetting position.
+          degraded ||= rate>95||linearG>.7||elapsed>1.45;
+          const next=velocity.map((v,i)=>{
+            const sum=v+4.905*dt*(prior[i]+linear[i]);
+            return degraded?clamp(sum*Math.exp(-dt/.13),1.2):clamp(sum,2);
+          });
+          position=position.map((p,i)=>{
+            const step=.5*dt*(velocity[i]+next[i]);
+            const limit=[.32,.32,.24][i];
+            return clamp((degraded?p*Math.exp(-dt/.7):p)+step,limit);
+          });
+          velocity=next;
+        }
+        prior=linear;
+      }
+      const beforeLimit=position.map((p,i)=>p+lastArm[i]);
+      const gripM=sub(position,sub(view(sensorArm),originGrip));
+      const mapped=beforeLimit.map((v,i)=>clamp(v*gain[i],[.32,.32,.24][i]));
+      display=display.map((v,i)=>v+(mapped[i]-v)*(1-Math.exp(-dt/.035)));
+      const rotation=reference.rotation(turn);
+      const trace=lastRotation&&rotation.reduce((s,row,i)=>s+row.reduce((a,v,j)=>a+v*lastRotation[i][j],0),0);
+      if(!still||!lastRotation||(trace-1)/2<Math.cos(3*Math.PI/180))lastRotation=rotation;
+      const state=uncertain?'uncertain':still?'still':rate>90?'swing':active?'moving':'micro';
+      return {rotation:lastRotation,offset:display.map(v=>v/.32),linearG,diagnostic:{
+        dtMs:dt*1000,linearG:linear,beforeLimit,still,uncertain,gripM,velocity:velocity.slice(),
+        bias:bias.slice(),mappedM:display.slice(),state,confidence:uncertain?0:still?1:degraded ? .15:Math.max(.1,1-elapsed/1.6)*(dt>.06 ? .55 : .9),
+        algorithmVersion:2,attitudeSource:m.eulerDeg?'euler':'quaternion'
+      }};
     }
-
-    reset();
-    return {sample, reset, center};
+    reset();return {sample,reset,center,observe};
   }
-
-  return {fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};
+  function savedMount(){
+    try{
+      const values=JSON.parse(globalThis.localStorage.getItem('pingpong.mount.cm'));
+      if(Array.isArray(values)&&values.length===2&&values.every(v=>Number.isFinite(v)&&Math.abs(v)<=30))
+        return {sensorArm:[0,values[0]/100,0],bladeArm:[0,values[1]/100,0]};
+    }catch{} // No DOM storage on WeChat or offline replay.
+    return {};
+  }
+  return {savedMount,fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};
 });
-

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>球拍位移测试</title>
+<style>
+body{background:#f3f4ed;color:#183c35;max-width:760px;margin:auto;padding:4vw;font:16px/1.6 system-ui}
+section{background:white;padding:20px;margin:16px 0;border-radius:14px}
+button,input{font:inherit;border:1px solid #78958b;border-radius:8px;padding:8px;margin:4px 0}
+button{background:#185749;color:white;cursor:pointer}button:disabled{opacity:.45}input{width:65px}
+[hidden]{display:none}output,small{display:block}strong{font:600 24px/1.6 system-ui}canvas{max-width:100%;display:block}
+#reading{font-variant-numeric:tabular-nums}progress{width:100%;accent-color:#185749}
+</style>
+<h1>球拍位移测试</h1>
+<button id="connect">连接球拍</button> <span id="status"></span>
+<output id="rate"></output>
+<section>
+<small>从标记的起点出发，移动后停稳。每次结束后再回到起点。测试数据仅保存在本页内存。</small>
+<strong id="cue">准备测试</strong>
+<progress id="progress" value="0" max="1"></progress>
+<output id="reading">等待运动数据</output>
+<button id="start" disabled>开始下一次</button> <button id="stop" disabled>取消本次</button>
+<button id="save" disabled>导出 JSON</button>
+<output id="result"></output>
+</section>
+<section>
+<b>安装位置</b>
+<p>沿传感器正 Y 轴测量握柄支点到两个中心的距离，反向填负数。未知时均填 0。仅适合 Y 轴沿拍柄的安装。</p>
+传感器 <input type="number" id="sensor" min="-30" max="30" value="0"> cm　
+拍面 <input type="number" id="blade" min="-30" max="30" value="0"> cm
+<button id="apply">保存到本浏览器的对打模式</button><output id="mount"></output>
+</section>
+<section>
+<b>可选实验 · 单摄像头辅助</b>
+<p>将绿色贴纸放在拍面中心，背景避免绿色，保持与镜头距离固定。填写同一平面内 15 cm 对应的预览像素数，开始测试时自动设为原点。只校正左右和上下，图像不上传。</p>
+<button id="camera">开启本地相机</button>
+<input id="scale" type="number" min="5" max="320" value="60"> px / 15 cm
+<canvas width="320" height="240" hidden></canvas><output id="vision"></output>
+</section>
+<script src="./src/hardware/paddle-orientation.js"></script>
+<script src="./src/hardware/wt9011dcl.js"></script>
+<script src="./src/hardware/browser-ble.js"></script>
+<script src="./src/hardware/motion-stream.js"></script>
+<script src="./src/tools/paddle-lab.js"></script></html>

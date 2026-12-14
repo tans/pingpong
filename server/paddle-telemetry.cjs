@@ -22,6 +22,11 @@ function validEvent(e,i,list){
   optional(e.landed,v=>typeof v==='boolean')&&optional(e.actor,v=>['player','opponent'].includes(v))&&
   optional(e.reason,v=>reasons.includes(v))&&optional(e.s,v=>unit(v,0,1))&&optional(e.age,v=>unit(v,-1000,10000));
 }
+function validDiagnostic(d){
+ return keys(d,['v','l','b','u','x','m','state','c','source'])&&d.v===2&&
+  vec(d.l,64)&&vec(d.b,1)&&vec(d.u,4)&&vec(d.x,3)&&vec(d.m,1)&&unit(d.c,0,1)&&
+  ['still','micro','moving','swing','uncertain'].includes(d.state)&&['euler','quaternion'].includes(d.source);
+}
 function valid(b){
  const timeline=b?.v===2;
  return (timeline?keys(b,['v','session','seq','view','rows','events']):keys(b,['v','session','seq','view','rows'])&&b.v===1)&&
@@ -29,17 +34,66 @@ function valid(b){
  Number.isSafeInteger(b.seq)&&unit(b.seq,0,1000000)&&['classic','first-person','side'].includes(b.view)&&
  (!timeline||(['first-person','side'].includes(b.view)&&Array.isArray(b.events)&&b.events.length<=320&&b.events.every(validEvent)))&&
  Array.isArray(b.rows)&&(b.rows.length>0||timeline&&b.events.length>0)&&b.rows.length<=MAX_ROWS&&b.rows.every((r,i)=>
-  keys(r,['t','a','g'],timeline?['e','p','s','r']:['e','p','s'])&&unit(r.t,0,86400000)&&(!i||r.t>=b.rows[i-1].t)&&
+  keys(r,['t','a','g'],['e','p','s','r','d'])&&optional(r.d,validDiagnostic)&&unit(r.t,0,86400000)&&(!i||r.t>=b.rows[i-1].t)&&
   vec(r.a,32)&&vec(r.g,4000)&&(r.e===undefined||vec(r.e,360))&&
-  (r.r===undefined||unit(r.r,r.t,86400000))&&(r.p===undefined||vec(r.p,1000))&&(r.s===undefined||unit(r.s,0,1)));
+  (r.r===undefined||(timeline||r.d!==undefined)&&unit(r.r,r.t,86400000))&&(r.p===undefined||vec(r.p,1000))&&(r.s===undefined||unit(r.s,0,1)));
 }
-function makeServer({dir,origin,maxBytes=512*1024*1024,now=Date.now}){
+function makeServer({dir,origin,readToken,maxBytes=512*1024*1024,now=Date.now}){
  if(!origin||new URL(origin).origin!==origin)throw Error('Configure the exact TELEMETRY_ORIGIN (no trailing slash).');
  fs.mkdirSync(dir,{recursive:true,mode:0o700});
  let used=0, buckets=new Map(), windowAt=now(), total=0;
- for(const f of fs.readdirSync(dir,{withFileTypes:true}))if(f.isFile()&&f.name.endsWith('.json.gz'))used+=fs.statSync(path.join(dir,f.name)).size;
  const reply=(res,code,message)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify({status:message}));};
+ const sessions=new Map();
+ function index(session,seq,mtime){
+  let entry=sessions.get(session);
+  if(!entry){entry={session,updated:0,seqs:new Set()};sessions.set(session,entry);}
+  entry.updated=Math.max(entry.updated,mtime);
+  entry.seqs.add(seq);
+ }
+ for(const f of fs.readdirSync(dir,{withFileTypes:true})){
+  const m=/^([a-f0-9-]{36})\.(0|[1-9]\d{0,6})\.json\.gz$/.exec(f.name);
+  if(!f.isFile()||!f.name.endsWith('.json.gz'))continue;
+  const stat=fs.statSync(path.join(dir,f.name));
+  used+=stat.size;
+  if(m)index(m[1],Number(m[2]),stat.mtimeMs);
+ }
+ const digest=s=>require('node:crypto').createHash('sha256').update(s).digest();
+ const secret=typeof readToken==='string'&&/^\S{32,256}$/.test(readToken)?digest('Bearer '+readToken):null;
+ function read(req,res){
+  if(!secret)return reply(res,404,'not_found');
+  if(!require('node:crypto').timingSafeEqual(secret,digest(req.headers.authorization||'')))
+   return reply(res,401,'unauthorized');
+  const q=new URL(req.url,origin).searchParams;
+  const id=q.get('session'), cursor=q.get('after')??'-1';
+  if([...q.keys()].some(k=>!['session','after'].includes(k)||q.getAll(k).length!==1)||
+     !/^(?:-1|\d{1,7})$/.test(cursor))return reply(res,400,'query');
+  const ok=data=>{res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
+  if(id===null){
+   const all=[...sessions.values()].sort((a,b)=>b.updated-a.updated||a.session.localeCompare(b.session));
+   const start=Number(cursor)+1;
+   return ok({sessions:all.slice(start,start+50).map(({session,updated,seqs})=>({session,updated,batches:seqs.size})),
+    next:start+50<all.length?start+49:null});
+  }
+  const entry=sessions.get(id);
+  if(!entry)return reply(res,404,'unknown_session');
+  const seqs=[...entry.seqs].filter(n=>n>Number(cursor)).sort((a,b)=>a-b);
+  try{
+   const batches=seqs.slice(0,4).map(n=>{
+    const file=path.join(dir,id+'.'+n+'.json.gz');
+    const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+    try{
+     const stat=fs.fstatSync(fd);
+     if(!stat.isFile()||stat.size>MAX_BODY+1024)throw Error();
+     const record=JSON.parse(gunzipSync(fs.readFileSync(fd),{maxOutputLength:MAX_BODY+1024}));
+     if(!valid(record.batch)||record.batch.session!==id||record.batch.seq!==n)throw Error();
+     return {receivedAt:record.receivedAt,batch:record.batch};
+    }finally{fs.closeSync(fd);}
+   });
+   return ok({batches,next:seqs.length>4?seqs[3]:null});
+  }catch{return reply(res,503,'storage_unavailable');}
+ }
  const server=http.createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
+  if(req.method==='GET'&&req.url.split('?')[0]==='/api/paddle-telemetry/v1/sessions')return read(req,res);
   if(req.url!==endpoint)return reply(res,404,'not_found');
   if(req.method!=='POST'){res.setHeader('Allow','POST');return reply(res,405,'method');}
   const requestOrigin = req.headers.origin;
@@ -81,7 +135,7 @@ function makeServer({dir,origin,maxBytes=512*1024*1024,now=Date.now}){
    const temp=path.join(dir,'.'+randomUUID()+'.part');
    try{fs.writeFileSync(temp,data,{flag:'wx',mode:0o600});fs.linkSync(temp,target);}
    finally{fs.rmSync(temp,{force:true});}
-   used+=data.length;
+   used+=data.length;index(batch.session,batch.seq,now());
    return reply(res,201,'stored');
   }catch{return reply(res,503,'storage_unavailable');}
  });
@@ -96,6 +150,6 @@ if(require.main===module){
  if(!dir||!path.isAbsolute(dir)||!fs.existsSync(dir))throw Error('Create a private TELEMETRY_DIR outside the website root and use its absolute path.');
  const resolved=fs.realpathSync(dir), codeRoot=fs.realpathSync(path.join(__dirname,'..'));
  if(resolved===codeRoot||resolved.startsWith(codeRoot+path.sep))throw Error('TELEMETRY_DIR may not be inside the repository.');
- makeServer({dir:resolved,origin:process.env.TELEMETRY_ORIGIN,maxBytes})
+ makeServer({dir:resolved,readToken:process.env.TELEMETRY_READ_TOKEN,origin:process.env.TELEMETRY_ORIGIN,maxBytes})
  .listen(port,'127.0.0.1',()=>console.log(`Paddle telemetry on 127.0.0.1:${port}`));
 }

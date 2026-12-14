@@ -29,7 +29,7 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 </style></head>
 <body><canvas tabindex="0" aria-label="第一视角人机乒乓球球台，方向键移动球拍"></canvas>
 <a id="desktop-download" href="./desktop.html">下载桌面版</a>
-<div id="trace-controls"><button type="button" class="btn" id="trace-export" hidden>导出记录</button><button type="button" class="btn" id="trace-toggle">运动记录</button><button type="button" class="btn" id="cloud-trace-toggle" title="开启后每 5 秒向本站上传球拍运动数据" hidden>上传球拍数据</button><span id="cloud-trace-status" role="status"></span></div>
+<div id="trace-controls"><a class="btn" id="motion-lab" href="./paddle-lab.html" target="_blank" rel="noopener">位移测试</a><button type="button" class="btn" id="trace-export" hidden>导出记录</button><button type="button" class="btn" id="trace-toggle">运动记录</button><button type="button" class="btn" id="cloud-trace-toggle" title="开启后每 5 秒向本站上传球拍运动数据" hidden>上传球拍数据</button><span id="cloud-trace-status" role="status"></span></div>
 <div id="match-controls">
 <div id="match-actions">
 <button id="play-match" type="button" class="btn">开始对打</button>
@@ -42,14 +42,14 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 <button id="connect-paddle" type="button" class="btn btn-primary" disabled>连接蓝牙球拍</button>
 <button type="button" class="btn btn-ghost" data-action="center" data-label="校正拍面" hidden disabled>校正拍面</button>
 </div>
-<p role="status">等待连接</p>
+<small id="actual-rate"></small><p role="status">等待连接</p>
 <p id="motion-storage-error" role="alert" hidden>动作记录无法保存，请检查浏览器存储。</p>
 </div>
 <script src="./src/physics/vendor/cannon.js"></script>
 <script src="./src/physics/court.js"></script>
 <script src="./src/engine.js?v=stable-face-2"></script>
 <script src="./src/canvas.js"></script>
-<script src="./src/hardware/paddle-orientation.js"></script>
+<script src="./src/hardware/paddle-orientation.js?v=2"></script>
 <script src="./src/hardware/wt9011dcl.js?v=nine-axis-trace-1"></script>
 <script src="./src/hardware/motion-records.js"></script>
 <script src="./src/hardware/live-trace.js?v=nine-axis-trace-1"></script>
@@ -57,8 +57,8 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 <script src="./src/hardware/browser-ble.js?v=nine-axis-trace-1"></script>
 <script src="./src/hardware/paddle-session.js"></script>
 <script src="./src/sound.js"></script>
-<script src="./src/hardware/telemetry-uploader.js?v=3"></script>
-<script src="./src/browser.js?v=telemetry-3"></script>
+<script src="./src/hardware/telemetry-uploader.js?v=4"></script>
+<script src="./src/hardware/motion-stream.js"></script>
+<script src="./src/browser.js?v=tracking-2"></script>
 </body>
 </html>
-

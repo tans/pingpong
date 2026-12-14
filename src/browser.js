@@ -135,6 +135,8 @@
   button.addEventListener('click', sound.unlock);
   let deviceName = '', fusionAxes = null;
   bindBrowserPaddle(button, {
+    rate:PingpongStream.createPaddleRate(text=>document.querySelector('#actual-rate').textContent=text),
+    sampleClock:PingpongStream.createSampleClock(),
     onStatus(message,phase) {
       linkMessage = message;
       trace.event('ble-status',{phase});
@@ -182,7 +184,7 @@
         if (control.stroke) return (result=game.swingWithResult(control.stroke));
       });
       trace.motion(motion,now,control,result);
-      uploader?.push(motion,now,control?.aim?.offset,control?.stroke?.power);
+      uploader?.push(motion,now,control?.aim?.offset,control?.stroke?.power,nativeControl,control?.diagnostic);
       if (before !== paddle.calibration) trace.event('calibration-applied',{calibration:paddle.calibration});
       if (!wasReady && paddle.ready) linkMessage = deviceName + ' · 可以开始';
       refreshControls();
@@ -236,4 +238,3 @@
   window.addEventListener('resize', resize);
   requestAnimationFrame(frame);
 })();
-

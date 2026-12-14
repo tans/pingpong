@@ -175,7 +175,7 @@
   }
 
   function createPaddleControl() {
-    const pose = orientation.trackPose();
+    const pose = orientation.trackPose(orientation.savedMount());
     let previous = null;
     let candidate = null;
     let armed = true;
@@ -232,4 +232,3 @@
     STROKE_ACTIONS,
     DEFAULT_MODE, MOTION_TIMEOUT_MS, MAX_STROKE_AGE_MS, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE};
 });
-

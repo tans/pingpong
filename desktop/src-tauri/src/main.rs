@@ -166,6 +166,11 @@ async fn paddle_connect(app: AppHandle, id: String, state: State<'_,Mutex<Native
     let task=tokio::spawn(async move {
         let mut tracker=control::Tracker::default();
         let _=ready_rx.await;
+        // subscribe() verified ordinary output mode. Volatile rate only.
+        for (cmd,delay) in [([0xff,0xaa,0x69,0x88,0xb5],30),([0xff,0xaa,0x03,0x08,0],130)] {
+            if !matches!(timeout(Duration::from_millis(250),stream_peripheral.write(&write,&cmd,write_type)).await,Ok(Ok(()))) {break;}
+            sleep(Duration::from_millis(delay)).await;
+        }
         let start=Instant::now();
         let mut expires=tokio::time::Instant::now()+DEAD_LINE;
         let mut poll=tokio::time::interval(Duration::from_millis(200));
