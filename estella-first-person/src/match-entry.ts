@@ -5,7 +5,7 @@ import { court } from './court.mjs';
 import { firstPersonJudge } from './first-person-rules.mjs';
 import { firstPersonBladeRotation } from './blade-tilt.mjs';
 import { mountFirstPerson, updateFirstPerson } from './web-controls';
-import { serves, replyVelocity, aimPose, npcPose, strokeGate } from './match-motion.mjs';
+import { serves, replyVelocity, aimPose, npcPose, strokeGate, assistedPlayerContact } from './match-motion.mjs';
 
 import {matchTelemetry} from '../../src/hardware/match-telemetry.mjs';
 
@@ -16,6 +16,7 @@ let aim={x:0,y:0,z:0}, rotation:any=null, manual=false, strokeAt=-Infinity, stre
 let pointAt=-Infinity, lastAudio=-Infinity;
 let ballPosition={x:0,y:25,z:-159}, desiredVelocity=serves[0].velocity, serveIndex=0, lastFixed=0;
 let contactBatch:any[]=[];
+let previousPaddle:any=null;
 const commands={
  start(){startRequested=true;},
  target(x:number,y:number,z=0,matrix:any=null){aim={x,y,z};rotation=firstPersonBladeRotation(matrix);},
@@ -56,7 +57,7 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
   issued=generation;
  }
  const roles=new Map<number,string>();
- let drawnBall,drawnPaddle;
+ let drawnBall,drawnPaddle,playerPose;
  const cosmeticGrips:{kind:string,pose:any}[]=[];
  const cosmeticFaces=new Map<string,{position:any,rotation:any}>();
  for(const [id,tag,pose] of arena){
@@ -64,6 +65,7 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
   if(tag.kind==='player'||tag.kind==='player-mesh'){
    const swing=manual&&now-strokeAt>=0&&now-strokeAt<=130;
    const p=aimPose(aim,swing,now-strokeAt);
+   if(tag.kind==='player'){playerPose=p;}
    if(tag.kind==='player-mesh'&&matchTelemetry.active)drawnPaddle=p;
    pose.position=tag.kind==='player'&&(view.receiver!=='player'||!view.landed||(manual&&!strokeGate(strokeAt,now)))?{x:p.x,y:-145,z:p.z}:p;pose.rotation=quat(rotation);
    if(tag.kind==='player-mesh')cosmeticFaces.set('player-grip',{position:pose.position,rotation:pose.rotation});
@@ -105,6 +107,7 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
    if(physics.setLinearVelocity(entity,desiredVelocity))launched=generation;
    continue;
   }
+  const previousBall=ballPosition;
   ballPosition={x:tr.position.x,y:tr.position.y,z:tr.position.z};
   if(view.phase!=='flight')continue;
   contactBatch=events.contactEnters.filter(e=>e.entityA===entity||e.entityB===entity);
@@ -134,8 +137,20 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
     }
    }
   }
+  const afterContacts=judge.view();
+  if(playerPose&&afterContacts.phase==='flight'&&afterContacts.leg===view.leg&&afterContacts.landed&&afterContacts.receiver==='player'&&(!manual||strokeGate(strokeAt,now))){
+   const point=assistedPlayerContact(previousBall,ballPosition,previousPaddle,playerPose);
+   if(point&&judge.contact({kind:'paddle',at:now,side:'player',authorized:true})?.kind==='return'){
+    if(matchTelemetry.active)matchTelemetry.event('contact',{phase:afterContacts.phase,leg:afterContacts.leg,landed:true,actor:'player',ball:ballPosition,paddle:playerPose,age:manual?now-strokeAt:undefined,power:manual?strength:undefined});
+    reflect(entity,'player',point);misses='';strokeAt=-Infinity;
+   }
+  }
   if(Math.abs(ballPosition.z)>254||Math.abs(ballPosition.x)>230||ballPosition.y<-96)process(judge.contact({kind:'out',at:now}));
  }
+ // Even if a resting, lost, or unlaunched body never reports a contact,
+ // resolve the point and let the existing serve scheduler continue.
+ process(judge.tick(now));
+ previousPaddle=playerPose??null;
  if(typeof document!=='undefined')updateFirstPerson(judge.view(),misses,pendingAt-now,manual,pointAt,lastAudio);
 });
 // Jolt publishes contactEnters per fixed tick. Sample where those events live,
