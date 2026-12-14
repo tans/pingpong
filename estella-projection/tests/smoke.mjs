@@ -23,7 +23,7 @@ try{
  await hud.waitFor({timeout:35_000});
  assert(await page.locator('canvas').count()>0);
  await page.getByRole('button',{name:'空格试玩'}).click();
- const state=kind=>page.waitForFunction(k=>document.getElementById('pingpong-hud')?.dataset.rallyState===k,kind,{timeout:15_000});
+ const state=kind=>page.waitForFunction(k=>document.getElementById('pingpong-hud')?.dataset.rallyState===k,kind,{timeout:45_000});
  await state('waiting');
  assert.equal(await hud.getAttribute('data-bounce'),'table');
  await page.keyboard.press('Space');
@@ -32,7 +32,7 @@ try{
  await page.waitForFunction(()=>{
    const snap=JSON.parse(document.getElementById('pingpong-hud')?.dataset.rallySnapshot??'{}');
    return snap.state==='waiting'&&snap.npcReturns===1&&snap.points===0&&snap.npcPoints===0;
- },null,{timeout:15000});
+ },null,{timeout:45000});
  await page.keyboard.press('Shift+Space');
  await state('point');
  await page.waitForFunction(()=>document.getElementById('pingpong-hud')?.dataset.bounce==='floor');

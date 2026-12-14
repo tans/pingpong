@@ -1,6 +1,6 @@
 import {
  addStartupSystem, addSystemToSchedule, defineSystem, Commands, Query, Res, Schedule,
- Transform, RigidBody2D, BodyType, CircleCollider2D, BoxCollider2D, Physics2D, Physics2DEvents
+ Transform, Time, RigidBody2D, BodyType, CircleCollider2D, BoxCollider2D, Physics2D, Physics2DEvents
 } from 'esengine';
 import { RallyBody } from './components';
 import { makeRally, COURT } from './rally.js';
@@ -12,6 +12,7 @@ const ballRole=1, surfaces=['','','table','net','floor'];
 let generation=0;
 type Spawn = {x:number,y:number,vx:number,vy:number};
 let pending: Spawn | null=null, applied=-1, initialized=-1;
+let simulationMs=0;
 const rally=makeRally({
  park(){generation++;pending=null},
  launch(p:{x:number,y:number},v:{vx:number,vy:number}){generation++;pending={...p,...v}},
@@ -31,9 +32,10 @@ addStartupSystem(defineSystem([Commands()],cmd=>{
    .insert(RallyBody,{role:kind}).insert(RigidBody2D,{bodyType:BodyType.Static})
    .insert(BoxCollider2D,{halfExtents:{x:w/200,y:h/200},radius:0,friction:0,restitution:rest});
  }
- mountHud();mountControls(rally);mountArt(rally);
+ mountHud();mountControls({start:()=>rally.start(simulationMs),stop:()=>rally.stop(),swing:(_event:number,_arrival:number,power:number)=>rally.swing(simulationMs,simulationMs,power)});mountArt(rally);
 }));
-const tick=defineSystem([Commands(),Res(Physics2D),Res(Physics2DEvents),Query(RallyBody,Transform)],(cmd,physics,events,rows)=>{
+const tick=defineSystem([Commands(),Res(Physics2D),Res(Physics2DEvents),Res(Time),Query(RallyBody,Transform)],(cmd,physics,events,time,rows)=>{
+ simulationMs=time.fixedTick*time.fixedDelta*1000;
  const ppu=physics.getPixelsPerUnit();
  physics.setGravity({x:0,y:-COURT.g/ppu});
  let body=null;
@@ -60,7 +62,7 @@ const tick=defineSystem([Commands(),Res(Physics2D),Res(Physics2DEvents),Query(Ra
   const kind=surfaces[roles.get(other)??0];
   if(kind)contacts.push({kind,x:e.contactX,y:-e.contactY});
  }
- rally.step(performance.now(),body,contacts);
+ rally.step(simulationMs,body,contacts);
  if(pending&&applied!==generation){
   const {x,y}=pending;
   cmd.spawn('Yellow ball').insert(Transform,transform(x,y))
