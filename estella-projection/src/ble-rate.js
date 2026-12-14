@@ -33,7 +33,7 @@ export function createRateMeter({windowMs=2400,minMs=1000}={}){
    const span=t-rows[0].t;if(span<minMs)return null;
    let total=0,longestGapMs=0;
    for(let i=1;i<rows.length;i++){total+=rows[i].n;longestGapMs=Math.max(longestGapMs,rows[i].t-rows[i-1].t);}
-   return {hz:1000*total/span,longestGapMs};
+   return {hz:1000*total/span,notificationHz:1000*(rows.length-1)/span,longestGapMs};
   }
  };
 }

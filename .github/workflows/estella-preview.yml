@@ -2,7 +2,7 @@ name: Estella Web Preview
 on:
   push:
     branches: [qa/estella-web-20261214]
-    paths: [estella-projection/**, .github/workflows/estella-preview.yml]
+    paths: [estella-projection/**, estella-first-person/**, src/hardware/**, test/sample-clock.test.mjs, .github/workflows/estella-preview.yml, .github/workflows/estella-first-person-check.yml]
   workflow_dispatch:
     inputs:
       browser_smoke:
@@ -64,7 +64,9 @@ jobs:
           actions-cache-folder: .emsdk-ci
       - name: Test rally and input
         working-directory: estella-projection
-        run: npm test
+        run: |
+          npm test
+          node --test ../test/sample-clock.test.mjs
       - name: Build Estella WebAssembly and SDK
         if: steps.engine.outputs.ready != 'true'
         working-directory: upstream-estella
@@ -92,5 +94,3 @@ jobs:
           name: pingpong-estella-web
           path: estella-web/
           if-no-files-found: error
-
-# Trigger the warm-cache export verification without changing game source.
