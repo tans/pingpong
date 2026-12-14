@@ -1,0 +1,65 @@
+name: Estella Web Preview
+on:
+  push:
+    branches: [qa/estella-web-20261214]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: esengine/estella
+          ref: '5f63f01c8628d8da767517837de7c9e2fc05c919'
+          path: upstream-estella
+          persist-credentials: false
+      - name: Initialise public Estella submodules
+        working-directory: upstream-estella
+        run: |
+          mapfile -t submodules < <(git ls-files --stage | awk '$1 == "160000" && $4 != "desktop" {print $4}')
+          if (( ${#submodules[@]} )); then git submodule update --init --recursive -- "${submodules[@]}"; fi
+      - uses: ./upstream-estella/.github/actions/setup
+        with:
+          working-directory: upstream-estella
+      - uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: 5.0.0
+          actions-cache-folder: .emsdk-ci
+      - name: Test rally and input
+        working-directory: estella-projection
+        run: npm test
+      - name: Build Estella WebAssembly and SDK
+        working-directory: upstream-estella
+        run: |
+          node build-tools/cli.js build -t web --no-sync
+          node build-tools/cli.js build -t physics --no-sync
+          test -s build/wasm/web/physics.js && test -s build/wasm/web/physics.wasm
+          pnpm --filter ./sdk build
+      - name: Export the projection game
+        working-directory: upstream-estella
+        run: |
+          node pipeline/bin/estella.mjs export ../estella-projection --platform web --wasm build/wasm/web --out ../estella-web
+          cp LICENSE ../estella-web/ESTELLA-LICENSE
+          if test -f NOTICE; then cp NOTICE ../estella-web/ESTELLA-NOTICE; fi
+      - name: Test the exported web game in Chromium
+        working-directory: upstream-estella
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          cp ../estella-projection/tests/smoke.mjs ./pingpong-smoke.mjs
+          node pingpong-smoke.mjs ../estella-web ../estella-browser-smoke.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pingpong-estella-web
+          path: estella-web/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estella-browser-smoke
+          path: estella-browser-smoke.png

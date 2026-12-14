@@ -1,0 +1,453 @@
+{
+  "version": 4,
+  "name": "Main",
+  "entities": [
+    {
+      "id": 0,
+      "name": "Player camera",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 86,
+              "z": 268
+            },
+            "rotation": {
+              "x": -0.15643447,
+              "y": 0,
+              "z": 0,
+              "w": 0.98768834
+            }
+          }
+        },
+        {
+          "type": "Camera",
+          "data": {
+            "projectionType": 0,
+            "fov": 52,
+            "nearPlane": 2,
+            "farPlane": 3000,
+            "isActive": true,
+            "priority": 0
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 1,
+      "name": "Table",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -1.25,
+              "z": 0
+            }
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 0
+          }
+        },
+        {
+          "type": "BoxCollider3D",
+          "data": {
+            "halfExtents": {
+              "x": 76.25,
+              "y": 1.25,
+              "z": 137
+            },
+            "restitution": 0.8755950357709131,
+            "friction": 0.18
+          }
+        },
+        {
+          "type": "CourtSurface",
+          "data": {
+            "surface": "Table"
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 2,
+      "name": "Table mesh",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -1.25,
+              "z": 0
+            },
+            "scale": {
+              "x": 1.525,
+              "y": 0.025,
+              "z": 2.74
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.25,
+              "g": 0.29,
+              "b": 0.29,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 3,
+      "name": "Net",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 7.625,
+              "z": 0
+            }
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 0
+          }
+        },
+        {
+          "type": "BoxCollider3D",
+          "data": {
+            "halfExtents": {
+              "x": 91.5,
+              "y": 7.625,
+              "z": 0.4
+            },
+            "restitution": 0.16,
+            "friction": 0.18
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 4,
+      "name": "Net mesh",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 7.625,
+              "z": 0
+            },
+            "scale": {
+              "x": 1.83,
+              "y": 0.1525,
+              "z": 0.008
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.17,
+              "g": 0.17,
+              "b": 0.17,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 5,
+      "name": "Floor",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -79,
+              "z": 0
+            }
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 0
+          }
+        },
+        {
+          "type": "BoxCollider3D",
+          "data": {
+            "halfExtents": {
+              "x": 350,
+              "y": 3,
+              "z": 350
+            },
+            "restitution": 0.4,
+            "friction": 0.26
+          }
+        },
+        {
+          "type": "CourtSurface",
+          "data": {
+            "surface": "Floor"
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 6,
+      "name": "Floor mesh",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -79,
+              "z": 0
+            },
+            "scale": {
+              "x": 7,
+              "y": 0.06,
+              "z": 7
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.79,
+              "g": 0.79,
+              "b": 0.79,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 7,
+      "name": "Table drop",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 32,
+              "z": 45
+            }
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 2,
+            "mass": 0.0027,
+            "linearDamping": 0,
+            "angularDamping": 0.11,
+            "continuousCollision": true
+          }
+        },
+        {
+          "type": "SphereCollider3D",
+          "data": {
+            "radius": 2,
+            "restitution": 0.08,
+            "friction": 0.18
+          }
+        },
+        {
+          "type": "CourtProbe",
+          "data": {
+            "surface": "Table"
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 8,
+      "name": "Floor drop",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 102,
+              "y": -44,
+              "z": 45
+            }
+          }
+        },
+        {
+          "type": "RigidBody3D",
+          "data": {
+            "bodyType": 2,
+            "mass": 0.0027,
+            "linearDamping": 0,
+            "angularDamping": 0.11,
+            "continuousCollision": true
+          }
+        },
+        {
+          "type": "SphereCollider3D",
+          "data": {
+            "radius": 2,
+            "restitution": 0.08,
+            "friction": 0.18
+          }
+        },
+        {
+          "type": "CourtProbe",
+          "data": {
+            "surface": "Floor"
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 9,
+      "name": "Table drop mesh",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 32,
+              "z": 45
+            },
+            "scale": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.04
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:sphere",
+            "color": {
+              "r": 1,
+              "g": 0.68,
+              "b": 0.02,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        },
+        {
+          "type": "CourtProbeMesh",
+          "data": {
+            "surface": "Table"
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 10,
+      "name": "Floor drop mesh",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 102,
+              "y": -44,
+              "z": 45
+            },
+            "scale": {
+              "x": 0.04,
+              "y": 0.04,
+              "z": 0.04
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:sphere",
+            "color": {
+              "r": 1,
+              "g": 0.68,
+              "b": 0.02,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        },
+        {
+          "type": "CourtProbeMesh",
+          "data": {
+            "surface": "Floor"
+          }
+        }
+      ],
+      "visible": true
+    }
+  ]
+}
