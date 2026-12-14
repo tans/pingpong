@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {makeRally,serveVelocity,COURT} from '../src/rally.js';
 import {parseWit,swingDetector,strongest} from '../src/input.js';
-function sandbox(){
+function sandbox(observe){
  const shots=[]; let now=0;
- const g=makeRally({park(){},launch(p,v){shots.push({...p,...v})}});
+ const g=makeRally({park(){},launch(p,v){shots.push({...p,...v})},observe});
  const view=()=>g.view();
  const step=(p=null,c=[])=>g.step(now+=50,p,c);
  const hit=(p=.32)=>g.swing(now,now,p);
@@ -55,4 +55,29 @@ test('WitMotion split packet, batched peak and continuous swing rearm',()=>{
  const hits=[];const d=swingDetector((...v)=>hits.push(v));
  for(const f of [[0,41,.08],[100,85,.4],[200,40,.07],[400,83,.8]])d.push(...f);
  assert.equal(hits.length,2);assert(hits[1][1]>hits[0][1]);
+});
+
+test('point observer distinguishes contacts by flight direction without changing the winner or legacy trace',()=>{
+ for(const phase of ['incoming','return']) for(const surface of ['floor','net']){
+  const events=[];
+  const a=sandbox(e=>events.push(e));a.setup();
+  if(phase==='return'){a.hit();a.toPlayer();}
+  assert.equal(a.view().state,phase);
+  a.step({x:480,y:300},[{kind:surface,x:480,y:300}]);
+  const point=events.find(e=>e.event==='drop');
+  assert.equal(point.reason,phase+'_'+surface);
+  assert.equal(point.won,phase==='incoming');
+  assert.equal(a.view().trace.find(e=>e.event==='drop').why,'contact');
+  assert.equal(a.view().points,phase==='incoming'?1:0);
+  assert.equal(a.view().npcPoints,phase==='return'?1:0);
+ }
+});
+test('point observer distinguishes a heavy winner from the weak counter',()=>{
+ const heavy=[];const a=sandbox(e=>heavy.push(e));a.setup();
+ a.hit(.95);a.toPlayer();a.toSmile();
+ assert.equal(heavy.find(e=>e.event==='drop').reason,'heavy_winner');assert.equal(a.view().points,1);
+ const weak=[];const b=sandbox(e=>weak.push(e));b.setup();
+ for(let i=0;i<5;i++){b.toPlayer();b.hit();b.step();b.toSmile();}
+ b.toPlayer();b.hit(.5);b.step();
+ assert.equal(weak.find(e=>e.event==='drop').reason,'weak_counter');assert.equal(b.view().npcPoints,1);
 });

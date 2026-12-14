@@ -18,6 +18,6 @@
 ## Estella 排查时间线（v2）
 
 - 同一个浏览器单调时钟，以点击开始录制为 0。运动行的 `t` 是单帧时间（批量时从接收端回推），`r` 是该通知到浏览器的时间。不要将同一个 `r` 的多帧当成同时采的，也不要把 `t` 当成实测硬件时间。
-- `events` 和 `rows` 两个列表各自按时间排列，结合时按 `t`。`draw` 是侧面画球命令，`render_sample` 是正面渲染前采样的球体/球拍模型（最多约 32 次/秒，加状态切换）。不等同于屏幕像素实际出光时刻。`b` 是球位置、`p` 是事件的球拍模型位置；侧面坐标以画布像素为单位，正面为游戏世界坐标。样本行的 `p` 仍是输入归一化偏移。
-- `swing_start`（侧面）和 `swing_detected` 记录算法判定事件，`input_ready` 标出正面版已完成输入准备、能向玩法传递动作；`age` 是相对其估算动作时刻的时间差，不是玩家反应时间。`contact`、`reject` 和 `point` 记录游戏规则的已接触、未授权接触和回合结果。没有 `contact` 时不凭空判定是谁失误，应对比球和球拍是否到过可触球位置。
+- `events` 和 `rows` 两个列表各自按时间排列，结合时按 `t`。`draw` 是侧面画球命令，`render_sample` 是正面渲染前采样的球体/球拍模型（最多约 32 次/秒，加状态切换）。不等同于屏幕像素实际出光时刻。`b` 是球位置、`p` 是事件的球拍模型位置；侧面坐标以画布像素为单位，`pKind: "cosmetic_handle"` 代表绘制的握柄原点而非碰撞区域；正面为游戏世界坐标。样本行的 `p` 仍是输入归一化偏移。
+- `swing_start`（侧面）和 `swing_detected` 记录算法判定事件，`input_ready` 标出正面版已完成输入准备、能向玩法传递动作；`age` 是相对其估算动作时刻的时间差，不是玩家反应时间。`contact`、`reject` 和 `point` 记录游戏规则的已接触、未授权接触和回合结果。侧面判定原因分别记录来球/回球撞地（`incoming_floor` / `return_floor`）、来球/回球撞网（`incoming_net` / `return_net`）、重球制胜（`heavy_winner`）和反击力度不足（`weak_counter`）。没有 `contact` 时不凭空判定是谁失误，应对比球和球拍是否到过可触球位置。
 - Estella 网页导出时带一个禁用标记，默认没有采集开关。把完整导出（含 WASM、资源和 HTML）部署到私测站的受保护子路径，例如 `/paddle-log/estella-first-person/` 和 `/paddle-log/estella-projection/`，保留现有 OpenResty `auth_basic` 及 `sub_filter` 注入。注入必须同时启用标记并指定同源 `data-endpoint="/paddle-log/api/paddle-telemetry/v1/batches"`；公开页面、其他站点及没有注入的导出保持关闭。玩家还需要显式点「开始上传试打数据」。切后台/离开页面即停止，不跨域连接任何服务；不记录姓名、设备 ID、视频或按键输入。
