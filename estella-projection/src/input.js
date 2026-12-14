@@ -42,7 +42,7 @@ function parseWit(emit){
    if(bytes[0]!==0x55||![0x61,0x71].includes(bytes[1])){bytes.shift();continue}
    if(bytes.length<20)return;
    const p=Uint8Array.from(bytes.splice(0,20)), v=new DataView(p.buffer);
-   if(p[1]===0x71){if(v.getUint16(2,true)===0x96)emit({mode:v.getInt16(4,true)});continue}
+   if(p[1]===0x71){if(v.getUint16(2,true)===0x96)emit({mode:v.getInt16(4,true)});else if(v.getUint16(2,true)===0x03)emit({rateCode:v.getUint16(4,true)});continue}
    const gyro=Math.hypot(v.getInt16(8,true),v.getInt16(10,true),v.getInt16(12,true))*2000/32768;
    const g=Math.hypot(v.getInt16(2,true),v.getInt16(4,true),v.getInt16(6,true))*16/32768;
    emit({gyro,force:Math.abs(g-1)});
