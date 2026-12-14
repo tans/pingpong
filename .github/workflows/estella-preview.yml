@@ -4,11 +4,19 @@ on:
     branches: [qa/estella-web-20261214]
     paths: [estella-projection/**, .github/workflows/estella-preview.yml]
   workflow_dispatch:
+    inputs:
+      browser_smoke:
+        description: Run the optional Chromium smoke test
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      ESTELLA_REF: 5f63f01c8628d8da767517837de7c9e2fc05c919
+      EMSDK_VERSION: 5.0.0
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
@@ -17,10 +25,31 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: esengine/estella
-          ref: '5f63f01c8628d8da767517837de7c9e2fc05c919'
+          ref: ${{ env.ESTELLA_REF }}
           path: upstream-estella
           persist-credentials: false
+      - name: Restore compiled Estella for physics
+        id: engine-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            upstream-estella/build/wasm/web
+            upstream-estella/sdk/dist
+          key: estella-web-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-${{ env.ESTELLA_REF }}-emsdk${{ env.EMSDK_VERSION }}-physics
+      - name: Verify restored engine files
+        id: engine
+        working-directory: upstream-estella
+        run: |
+          if test -s build/wasm/web/esengine.js && test -s build/wasm/web/esengine.wasm &&
+             test -s build/wasm/web/physics.js && test -s build/wasm/web/physics.wasm &&
+             test -s sdk/dist/index.js; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            rm -rf build/wasm/web sdk/dist
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+          fi
       - name: Initialise public Estella submodules
+        if: steps.engine.outputs.ready != 'true'
         working-directory: upstream-estella
         run: |
           mapfile -t submodules < <(git ls-files --stage | awk '$1 == "160000" && $4 != "desktop" {print $4}')
@@ -29,13 +58,15 @@ jobs:
         with:
           working-directory: upstream-estella
       - uses: mymindstorm/setup-emsdk@v16
+        if: steps.engine.outputs.ready != 'true'
         with:
-          version: 5.0.0
+          version: ${{ env.EMSDK_VERSION }}
           actions-cache-folder: .emsdk-ci
       - name: Test rally and input
         working-directory: estella-projection
         run: npm test
       - name: Build Estella WebAssembly and SDK
+        if: steps.engine.outputs.ready != 'true'
         working-directory: upstream-estella
         run: |
           node build-tools/cli.js build -t web --no-sync
@@ -48,6 +79,14 @@ jobs:
           node pipeline/bin/estella.mjs export ../estella-projection --platform web --wasm build/wasm/web --out ../estella-web
           cp LICENSE ../estella-web/ESTELLA-LICENSE
           if test -f NOTICE; then cp NOTICE ../estella-web/ESTELLA-NOTICE; fi
+      - name: Save compiled Estella
+        if: steps['engine-cache'].outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            upstream-estella/build/wasm/web
+            upstream-estella/sdk/dist
+          key: ${{ steps['engine-cache'].outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: pingpong-estella-web
