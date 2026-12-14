@@ -1,6 +1,7 @@
 import sensor from '../../src/hardware/wt9011dcl.js';
 import paddleFactory from '../../src/hardware/paddle-session.js';
 import '../../src/hardware/browser-ble.js';
+import { storageForPaddle } from './paddle-storage.mjs';
 
 let root:HTMLDivElement|null=null, sound:AudioContext|null=null, audioAt=-Infinity;
 const pointerStart={x:0,y:0};let keyboard={x:0,y:0};let ble=false;
@@ -41,23 +42,7 @@ canvas{touch-action:none}
    keyboard={x:Math.max(-1,Math.min(1,keyboard.x+(e.code==='ArrowRight'?.12:e.code==='ArrowLeft'?-.12:0))),y:Math.max(-1,Math.min(1,keyboard.y+(e.code==='ArrowUp'?.12:e.code==='ArrowDown'?-.12:0)))};
    api.target(keyboard.x,keyboard.y);
  });
- const session=(paddleFactory as any)({
-  get:(k:string)=>{try{return JSON.parse(localStorage.getItem(k)??'null');}catch{return null;}},
-  set:(k:string,v:unknown)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}},
- });
- (globalThis as any).PingpongSensor=sensor;
- const bind=(window as any).bindBrowserPaddle;
- if(typeof bind==='function')bind(connect,{
-   onManualConnect:bootSound,
-   onStatus:(s:string)=>put('paddle-status',s),
-   onDevice:(device:BluetoothDevice)=>session.select(device.id,device.name??'WT 球拍'),
-   onOffline:(reconnect:boolean)=>{session.offline(reconnect);ble=false;api.mode(false);api.cancel();center.hidden=true;},
-   onFrame:(frame:unknown,now:number,packet:DataView)=>{
-     session.receive(frame,now,packet,(control:any)=>{
-       ble=true;api.mode(true);center.hidden=false;
-       if(control.aim){const [x,y,z]=control.aim.offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
-       if(control.stroke)api.stroke(now-(control.stroke.ageMs??0),control.stroke.power);
-     });
+ const session=(paddleFactory as any)(storageForPaddle(localStorage));
      if(session.panel?.detail)put('paddle-status',session.panel.detail);
    },
  });

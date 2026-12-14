@@ -2,6 +2,7 @@ name: Estella Web Preview
 on:
   push:
     branches: [qa/estella-web-20261214]
+    paths: [estella-projection/**]
   workflow_dispatch:
 permissions:
   contents: read

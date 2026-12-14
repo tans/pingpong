@@ -2,6 +2,7 @@ name: Estella First Person Check
 on:
   push:
     branches: [qa/estella-web-20261214]
+    paths: [estella-first-person/**]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +35,7 @@ jobs:
       - name: Verify checked-in court can be regenerated
         working-directory: estella-first-person
         run: |
-          node --test tests/rules.test.mjs
+          node --test tests/rules.test.mjs tests/calibration.test.mjs
           node generate-scene.mjs
           git diff --exit-code -- assets/scenes/main.esscene
       - name: Build Estella WebAssembly and SDK
