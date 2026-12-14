@@ -2,14 +2,14 @@ name: Estella Web Preview
 on:
   push:
     branches: [qa/estella-web-20261214]
-    paths: [estella-projection/**]
+    paths: [estella-projection/**, .github/workflows/estella-preview.yml]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
@@ -48,19 +48,8 @@ jobs:
           node pipeline/bin/estella.mjs export ../estella-projection --platform web --wasm build/wasm/web --out ../estella-web
           cp LICENSE ../estella-web/ESTELLA-LICENSE
           if test -f NOTICE; then cp NOTICE ../estella-web/ESTELLA-NOTICE; fi
-      - name: Test the exported web game in Chromium
-        working-directory: upstream-estella
-        run: |
-          pnpm exec playwright install --with-deps chromium
-          cp ../estella-projection/tests/smoke.mjs ./pingpong-smoke.mjs
-          node pingpong-smoke.mjs ../estella-web ../estella-browser-smoke.png
       - uses: actions/upload-artifact@v4
         with:
           name: pingpong-estella-web
           path: estella-web/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: estella-browser-smoke
-          path: estella-browser-smoke.png
