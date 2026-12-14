@@ -42,6 +42,27 @@
   play.addEventListener('click', startMatch);
   const trace = PingpongLiveTrace({source:'browser',build:'h5-nine-axis-trace-20261212.1',clock:()=>performance.now(),storage:{
     get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)}});
+  const cloudToggle = document.querySelector('#cloud-trace-toggle');
+  const cloudStatus = document.querySelector('#cloud-trace-status');
+  const cloudConfig = document.querySelector('meta[name="paddle-telemetry"]');
+  const uploader = !native && cloudToggle && cloudConfig?.content === 'enabled'
+    ? window.createPaddleUploader({
+      view: 'classic',
+      endpoint: cloudConfig.dataset.endpoint || undefined,
+      status(message) {
+        cloudStatus.textContent = message;
+        cloudToggle.textContent = uploader.active ? '停止上传' : '上传球拍数据';
+      }
+    })
+    : null;
+  if (uploader) {
+    cloudToggle.hidden = false;
+    cloudToggle.onclick = () => {
+      if (uploader.active) uploader.stop();
+      else uploader.start();
+    };
+    window.addEventListener('pagehide', () => uploader.stop());
+  }
   const traceToggle=document.querySelector('#trace-toggle'), traceExport=document.querySelector('#trace-export');
   traceToggle.onclick=()=>{
     if(trace.active) trace.stop();
@@ -161,6 +182,7 @@
         if (control.stroke) return (result=game.swingWithResult(control.stroke));
       });
       trace.motion(motion,now,control,result);
+      uploader?.push(motion,now,control?.aim?.offset,control?.stroke?.power);
       if (before !== paddle.calibration) trace.event('calibration-applied',{calibration:paddle.calibration});
       if (!wasReady && paddle.ready) linkMessage = deviceName + ' · 可以开始';
       refreshControls();

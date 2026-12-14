@@ -2,7 +2,7 @@ name: Estella Web Preview
 on:
   push:
     branches: [qa/estella-web-20261214]
-    paths: [estella-projection/**, estella-first-person/**, src/hardware/**, test/sample-clock.test.mjs, .github/workflows/estella-preview.yml, .github/workflows/estella-first-person-check.yml]
+    paths: [estella-projection/**, estella-first-person/**, src/hardware/**, .github/workflows/estella-preview.yml, .github/workflows/estella-first-person-check.yml]
   workflow_dispatch:
     inputs:
       browser_smoke:
@@ -79,6 +79,7 @@ jobs:
         working-directory: upstream-estella
         run: |
           node pipeline/bin/estella.mjs export ../estella-projection --platform web --wasm build/wasm/web --out ../estella-web
+          node ../scripts/mark-estella-telemetry.cjs ../estella-web/index.html
           cp LICENSE ../estella-web/ESTELLA-LICENSE
           if test -f NOTICE; then cp NOTICE ../estella-web/ESTELLA-NOTICE; fi
       - name: Save compiled Estella

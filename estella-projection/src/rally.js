@@ -23,7 +23,7 @@ export function serveVelocity(ball,target,duration,landingFraction){
 }
 export function makeRally(driver){
  const trace=[];
- const record=(entry)=>{trace.push({t, ...entry});if(trace.length>36)trace.shift()};
+ const record=(entry)=>{trace.push({t, ...entry});if(trace.length>36)trace.shift();driver.observe?.(entry);};
  let serveToken=0;
  let state='idle',t=0,at=0,due=0,queued=null,ball=null,points=0,npcPoints=0,hit=0,serial=0,npcReturns=0;
  let swingAt=-Infinity,pressure=0,strength=0,npcSuper=false,playerSuper=false,counter=false,winning=false,landings=0,floors=0,bounce=null,strike=null;

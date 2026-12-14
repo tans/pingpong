@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="dark">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<head>
+<meta name="paddle-telemetry" content="disabled"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>乒乓对打 · 人机 11 分赛</title>
 <link rel="stylesheet" href="./src/tools/ui.css">
 <style>
@@ -28,7 +29,7 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 </style></head>
 <body><canvas tabindex="0" aria-label="第一视角人机乒乓球球台，方向键移动球拍"></canvas>
 <a id="desktop-download" href="./desktop.html">下载桌面版</a>
-<div id="trace-controls"><button type="button" class="btn" id="trace-export" hidden>导出记录</button><button type="button" class="btn" id="trace-toggle">运动记录</button></div>
+<div id="trace-controls"><button type="button" class="btn" id="trace-export" hidden>导出记录</button><button type="button" class="btn" id="trace-toggle">运动记录</button><button type="button" class="btn" id="cloud-trace-toggle" title="开启后每 5 秒向本站上传球拍运动数据" hidden>上传球拍数据</button><span id="cloud-trace-status" role="status"></span></div>
 <div id="match-controls">
 <div id="match-actions">
 <button id="play-match" type="button" class="btn">开始对打</button>
@@ -56,7 +57,8 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 <script src="./src/hardware/browser-ble.js?v=nine-axis-trace-1"></script>
 <script src="./src/hardware/paddle-session.js"></script>
 <script src="./src/sound.js"></script>
-<script src="./src/browser.js?v=nine-axis-trace-1"></script>
+<script src="./src/hardware/telemetry-uploader.js?v=3"></script>
+<script src="./src/browser.js?v=telemetry-3"></script>
 </body>
 </html>
 
