@@ -17,7 +17,7 @@ export function mountFirstPerson(api:any){
  root.innerHTML=`<style>
 #match-ui{position:fixed;inset:0;pointer-events:none;z-index:10;color:#181818;font:600 15px system-ui,sans-serif;--paper:#fafafa;--ink:#181818;--line:#d5d5d5}
 #match-ui header{position:absolute;top:max(18px,env(safe-area-inset-top));left:clamp(14px,4vw,54px);right:clamp(14px,4vw,54px);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-#match-ui .match-brand{display:grid;gap:2px;color:var(--ink);border-left:4px solid var(--ink);padding:2px 0 2px 11px;text-shadow:0 1px var(--paper)}
+#match-ui .match-brand{display:grid;gap:2px;color:var(--ink);border-left:4px solid var(--ink);padding:4px 8px 4px 10px;background:var(--paper);text-shadow:0 1px var(--paper)}
 #match-ui .match-brand b{font-size:clamp(18px,3vw,31px);font-weight:900;font-style:italic;letter-spacing:-.065em;line-height:1}
 #match-ui .match-brand small{font-size:10px;font-weight:750;letter-spacing:.13em}
 #match-ui .match-meter{display:grid;justify-items:end;gap:6px}

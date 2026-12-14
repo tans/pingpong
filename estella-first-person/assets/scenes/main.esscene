@@ -188,9 +188,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.2,
-              "g": 0.2,
-              "b": 0.2,
+              "r": 0.65,
+              "g": 0.65,
+              "b": 0.65,
               "a": 1
             },
             "lit": false,
@@ -634,12 +634,12 @@
           "data": {
             "position": {
               "x": 0,
-              "y": 31,
-              "z": -320
+              "y": 84,
+              "z": -321
             },
             "scale": {
-              "x": 7,
-              "y": 2.14,
+              "x": 15,
+              "y": 4.4,
               "z": 0.04
             }
           }
@@ -649,9 +649,9 @@
           "data": {
             "mesh": "builtin:cube",
             "color": {
-              "r": 0.98,
-              "g": 0.98,
-              "b": 0.98,
+              "r": 0.99,
+              "g": 0.99,
+              "b": 0.99,
               "a": 1
             },
             "lit": false,
@@ -881,6 +881,44 @@
     },
     {
       "id": 22,
+      "name": "Floor mat",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": -76.19,
+              "z": -8
+            },
+            "scale": {
+              "x": 15,
+              "y": 0.0034999999999999996,
+              "z": 9.3
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.95,
+              "g": 0.95,
+              "b": 0.95,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 23,
       "name": "Wall seam",
       "parent": null,
       "children": [],
@@ -918,7 +956,7 @@
       "visible": true
     },
     {
-      "id": 23,
+      "id": 24,
       "name": "Wainscot base",
       "parent": null,
       "children": [],
@@ -956,7 +994,7 @@
       "visible": true
     },
     {
-      "id": 24,
+      "id": 25,
       "name": "Overhead seam",
       "parent": null,
       "children": [],
@@ -994,7 +1032,7 @@
       "visible": true
     },
     {
-      "id": 25,
+      "id": 26,
       "name": "Window paper",
       "parent": null,
       "children": [],
@@ -1032,7 +1070,7 @@
       "visible": true
     },
     {
-      "id": 26,
+      "id": 27,
       "name": "Window mullion",
       "parent": null,
       "children": [],
@@ -1070,7 +1108,7 @@
       "visible": true
     },
     {
-      "id": 27,
+      "id": 28,
       "name": "Window mullion",
       "parent": null,
       "children": [],
@@ -1108,7 +1146,7 @@
       "visible": true
     },
     {
-      "id": 28,
+      "id": 29,
       "name": "Window mullion",
       "parent": null,
       "children": [],
@@ -1146,44 +1184,6 @@
       "visible": true
     },
     {
-      "id": 29,
-      "name": "Window crossbar",
-      "parent": null,
-      "children": [],
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": {
-              "x": -140,
-              "y": 36,
-              "z": -315
-            },
-            "scale": {
-              "x": 0.92,
-              "y": 0.01,
-              "z": 0.01
-            }
-          }
-        },
-        {
-          "type": "MeshRenderer",
-          "data": {
-            "mesh": "builtin:cube",
-            "color": {
-              "r": 0.45,
-              "g": 0.45,
-              "b": 0.45,
-              "a": 1
-            },
-            "lit": false,
-            "opaque": true
-          }
-        }
-      ],
-      "visible": true
-    },
-    {
       "id": 30,
       "name": "Window crossbar",
       "parent": null,
@@ -1194,7 +1194,7 @@
           "data": {
             "position": {
               "x": -140,
-              "y": 59,
+              "y": 36,
               "z": -315
             },
             "scale": {
@@ -1232,7 +1232,7 @@
           "data": {
             "position": {
               "x": -140,
-              "y": 82,
+              "y": 59,
               "z": -315
             },
             "scale": {
@@ -1261,6 +1261,44 @@
     },
     {
       "id": 32,
+      "name": "Window crossbar",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -140,
+              "y": 82,
+              "z": -315
+            },
+            "scale": {
+              "x": 0.92,
+              "y": 0.01,
+              "z": 0.01
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.45,
+              "g": 0.45,
+              "b": 0.45,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 33,
       "name": "Window sill",
       "parent": null,
       "children": [],
@@ -1298,7 +1336,7 @@
       "visible": true
     },
     {
-      "id": 33,
+      "id": 34,
       "name": "Window paper",
       "parent": null,
       "children": [],
@@ -1336,7 +1374,7 @@
       "visible": true
     },
     {
-      "id": 34,
+      "id": 35,
       "name": "Window mullion",
       "parent": null,
       "children": [],
@@ -1374,7 +1412,7 @@
       "visible": true
     },
     {
-      "id": 35,
+      "id": 36,
       "name": "Window mullion",
       "parent": null,
       "children": [],
@@ -1412,7 +1450,7 @@
       "visible": true
     },
     {
-      "id": 36,
+      "id": 37,
       "name": "Window mullion",
       "parent": null,
       "children": [],
@@ -1450,7 +1488,7 @@
       "visible": true
     },
     {
-      "id": 37,
+      "id": 38,
       "name": "Window crossbar",
       "parent": null,
       "children": [],
@@ -1488,7 +1526,7 @@
       "visible": true
     },
     {
-      "id": 38,
+      "id": 39,
       "name": "Window crossbar",
       "parent": null,
       "children": [],
@@ -1526,7 +1564,7 @@
       "visible": true
     },
     {
-      "id": 39,
+      "id": 40,
       "name": "Window crossbar",
       "parent": null,
       "children": [],
@@ -1564,7 +1602,7 @@
       "visible": true
     },
     {
-      "id": 40,
+      "id": 41,
       "name": "Window sill",
       "parent": null,
       "children": [],
@@ -1602,7 +1640,7 @@
       "visible": true
     },
     {
-      "id": 41,
+      "id": 42,
       "name": "Wall upright",
       "parent": null,
       "children": [],
@@ -1640,7 +1678,7 @@
       "visible": true
     },
     {
-      "id": 42,
+      "id": 43,
       "name": "Wall upright",
       "parent": null,
       "children": [],
@@ -1678,7 +1716,7 @@
       "visible": true
     },
     {
-      "id": 43,
+      "id": 44,
       "name": "Wall upright",
       "parent": null,
       "children": [],
@@ -1716,7 +1754,7 @@
       "visible": true
     },
     {
-      "id": 44,
+      "id": 45,
       "name": "Wall upright",
       "parent": null,
       "children": [],
@@ -1754,7 +1792,7 @@
       "visible": true
     },
     {
-      "id": 45,
+      "id": 46,
       "name": "Floor court boundary",
       "parent": null,
       "children": [],
@@ -1792,7 +1830,7 @@
       "visible": true
     },
     {
-      "id": 46,
+      "id": 47,
       "name": "Floor court boundary",
       "parent": null,
       "children": [],
@@ -1830,7 +1868,7 @@
       "visible": true
     },
     {
-      "id": 47,
+      "id": 48,
       "name": "Table ink edge",
       "parent": null,
       "children": [],
@@ -1868,7 +1906,7 @@
       "visible": true
     },
     {
-      "id": 48,
+      "id": 49,
       "name": "Table ink edge",
       "parent": null,
       "children": [],
@@ -1906,7 +1944,7 @@
       "visible": true
     },
     {
-      "id": 49,
+      "id": 50,
       "name": "Table end edge",
       "parent": null,
       "children": [],
@@ -1944,7 +1982,7 @@
       "visible": true
     },
     {
-      "id": 50,
+      "id": 51,
       "name": "Table end edge",
       "parent": null,
       "children": [],
@@ -1982,7 +2020,7 @@
       "visible": true
     },
     {
-      "id": 51,
+      "id": 52,
       "name": "Net paper tape",
       "parent": null,
       "children": [],
@@ -2020,7 +2058,7 @@
       "visible": true
     },
     {
-      "id": 52,
+      "id": 53,
       "name": "Net post",
       "parent": null,
       "children": [],
@@ -2058,7 +2096,7 @@
       "visible": true
     },
     {
-      "id": 53,
+      "id": 54,
       "name": "Net post",
       "parent": null,
       "children": [],
@@ -2086,6 +2124,1284 @@
               "r": 0.18,
               "g": 0.18,
               "b": 0.18,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 55,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -84.46153846153847,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 56,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -77.42307692307692,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 57,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -70.38461538461537,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 58,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -63.34615384615385,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 59,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -56.307692307692314,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 60,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -49.26923076923077,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 61,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -42.23076923076923,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 62,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -35.192307692307686,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 63,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -28.153846153846157,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 64,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -21.115384615384613,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 65,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -14.076923076923078,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 66,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": -7.038461538461534,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 67,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 68,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 7.038461538461534,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 69,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 14.076923076923068,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 70,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 21.11538461538462,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 71,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 28.153846153846157,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 72,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 35.192307692307686,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 73,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 42.230769230769226,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 74,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 49.269230769230774,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 75,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 56.307692307692314,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 76,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 63.34615384615385,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 77,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 70.38461538461537,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 78,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 77.42307692307693,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 79,
+      "name": "Net warp",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 84.46153846153847,
+              "y": 7.625,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 0.0022,
+              "y": 0.1525,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.31,
+              "g": 0.31,
+              "b": 0.31,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 80,
+      "name": "Net weft",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 3,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 1.83,
+              "y": 0.0024,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.35,
+              "g": 0.35,
+              "b": 0.35,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 81,
+      "name": "Net weft",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 6,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 1.83,
+              "y": 0.0024,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.35,
+              "g": 0.35,
+              "b": 0.35,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 82,
+      "name": "Net weft",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 9,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 1.83,
+              "y": 0.0024,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.35,
+              "g": 0.35,
+              "b": 0.35,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 83,
+      "name": "Net weft",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 12,
+              "z": 0.47
+            },
+            "scale": {
+              "x": 1.83,
+              "y": 0.0024,
+              "z": 0.0012
+            }
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.35,
+              "g": 0.35,
+              "b": 0.35,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 84,
+      "name": "player grip",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 12.2,
+              "z": 156
+            },
+            "scale": {
+              "x": 0.045,
+              "y": 0.1,
+              "z": 0.017
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "player-grip"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.2,
+              "g": 0.2,
+              "b": 0.2,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 85,
+      "name": "player grip tape",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 12.2,
+              "z": 156
+            },
+            "scale": {
+              "x": 0.025,
+              "y": 0.08,
+              "z": 0.019
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "player-grip"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.71,
+              "g": 0.71,
+              "b": 0.71,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 86,
+      "name": "opponent grip",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 12.2,
+              "z": -147
+            },
+            "scale": {
+              "x": 0.045,
+              "y": 0.1,
+              "z": 0.017
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "opponent-grip"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.2,
+              "g": 0.2,
+              "b": 0.2,
+              "a": 1
+            },
+            "lit": false,
+            "opaque": true
+          }
+        }
+      ],
+      "visible": true
+    },
+    {
+      "id": 87,
+      "name": "opponent grip tape",
+      "parent": null,
+      "children": [],
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": {
+              "x": 0,
+              "y": 12.2,
+              "z": -147
+            },
+            "scale": {
+              "x": 0.025,
+              "y": 0.08,
+              "z": 0.019
+            }
+          }
+        },
+        {
+          "type": "ArenaPart",
+          "data": {
+            "kind": "opponent-grip"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "data": {
+            "mesh": "builtin:cube",
+            "color": {
+              "r": 0.71,
+              "g": 0.71,
+              "b": 0.71,
               "a": 1
             },
             "lit": false,
