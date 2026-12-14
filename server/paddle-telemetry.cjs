@@ -2,6 +2,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const {gzipSync,gunzipSync} = require('node:zlib');
 const {randomUUID} = require('node:crypto');
 const MAX_BODY=384*1024, MAX_ROWS=1250, WINDOW=60000;
 const endpoint='/api/paddle-telemetry/v1/batches';
@@ -22,13 +23,15 @@ function makeServer({dir,origin,maxBytes=512*1024*1024,now=Date.now}){
  if(!origin||new URL(origin).origin!==origin)throw Error('Configure the exact TELEMETRY_ORIGIN (no trailing slash).');
  fs.mkdirSync(dir,{recursive:true,mode:0o700});
  let used=0, buckets=new Map(), windowAt=now(), total=0;
- for(const f of fs.readdirSync(dir,{withFileTypes:true}))if(f.isFile()&&f.name.endsWith('.json'))used+=fs.statSync(path.join(dir,f.name)).size;
+ for(const f of fs.readdirSync(dir,{withFileTypes:true}))if(f.isFile()&&f.name.endsWith('.json.gz'))used+=fs.statSync(path.join(dir,f.name)).size;
  const reply=(res,code,message)=>{res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify({status:message}));};
  const server=http.createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
   if(req.url!==endpoint)return reply(res,404,'not_found');
   if(req.method!=='POST'){res.setHeader('Allow','POST');return reply(res,405,'method');}
   if(req.headers.origin!==origin)return reply(res,403,'origin');
   if(req.headers['content-type']?.split(';')[0]?.trim()!=='application/json')return reply(res,415,'json_required');
+  const encoding=req.headers['content-encoding']??'identity';
+  if(!['identity','gzip'].includes(encoding))return reply(res,415,'encoding');
   if(Number(req.headers['content-length'])>MAX_BODY)return reply(res,413,'body_too_large');
   if(now()-windowAt>=WINDOW){windowAt=now();total=0;buckets.clear();}
   if(++total>600){res.setHeader('Retry-After','60');return reply(res,429,'busy');}
@@ -41,19 +44,24 @@ function makeServer({dir,origin,maxBytes=512*1024*1024,now=Date.now}){
    }
   }catch{if(!over&&!res.destroyed)return reply(res,400,'incomplete');}
   if(over){if(!res.destroyed){res.setHeader('Connection','close');reply(res,413,'body_too_large');}return;}
+  let dataIn=Buffer.concat(chunks);
+  if(encoding==='gzip'){
+   try{dataIn=gunzipSync(dataIn,{maxOutputLength:MAX_BODY});}
+   catch(e){return e.code==='ERR_BUFFER_TOO_LARGE'?reply(res,413,'expanded_body_too_large'):reply(res,400,'gzip');}
+  }
   let batch;
-  try{batch=JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{return reply(res,400,'json');}
+  try{batch=JSON.parse(dataIn.toString('utf8'));}catch{return reply(res,400,'json');}
   if(!valid(batch))return reply(res,422,'schema');
-  const target=path.join(dir,`${batch.session}.${batch.seq}.json`);
+  const target=path.join(dir,`${batch.session}.${batch.seq}.json.gz`);
   const encoded=JSON.stringify(batch);
   try{
    if(fs.existsSync(target)){
-    const prior=JSON.parse(fs.readFileSync(target,'utf8'));
+    const prior=JSON.parse(gunzipSync(fs.readFileSync(target),{maxOutputLength:MAX_BODY+1024}).toString('utf8'));
     return JSON.stringify(prior.batch)===encoded?reply(res,200,'duplicate'):reply(res,409,'sequence_conflict');
    }
    const count=(buckets.get(batch.session)??0)+1;buckets.set(batch.session,count);
    if(count>18){res.setHeader('Retry-After','60');return reply(res,429,'session_rate');}
-   const data=Buffer.from(JSON.stringify({receivedAt:new Date(now()).toISOString(),batch})+'\n');
+   const data=gzipSync(Buffer.from(JSON.stringify({receivedAt:new Date(now()).toISOString(),batch})+'\n'));
    if(used+data.length>maxBytes)return reply(res,507,'storage_full');
    const temp=path.join(dir,'.'+randomUUID()+'.part');
    try{fs.writeFileSync(temp,data,{flag:'wx',mode:0o600});fs.linkSync(temp,target);}

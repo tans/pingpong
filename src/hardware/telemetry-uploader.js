@@ -2,7 +2,11 @@
  if(typeof module!=='undefined'&&module.exports)module.exports=factory;
  else root.createPaddleUploader=factory;
 })(globalThis,function({view,fetchImpl=globalThis.fetch.bind(globalThis),clock=()=>performance.now(),
- newId=()=>crypto.randomUUID(),schedule=setInterval,cancel=clearInterval,status=()=>{}}){
+ newId=()=>crypto.randomUUID(),schedule=setInterval,cancel=clearInterval,status=()=>{},
+ compress=async blob=>{
+  if(typeof CompressionStream!=='function')return null;
+  return new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+ }}){
  const endpoint='/api/paddle-telemetry/v1/batches', cap=1125, queueCap=6;
  let timer=null, session=null, started=0, seq=0, rows=[], queue=[], pending=false, active=false,dropped=0;
  const vector=o=>o&&[o.x,o.y,o.z].every(Number.isFinite)?[o.x,o.y,o.z]:null;
@@ -17,9 +21,13 @@
   if(pending||!queue.length)return;
   pending=true;let delivered=false;const batch=queue[0];
   try{
-   const body=JSON.stringify(batch);
-   const r=await fetchImpl(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
-    body,keepalive:body.length<60000,signal:AbortSignal.timeout(4500)});
+   const plain=new Blob([JSON.stringify(batch)],{type:'application/json'});
+   const packed=plain.size>=1024?await compress(plain).catch(()=>null):null;
+   const gzip=packed&&packed.size<plain.size;
+   const body=gzip?packed:plain,headers={'Content-Type':'application/json'};
+   if(gzip)headers['Content-Encoding']='gzip';
+   const r=await fetchImpl(endpoint,{method:'POST',headers,credentials:'same-origin',
+    body,keepalive:body.size<60000,signal:AbortSignal.timeout(4500)});
    if(r.ok){delivered=true;queue.shift();message(active?'上传中 · 每 5 秒':'已停止上传');}
    else if(r.status===429||r.status>=500){message('服务器暂不可用，将重试');}
    else {dropped+=batch.rows.length;queue.shift();message('上传被拒绝 ('+r.status+')');}

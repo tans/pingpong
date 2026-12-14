@@ -43,7 +43,8 @@
   const trace = PingpongLiveTrace({source:'browser',build:'h5-nine-axis-trace-20261212.1',clock:()=>performance.now(),storage:{
     get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)}});
   const cloudToggle=document.querySelector('#cloud-trace-toggle'),cloudStatus=document.querySelector('#cloud-trace-status');
-  const uploader=cloudToggle&&window.createPaddleUploader({view:'classic',status:s=>{
+  const cloudEnabled=document.querySelector('meta[name="paddle-telemetry"]')?.content==='enabled';
+  const uploader=cloudToggle&&cloudEnabled&&window.createPaddleUploader({view:'classic',status:s=>{
     cloudStatus.textContent=s;cloudToggle.textContent=uploader.active?'停止上传':'上传球拍数据';
   }});
   if(uploader&&!native){
