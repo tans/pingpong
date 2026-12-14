@@ -76,7 +76,7 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
         }
       }
       if (sampleClock && motion && buffered) buffered.push({motion,packet});
-      else onFrame(motion, time, packet,time);
+      else onFrame(motion, time, packet);
     }, onQuaternion, onFusionMode, onMagnetic, rate?.register);
 
     function disconnected() {

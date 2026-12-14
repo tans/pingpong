@@ -34,3 +34,26 @@ test('one 10 Hz sample stays one; burst chronology cannot cross the last receipt
  const jitter=c.assign(1260,5);assert.ok(jitter[0]>1250);assert.equal(jitter[4],1260);
  c.reset();assert.deepEqual(c.assign(20,1),[20]);
 });
+
+test('the optional batch clock does not change the classic BLE callback contract',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const vm=await import('node:vm');
+ const source=readFileSync(new URL('../src/hardware/browser-ble.js',import.meta.url),'utf8');
+ const sandbox={window:{addEventListener(){}},navigator:{bluetooth:{requestDevice:async()=>device}},
+  setTimeout:()=>1,clearTimeout(){},performance:{now:()=>100},
+  localStorage:{getItem(){return null},setItem(){},removeItem(){}},
+  PingpongSensor:{MOTION_TIMEOUT_MS:3000,createNotificationReader(onFrame){
+   return (p,t)=>{for(let i=0;i<5;i++)onFrame({i},t,p);return [5,0,0];};
+  }}};
+ let deliver,click;
+ const stream={addEventListener(_n,f){deliver=f;},async startNotifications(){}};
+ const device={id:'test',gatt:{async connect(){return this;},async getPrimaryService(){return {getCharacteristic:async()=>stream};}},addEventListener(){}};
+ vm.runInNewContext(source,sandbox);
+ for(const clock of [undefined,createSampleClock()]){
+  const seen=[];sandbox.window.bindBrowserPaddle({addEventListener(_n,f){click=f;}},{sampleClock:clock,onStatus(){},onDevice(){},onOffline(){},onFrame(...args){seen.push(args);}});
+  click();await new Promise(setImmediate);deliver({target:{value:new DataView(new ArrayBuffer(100))}});
+  assert.equal(seen.length,5);
+  assert.deepEqual(seen.map(row=>row[1]),clock?[20,40,60,80,100]:[100,100,100,100,100]);
+  assert.ok(seen.every(row=>row.length===(clock?4:3)));
+ }
+});
