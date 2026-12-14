@@ -13,10 +13,10 @@ const server=createServer(async (req,res)=>{
  }catch{res.writeHead(404).end()}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-let browser;
+let browser,page;
 try{
  browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- const page=await browser.newPage({viewport:{width:1280,height:720}});
+ page=await browser.newPage({viewport:{width:1280,height:720}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.error(m.text())});
  await page.goto('http://127.0.0.1:'+server.address().port+'/');
  const hud=page.locator('#pingpong-hud');
@@ -29,11 +29,17 @@ try{
  await page.keyboard.press('Space');
  await state('return');
  assert.match(await page.locator('#count').textContent(),/回球 1/);
- await state('waiting');
+ await page.waitForFunction(()=>{
+   const snap=JSON.parse(document.getElementById('pingpong-hud')?.dataset.rallySnapshot??'{}');
+   return snap.state==='waiting'&&snap.npcReturns===1&&snap.points===0&&snap.npcPoints===0;
+ },null,{timeout:15000});
  await page.keyboard.press('Shift+Space');
  await state('point');
  await page.waitForFunction(()=>document.getElementById('pingpong-hud')?.dataset.bounce==='floor');
  if(process.argv[3])await page.screenshot({path:process.argv[3]});
  assert.deepEqual(errors,[]);
  console.log('Estella web build: keyboard rally, Box2D table/floor contacts, heavy point passed');
+}catch(e){
+ if(page){console.error('Rally snapshot:',await page.locator('#pingpong-hud').getAttribute('data-rally-snapshot').catch(()=>null));if(process.argv[3])await page.screenshot({path:process.argv[3]}).catch(()=>{});}
+ throw e;
 }finally{await browser?.close();server.close()}

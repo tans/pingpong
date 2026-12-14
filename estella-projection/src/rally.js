@@ -72,6 +72,7 @@ export function makeRally(driver){
      if(c.kind==='floor')floors++;
     }
    }
+   if((state==='incoming'||state==='return')&&t-at>2700){drop(state==='incoming');return}
    if(!body)return;
    if(state==='incoming'&&ball.x>=COURT.catch){
     if(!landings){drop(true);return}
@@ -83,7 +84,7 @@ export function makeRally(driver){
     ready();
    }
   },
-  view(){return {state,ball,points,npcPoints,hit,age:t-at,swingAge:t-swingAt,npcSuper,playerSuper,strength,
+  view(){return {state,ball,points,npcPoints,hit,npcReturns,landings,age:t-at,swingAge:t-swingAt,npcSuper,playerSuper,strength,
     bounce:bounce?{...bounce,age:t-bounce.t}:null,strike:strike&&state==='return'?{...strike,age:t-strike.t}:null}}
  };
 }
