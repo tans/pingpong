@@ -11,7 +11,7 @@ const ink=(name,p,size,v)=>entity(name,t(p,scale(size)),mesh('cube',v,v,v));
 entity('First-person camera',t([0,75,268],{rotation:{x:-.135,y:0,z:0,w:.990845}}),
  C('Camera',{projectionType:0,fov:52,nearPlane:2,farPlane:3000,isActive:true,priority:0}));
 for(const s of surfaces){
- const id=s.name.toLowerCase(),color=id==='table'?[.74,.74,.74]:id==='net'?[.20,.20,.20]:[.94,.94,.94];
+ const id=s.name.toLowerCase(),color=id==='table'?[.74,.74,.74]:id==='net'?[.65,.65,.65]:[.94,.94,.94];
  entity(s.name,t(s.position),mark(id),C('RigidBody3D',{bodyType:0}),
   C('BoxCollider3D',{halfExtents:vector(s.size.map(x=>x/2)),restitution:s.restitution,friction:s.friction}));
  entity(s.name+' mesh',t(s.position,scale(s.size)),mesh('cube',...color));
@@ -24,7 +24,8 @@ for(const side of [-1,1]){
 }
 entity('Center line',t([0,.12,0],scale([.7,.24,court.length])),mesh('cube',.34,.34,.34));
 // Architecture is ink only: no ArenaPart, hitboxes or changes to the camera.
-ink('Paper wall',[0,31,-320],[700,214,4],.98);
+// Keep the entire viewport in the paper-colored room without changing physics.
+ink('Paper wall',[0,84,-321],[1500,440,4],.99);
 for(const [kind,z] of [['player',156],['opponent',-147]]){
  const c=kind==='player'?[.15,.15,.15]:[.29,.29,.29];
  entity(kind+' paddle body',t([0,23.5,z]),mark(kind),C('RigidBody3D',{bodyType:1}),
@@ -32,6 +33,7 @@ for(const [kind,z] of [['player',156],['opponent',-147]]){
  entity(kind+' paddle face',t([0,23.5,z],scale([16.8,17.6,1.5])),mark(kind+'-mesh'),mesh('sphere',...c));
 }
 entity('Yellow match ball',t([0,-130,0],scale([4,4,4])),mark('ball-mesh'),mesh('sphere',1,.66,.025));
+ink('Floor mat',[0,-76.19,-8],[1500,.35,930],.95);
 ink('Wall seam',[0,-44,-316],[700,1,1],.66);
 ink('Wainscot base',[0,-72,-316],[700,1,1],.56);
 ink('Overhead seam',[0,106,-316],[700,1,1],.66);
@@ -49,4 +51,10 @@ for(const z of [-court.length/2,court.length/2])ink('Table end edge',[0,-1.1,z],
 const netSpan=court.width+2*court.netOverhang;
 ink('Net paper tape',[0,court.netHeight-.45,0],[netSpan,.9,1],.94);
 for(const x of [-netSpan/2,netSpan/2])ink('Net post',[x,court.netHeight/2,0],[1.4,court.netHeight,1.4],.18);
+for(let j=1;j<26;j++)ink('Net warp',[netSpan*(j/26-.5),court.netHeight/2,.47],[.22,court.netHeight,.12],.31);
+for(const y of [3,6,9,12])ink('Net weft',[0,y,.47],[netSpan,.24,.12],.35);
+for(const [kind,z] of [['player',156],['opponent',-147]]){
+ entity(kind+' grip',t([0,12.2,z],scale([4.5,10,1.7])),mark(kind+'-grip'),mesh('cube',.20,.20,.20));
+ entity(kind+' grip tape',t([0,12.2,z],scale([2.5,8,1.9])),mark(kind+'-grip'),mesh('cube',.71,.71,.71));
+}
 fs.writeFileSync(new URL('./assets/scenes/main.esscene',import.meta.url),JSON.stringify({version:4,name:'Main',entities},null,2)+'\n');
