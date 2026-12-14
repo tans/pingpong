@@ -1,8 +1,5 @@
 name: Estella First Person Check
 on:
-  push:
-    branches: [feat/estella-first-person]
-    paths: [estella-first-person/**, .github/workflows/estella-first-person-check.yml]
   workflow_dispatch:
 permissions:
   contents: read
