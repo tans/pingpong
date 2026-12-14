@@ -1,4 +1,5 @@
 import { registerDrawCallback } from 'esengine';
+import {translateHandleAnchor} from './paddle-art-anchor.js';
 import {matchTelemetry} from '../../src/hardware/match-telemetry.mjs';
 import { makeBrush, InkPath as Path2D } from './brush.js';
 let ctx;
@@ -137,6 +138,7 @@ function athlete(x,y,face,isSmile,stroke=0){
  outline('M-6 -3Q-7 1 -4 5Q0 9 4 5Q7 2 5 -3Q2 -6 -6 -3Z',white,1.2);
  outline('M-4 -2L3 -3M-3 0L4 -1M-2 2L4 1',null,.8,'#707070');
  ctx.restore();ctx.restore();
+ return {x:x+face*(shift+hx),y:y+hy}; // Exact handle origin used when drawing this pose.
 }
 
 
@@ -176,7 +178,11 @@ function fastBall(x,y,heading){
 export function mountArt(game){
  const keep=(fn)=>{ctx=makeBrush();fn();return ctx.mesh};
  const gym=keep(drawBackdrop);
- const frames=12, pose=(smile)=>Array.from({length:frames+1},(_,i)=>keep(()=>athlete(smile?78:878,420,smile?1:-1,smile,i/frames)));
+ const frames=12, pose=(smile)=>Array.from({length:frames+1},(_,i)=>{
+  ctx=makeBrush();
+  const handle=athlete(smile?78:878,420,smile?1:-1,smile,i/frames);
+  return {mesh:ctx.mesh,handle};
+ });
  const left=pose(true),right=pose(false),plain=keep(()=>ball(0,0));
  const fire=Array.from({length:8},(_,i)=>keep(()=>fireBall(0,0,i*16)));
  const fast=keep(()=>fastBall(0,0,1));
@@ -187,15 +193,18 @@ export function mountArt(game){
  registerDrawCallback('pingpong-ink',()=>{
   const v=game.view();
   gym.flush();
-  left[Math.round(phase(v.age/210)*frames)].flush();
+  left[Math.round(phase(v.age/210)*frames)].mesh.flush();
   const push=Math.max(phase(v.swingAge/210),v.strike?phase((v.strike.age+30)/180):0);
   const reach=v.strike?1-pinch(v.strike.age/145):0;
-  at(right,Math.round(push*frames)).flush({x:-14*reach,y:v.strike?(260-v.strike.y)*reach:0});
+  const player=at(right,Math.round(push*frames));
+  const poseShift={x:-14*reach,y:v.strike?(260-v.strike.y)*reach:0};
+  player.mesh.flush(poseShift);
   if(v.bounce&&v.bounce.age<112)at(rebounds,Math.floor(v.bounce.age/14)).flush({x:v.bounce.x,y:-v.bounce.y});
   if(v.ball){
    const ink=v.state==='return'&&v.playerSuper?fire[Math.floor(v.age/16)%fire.length]:v.state==='incoming'&&v.npcSuper?fast:plain;
    ink.flush({x:v.ball.x,y:-v.ball.y});
-   if(matchTelemetry.active)matchTelemetry.frame('draw',{phase:v.state,ball:v.ball,landed:v.landings>0});
+   if(matchTelemetry.active)matchTelemetry.frame('draw',{phase:v.state,ball:v.ball,landed:v.landings>0,
+     paddle:translateHandleAnchor(player.handle,poseShift),paddleKind:'cosmetic_handle'});
   }
   if(v.strike&&v.strike.age<144)at(strikes,Math.floor(v.strike.age/18)).flush({x:v.strike.x,y:-v.strike.y});
  });

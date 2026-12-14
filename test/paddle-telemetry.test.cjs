@@ -88,3 +88,12 @@ test('web export marker enables no tracking and rejects existing opt-in',()=>{
  assert.equal(mark(mark(html)),mark(html));
  assert.throws(()=>mark('<head><meta name="paddle-telemetry" content="enabled"></head>'),/Unexpected/);
 });
+
+test('v2 accepts named side outcomes and marks only positioned draw anchors cosmetic',()=>{
+ const reasons=['incoming_floor','incoming_net','return_floor','return_net','heavy_winner','weak_counter'];
+ const b={v:2,view:'side',session,seq:12,rows:[],events:[]};
+ for(const reason of reasons)assert.ok(valid({...b,events:[{t:0,k:'point',reason,actor:'player'}]}),reason);
+ assert.ok(valid({...b,events:[{t:0,k:'draw',p:[780,230,0],pKind:'cosmetic_handle'}]}));
+ assert.equal(valid({...b,events:[{t:0,k:'draw',pKind:'cosmetic_handle'}]}),false);
+ assert.equal(valid({...b,events:[{t:0,k:'contact',p:[780,230,0],pKind:'cosmetic_handle'}]}),false);
+});

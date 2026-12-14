@@ -33,9 +33,10 @@ export const matchTelemetry={
  motion(frame,sampled,received,position,power){if(this.active)recorder.push(frame,sampled,position,power,received);},
  event(kind,fields={},time=performance.now()){
   if(!this.active)return;
-  const {phase,ball,paddle,leg,landed,actor,reason,power,age}=fields;
+  const {phase,ball,paddle,paddleKind,leg,landed,actor,reason,power,age}=fields;
   const b=vector(ball),p=vector(paddle),meta={};
   if(phase)meta.phase=phase;if(b)meta.b=b;if(p)meta.p=p;
+  if(p&&kind==='draw'&&paddleKind==='cosmetic_handle')meta.pKind=paddleKind;
   if(Number.isSafeInteger(leg))meta.leg=leg;
   if(typeof landed==='boolean')meta.landed=landed;
   if(actor)meta.actor=actor;if(reason)meta.reason=reason;

@@ -19,7 +19,7 @@ const rally=makeRally({
  observe(e:any){
   if(!matchTelemetry.active)return;
   if(e.event==='drop')matchTelemetry.event('point',{phase:e.phase,ball:e.ball,landed:e.landings>0,
-    actor:e.won?'player':'opponent',reason:e.why==='no table by catch'?'no_table_player':e.why==='no table by opponent'?'no_table_opponent':e.why});
+    actor:e.won?'player':'opponent',reason:e.reason});
   else if(e.event==='launch'&&e.phase==='return')matchTelemetry.event('contact',{phase:e.phase,ball:e.ball,landed:true,actor:'player'});
  },
  park(){generation++;pending=null},

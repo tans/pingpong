@@ -11,14 +11,14 @@ const vec=(a,max)=>Array.isArray(a)&&a.length===3&&a.every(n=>unit(n,-max,max));
 const keys=(o,required,optional=[])=>o&&typeof o==='object'&&!Array.isArray(o)&&
  required.every(k=>Object.hasOwn(o,k))&&Object.keys(o).every(k=>required.includes(k)||optional.includes(k));
 const phases=['ready','flight','point','finished','idle','incoming','waiting','return','lost'];
-const reasons=['two_bounces','wrong_table','net_return','miss','out','contact','timeout','no_table_player','no_table_opponent','gate_closed','not_receiver','not_landed'];
+const reasons=['two_bounces','wrong_table','net_return','miss','out','contact','timeout','no_table_player','no_table_opponent','gate_closed','not_receiver','not_landed','incoming_floor','incoming_net','return_floor','return_net','heavy_winner','weak_counter'];
 const eventKinds=['draw','render_sample','swing_start','swing_detected','contact','reject','point','connected','input_ready','disconnected'];
 const optional=(v,fn)=>v===undefined||fn(v);
 function validEvent(e,i,list){
- return keys(e,['t','k'],['phase','b','p','leg','landed','actor','reason','s','age'])&&
+ return keys(e,['t','k'],['phase','b','p','leg','landed','actor','reason','s','age','pKind'])&&
   unit(e.t,0,86400000)&&(!i||e.t>=list[i-1].t)&&eventKinds.includes(e.k)&&
   optional(e.b,v=>vec(v,4096))&&optional(e.p,v=>vec(v,4096))&&
-  optional(e.phase,v=>phases.includes(v))&&optional(e.leg,v=>Number.isSafeInteger(v)&&unit(v,0,1000000))&&
+  optional(e.pKind,v=>v==='cosmetic_handle'&&e.k==='draw'&&e.p!==undefined)&&optional(e.phase,v=>phases.includes(v))&&optional(e.leg,v=>Number.isSafeInteger(v)&&unit(v,0,1000000))&&
   optional(e.landed,v=>typeof v==='boolean')&&optional(e.actor,v=>['player','opponent'].includes(v))&&
   optional(e.reason,v=>reasons.includes(v))&&optional(e.s,v=>unit(v,0,1))&&optional(e.age,v=>unit(v,-1000,10000));
 }

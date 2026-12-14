@@ -65,7 +65,7 @@ jobs:
       - name: Verify checked-in court can be regenerated
         working-directory: estella-first-person
         run: |
-          node --test tests/rules.test.mjs tests/calibration.test.mjs tests/paddle-rate.test.mjs ../test/sample-clock.test.mjs
+          node --test tests/rules.test.mjs tests/calibration.test.mjs tests/paddle-rate.test.mjs ../test/match-telemetry.test.mjs ../test/paddle-telemetry.test.cjs ../test/sample-clock.test.mjs
           node generate-scene.mjs
           git diff --exit-code -- assets/scenes/main.esscene
       - name: Build Estella WebAssembly and SDK
