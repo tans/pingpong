@@ -65,6 +65,8 @@ test('a v2 diagnostic session sends motions and visible/game events in one 5-sec
  u.event('draw',1010,{phase:'incoming'});u.push(frame,1015,undefined,undefined,1020);
  assert.equal(sends.length,0);
  assert.equal(u.start(),true);
+ // An older reconstructed sample may be delivered after the user's click.
+ u.push(frame,999,undefined,undefined,1005);
  u.event('draw',1030,{phase:'incoming',b:[805,232,0]});
  u.push(frame,1040,undefined,undefined,1090);
  u.event('swing_detected',1095,{s:.7,age:55});

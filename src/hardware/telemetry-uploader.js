@@ -48,7 +48,7 @@
   push(motion,time,position,power,receivedAt){
    if(!active||!motion)return;
    const a=vector(motion.accelerationG),g=vector(motion.angularVelocityDps),e=vector(motion.eulerDeg);
-   if(!a||!g||!Number.isFinite(time))return;
+   if(!a||!g||!Number.isFinite(time)||version===2&&time<started)return;
    const last=rows.at(-1)?.t||0,t=Math.max(last,Math.round(time-started));
    if(t>86400000){this.stop();return;}
    if(rows.length>=cap){dropped++;return;}
