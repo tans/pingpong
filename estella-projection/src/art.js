@@ -1,4 +1,5 @@
 import { registerDrawCallback } from 'esengine';
+import {matchTelemetry} from '../../src/hardware/match-telemetry.mjs';
 import { makeBrush, InkPath as Path2D } from './brush.js';
 let ctx;
 function wobble(x,y,x2,y2,scale){
@@ -194,6 +195,7 @@ export function mountArt(game){
   if(v.ball){
    const ink=v.state==='return'&&v.playerSuper?fire[Math.floor(v.age/16)%fire.length]:v.state==='incoming'&&v.npcSuper?fast:plain;
    ink.flush({x:v.ball.x,y:-v.ball.y});
+   if(matchTelemetry.active)matchTelemetry.frame('draw',{phase:v.state,ball:v.ball,landed:v.landings>0});
   }
   if(v.strike&&v.strike.age<144)at(strikes,Math.floor(v.strike.age/18)).flush({x:v.strike.x,y:-v.strike.y});
  });

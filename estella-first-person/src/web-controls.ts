@@ -4,6 +4,7 @@ import '../../src/hardware/browser-ble.js';
 import { storageForPaddle } from './paddle-storage.mjs';
 import { createSampleClock } from '../../src/hardware/sample-clock.mjs';
 import { createPaddleRate } from './paddle-rate.mjs';
+import {matchTelemetry} from '../../src/hardware/match-telemetry.mjs';
 
 let root:HTMLDivElement|null=null, sound:AudioContext|null=null, audioAt=-Infinity;
 const pointerStart={x:0,y:0};let keyboard={x:0,y:0};let ble=false;
@@ -27,6 +28,7 @@ canvas{touch-action:none}
 </style><header><span>PINGPONG · 第一视角</span><span id="scoreline">你 0 : 0 SMILE</span></header>
 <div id="rate-readout">实收 — Hz · 未连接</div><div id="game-result"></div><footer><button id="start-match">开始对打</button><button id="connect-paddle">连接蓝牙球拍</button><button id="center-paddle" hidden>校正拍面</button><p id="paddle-status" role="status">鼠标、触屏或方向键移动球拍；先到 11 分获胜。</p></footer>`;
  document.body.append(root);
+ matchTelemetry.mount('first-person',root.querySelector('footer'));
  const start=field('start-match') as HTMLButtonElement, connect=field('connect-paddle') as HTMLButtonElement, center=field('center-paddle') as HTMLButtonElement;
  start.addEventListener('click',()=>{bootSound();api.start();start.blur();});
  center.addEventListener('click',()=>{api.cancel();session.act('center');put('paddle-status',session.panel?.detail??'校正已停止');});
@@ -52,15 +54,18 @@ canvas{touch-action:none}
    sampleClock:createSampleClock(),
    rate:createPaddleRate((s:string)=>put('rate-readout',s)),
    onManualConnect:bootSound,
-   onStatus:(s:string)=>put('paddle-status',s),
+   onStatus:(s:string,phase:string)=>{put('paddle-status',s);if(phase==='live')matchTelemetry.event('connected');},
    onDevice:(device:BluetoothDevice)=>session.select(device.id,device.name??'WT 球拍'),
-   onOffline:(reconnect:boolean)=>{session.offline(reconnect);ble=false;api.mode(false);api.cancel();center.hidden=true;},
-   onFrame:(frame:unknown,now:number,packet:DataView)=>{
+   onOffline:(reconnect:boolean)=>{session.offline(reconnect);matchTelemetry.event('disconnected');ble=false;api.mode(false);api.cancel();center.hidden=true;},
+   onFrame:(frame:unknown,now:number,packet:DataView,receivedAt:number=now)=>{
+     let offset,power,strokeAge;
      session.receive(frame,now,packet,(control:any)=>{
-       ble=true;api.mode(true);center.hidden=false;
-       if(control.aim){const [x,y,z]=control.aim.offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
-       if(control.stroke)api.stroke(now-(control.stroke.ageMs??0),control.stroke.power);
+       if(!ble)matchTelemetry.event('input_ready');ble=true;api.mode(true);center.hidden=false;
+       if(control.aim){offset=control.aim.offset;const [x,y,z]=offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
+       if(control.stroke){power=control.stroke.power;strokeAge=control.stroke.ageMs??0;api.stroke(now-strokeAge,power);}
      });
+     matchTelemetry.motion(frame,now,receivedAt,offset,power);
+     if(strokeAge!==undefined)matchTelemetry.event('swing_detected',{power,age:performance.now()-(now-strokeAge)});
      if(session.panel?.detail)put('paddle-status',session.panel.detail);
    },
  });
