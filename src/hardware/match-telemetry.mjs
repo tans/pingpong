@@ -30,7 +30,7 @@ export const matchTelemetry={
   window.addEventListener('pagehide',()=>recorder.stop());
   document.addEventListener('visibilitychange',()=>{if(document.hidden)recorder.stop();});
  },
- motion(frame,sampled,received,position,power){if(this.active)recorder.push(frame,sampled,position,power,received);},
+ motion(frame,sampled,received,position,power,diagnostic=undefined){if(this.active)recorder.push(frame,sampled,position,power,received,diagnostic);},
  event(kind,fields={},time=performance.now()){
   if(!this.active)return;
   const {phase,ball,paddle,paddleKind,leg,landed,actor,reason,power,age}=fields;

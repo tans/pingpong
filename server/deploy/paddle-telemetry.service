@@ -8,6 +8,7 @@ Group=pingpong-telemetry
 WorkingDirectory=/data/pingpong-telemetry
 Environment=TELEMETRY_ORIGIN=https://pingpong.minapp.xin
 Environment=TELEMETRY_PORT=17888
+EnvironmentFile=-/etc/pingpong-telemetry.env
 Environment=TELEMETRY_DIR=/data/pingpong-telemetry/batches
 ExecStart=/usr/bin/node /data/pingpong-telemetry/current/server/paddle-telemetry.cjs
 Restart=on-failure

@@ -23,6 +23,7 @@ var paddle = require('./src/hardware/paddle-session.js')({
   set: function (key, value) { wx.setStorageSync(key, value); }
 }, recorder);
 
+var motionHz = '';
 var bluetoothStatus = '等待连接';
 var bluetoothFailure = '';
 var trace = require('./src/hardware/live-trace.js')({source:'wechat',clock:Date.now,storage:{
@@ -66,6 +67,7 @@ async function connectBluetooth() {
       paddle.select(device.deviceId, device.name);
       rememberDevice(device);
     },
+    onRate: function (s) { motionHz = s.split(' · ')[0]; },
     onNotification: trace.notification,
     onMotion: function (motion, now, packet) {
       retryDelay = 1500;
@@ -230,7 +232,7 @@ function drawBluetooth(panel) {
   if (panel || bluetoothStatus === '等待连接') return;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#a5c2be';
-  var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : (paddle.centerNotice || bluetoothStatus);
+  var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : (paddle.centerNotice || bluetoothStatus + (paddle.ready && motionHz ? " · " + motionHz : ""));
   ctx.fillText(message, width - insetRight - 12, 69, Math.min(260, width - insetRight - 30));
 }
 function frame(now) {

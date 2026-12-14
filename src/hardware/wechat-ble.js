@@ -1,5 +1,6 @@
 'use strict';
 
+const {createSampleClock,createPaddleRate}=require('./motion-stream');
 const {createNotificationReader, pollQuaternion, MOTION_TIMEOUT_MS} = require('./wt9011dcl');
 
 function shortUuid(value) {
@@ -56,7 +57,7 @@ function createProbe(wx, render, now = Date.now) {
     return [...found.values()].sort((a,b) => (b.rssi || -110) - (a.rssi || -110));
   }
 
-  async function start({scanMs = 4500, receiveMs = 8000, onMotion, onNotification, device, onDevice} = {}) {
+  async function start({scanMs = 4500, receiveMs = 8000, onMotion, onRate, onNotification, device, onDevice} = {}) {
     if (running) return null;
     running = true;
     interruption = null;
@@ -110,12 +111,13 @@ function createProbe(wx, render, now = Date.now) {
       let frames = 0, invalid = 0, first = 0, last = 0, normSum = 0, lastUpdate = -Infinity;
       const report = () => ({frames, invalid, hz: frames > 1 && last > first ? 1000 * (frames - 1) / (last - first) : null,
         estimatedG: frames ? normSum / frames : null});
+      const batch=[],clock=createSampleClock(),rate=createPaddleRate(text=>onRate?.(text));
       const read = createNotificationReader((motion, t, packet) => {
         if (!motion) { invalid += 1; return; }
         if (onMotion) {
           if (!frames++) emit('ready', '蓝牙已连接 · 等球靠近后挥拍');
           watchMotion();
-          onMotion(motion, t, packet);
+          batch.push({motion,packet});
           return;
         }
         if (!frames) first = t;
@@ -123,13 +125,25 @@ function createProbe(wx, render, now = Date.now) {
         const a = motion.accelerationG;
         normSum += Math.hypot(a.x, a.y, a.z);
         if (t - lastUpdate >= 250) { lastUpdate = t; render({phase:'sample', message:'静放球拍，正在收包…', ...report()}); }
-      });
+      },undefined,undefined,undefined,rate.register);
       onValue = event => {
         if (interruption || event.deviceId !== deviceId ||
           shortUuid(event.serviceId) !== 'ffe5' || shortUuid(event.characteristicId) !== 'ffe4') return;
         const time = now();
         onNotification?.(event.value, time);
         read(event.value, time);
+        if(batch.length){
+          rate.packet(time,batch.length);
+          clock.confirmRate(rate.confirmedHz);
+          const times=clock.assign(time,batch.length);
+          for(const [i,{motion,packet}] of batch.splice(0).entries()){
+            if(motion.attitudeReply){
+              motion.attitudeReply.ageMs-=time-times[i];
+              if(motion.attitudeReply.ageMs<0){delete motion.attitudeReply;delete motion.quaternion;}
+            }
+            onMotion(motion,times[i],packet);
+          }
+        }
       };
       wx.onBLECharacteristicValueChange(onValue);
       emit('sample', onMotion ? '等待球拍数据…' : '静放球拍，正在收包…');
@@ -142,9 +156,12 @@ function createProbe(wx, render, now = Date.now) {
         if (writer) {
           const writeType = writer.properties.writeDefault ? 'write' :
             writer.properties.writeNoResponse ? 'writeNoResponse' : undefined;
-          stopQuaternion = pollQuaternion(bytes => call('writeBLECharacteristicValue', {
+          const send=bytes=>call('writeBLECharacteristicValue', {
             deviceId, serviceId, characteristicId: writer.uuid, value: bytes.buffer, writeType
-          }));
+          });
+          await rate.prepare(send,()=>!interruption);
+          check();
+          stopQuaternion=pollQuaternion(send);
         }
       }
       await wait(onMotion ? undefined : receiveMs);

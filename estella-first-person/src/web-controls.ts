@@ -58,13 +58,13 @@ canvas{touch-action:none}
    onDevice:(device:BluetoothDevice)=>session.select(device.id,device.name??'WT 球拍'),
    onOffline:(reconnect:boolean)=>{session.offline(reconnect);matchTelemetry.event('disconnected');ble=false;api.mode(false);api.cancel();center.hidden=true;},
    onFrame:(frame:unknown,now:number,packet:DataView,receivedAt:number=now)=>{
-     let offset,power,strokeAge;
+     let offset,power,strokeAge,diagnostic:any;
      session.receive(frame,now,packet,(control:any)=>{
        if(!ble)matchTelemetry.event('input_ready');ble=true;api.mode(true);center.hidden=false;
-       if(control.aim){offset=control.aim.offset;const [x,y,z]=offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
+       diagnostic=control.diagnostic;if(control.aim){offset=control.aim.offset;const [x,y,z]=offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
        if(control.stroke){power=control.stroke.power;strokeAge=control.stroke.ageMs??0;api.stroke(now-strokeAge,power);}
      });
-     matchTelemetry.motion(frame,now,receivedAt,offset,power);
+     matchTelemetry.motion(frame,now,receivedAt,offset,power,diagnostic);
      if(strokeAge!==undefined)matchTelemetry.event('swing_detected',{power,age:performance.now()-(now-strokeAge)});
      if(session.panel?.detail)put('paddle-status',session.panel.detail);
    },
