@@ -1,5 +1,7 @@
 name: Estella First Person Check
 on:
+  push:
+    branches: ['qa/estella-front-rally-20261214']
   workflow_dispatch:
     inputs:
       browser_smoke:
@@ -90,7 +92,7 @@ jobs:
             upstream-estella/sdk/dist
           key: ${{ steps['engine-cache'].outputs.cache-primary-key }}
       - name: Play a complete match and restart in Chromium
-        if: inputs.browser_smoke
+        if: github.event_name == 'push' || inputs.browser_smoke
         run: |
           npm install --no-save --prefix /tmp/rally-browser playwright
           /tmp/rally-browser/node_modules/.bin/playwright install --with-deps chromium
