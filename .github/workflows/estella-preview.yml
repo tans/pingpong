@@ -39,6 +39,8 @@ jobs:
         working-directory: upstream-estella
         run: |
           node build-tools/cli.js build -t web --no-sync
+          node build-tools/cli.js build -t physics --no-sync
+          test -s build/wasm/web/physics.js && test -s build/wasm/web/physics.wasm
           pnpm --filter ./sdk build
       - name: Export the projection game
         working-directory: upstream-estella
