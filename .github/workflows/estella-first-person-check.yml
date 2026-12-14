@@ -62,7 +62,7 @@ jobs:
       - name: Verify checked-in court can be regenerated
         working-directory: estella-first-person
         run: |
-          node --test tests/rules.test.mjs tests/blade-tilt.test.mjs tests/calibration.test.mjs tests/paddle-rate.test.mjs ../test/sample-clock.test.mjs
+          node --test tests/rules.test.mjs tests/player-assist.test.mjs tests/blade-tilt.test.mjs tests/calibration.test.mjs tests/paddle-rate.test.mjs ../test/sample-clock.test.mjs
           node generate-scene.mjs
           git diff --exit-code -- assets/scenes/main.esscene
       - name: Build Estella WebAssembly and SDK
@@ -89,6 +89,14 @@ jobs:
             upstream-estella/build/wasm/web
             upstream-estella/sdk/dist
           key: ${{ steps['engine-cache'].outputs.cache-primary-key }}
+      - name: Play a complete match and restart in Chromium
+        if: inputs.browser_smoke
+        run: |
+          npm install --no-save --prefix /tmp/rally-browser playwright
+          /tmp/rally-browser/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8780 --directory estella-first-person-web &
+          export NODE_PATH=/tmp/rally-browser/node_modules
+          node estella-first-person/tests/rally-browser.cjs http://127.0.0.1:8780/
       - uses: actions/upload-artifact@v4
         with:
           name: pingpong-estella-first-person-web

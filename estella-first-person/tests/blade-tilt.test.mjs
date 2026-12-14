@@ -11,17 +11,21 @@ const close=(a,b)=>a.forEach((r,i)=>r.forEach((x,j)=>assert.ok(Math.abs(x-b[i][j
 test('forward and backward blade tilt are reversed without changing upright neutral',()=>{
  for(const pitch of [-36,0,36])close(firstPersonBladeRotation(rx(pitch)),rx(-pitch));
 });
-test('tilt changes sign without reversing blade twist, heading, or the back face',()=>{
+test('tilt changes sign along with blade twist without changing heading or the back face',()=>{
  for(const yaw of [-176,-36,18,178])for(const pitch of [-64,28])for(const roll of [-45,30])
-  close(firstPersonBladeRotation(pose(yaw,pitch,roll)),pose(yaw,-pitch,roll));
+  close(firstPersonBladeRotation(pose(yaw,pitch,roll)),pose(yaw,-pitch,-roll));
 });
-test('pure twist and side turn are unchanged; invalid input clears the optional pose',()=>{
+test('pure twist reverses and side turn is unchanged; invalid input clears the optional pose',()=>{
  const upright=pose(71,0,35);
- assert.equal(firstPersonBladeRotation(upright),upright);
+ close(firstPersonBladeRotation(upright),pose(71,0,-35));
+ close(firstPersonBladeRotation(ry(-85)),ry(-85));
  assert.equal(firstPersonBladeRotation(null),null);
  assert.equal(firstPersonBladeRotation([[1],[0],[0]]),null);
 });
-test('exactly vertical blade swaps vertical direction without invalid quaternion values',()=>{
- const r=firstPersonBladeRotation(rx(90));
- close(r,rx(-90));
+test('twisted blade stays continuous across the flat pose in both directions',()=>{
+ for(const yaw of [-70,0,110])for(const roll of [-45,30])for(const pitch of [-90.01,-90,-89.99,89.99,90,90.01]){
+  const r=firstPersonBladeRotation(pose(yaw,pitch,roll));
+  close(r,pose(yaw,-pitch,-roll));
+  close(firstPersonBladeRotation(r),pose(yaw,pitch,roll));
+ }
 });

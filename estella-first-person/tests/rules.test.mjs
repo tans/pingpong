@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstPersonJudge } from '../src/first-person-rules.mjs';
+import { firstPersonJudge, MAX_FLIGHT_MS } from '../src/first-person-rules.mjs';
 test('legal contact follows a bounce on the receiving half, unlike projection timing-free play',()=>{
  const g=firstPersonJudge();g.serve(0);
  assert.equal(g.contact({kind:'paddle',at:1,side:'player',authorized:true}),null);
@@ -30,4 +30,27 @@ test('net alone does not score, edge is not a legal bounce, then out counts as n
  assert.equal(g.contact({kind:'net',at:20}).kind,'net');
  assert.equal(g.view().score.player,0);
  assert.equal(g.contact({kind:'out',at:30}).reason,'回球下网');
+});
+
+test('a stalled ball after legal bounce scores once and play continues beyond seven points',()=>{
+ const g=firstPersonJudge();
+ for(let i=0;i<9;i++){
+  const start=i*(MAX_FLIGHT_MS+1000);
+  assert(g.serve(start));
+  g.contact({kind:'table',at:start+700,z:72});
+  assert.equal(g.tick(start+MAX_FLIGHT_MS-1),null);
+  assert.deepEqual(g.tick(start+MAX_FLIGHT_MS),{kind:'point',winner:'opponent',reason:'漏接',finished:false});
+  assert.equal(g.tick(start+MAX_FLIGHT_MS+1),null);
+  assert.equal(g.contact({kind:'floor',at:start+MAX_FLIGHT_MS+1}),null);
+ }
+ assert.deepEqual(g.view().score,{player:0,opponent:9});
+});
+test('each valid return renews the dead-ball deadline; stalled net ball resolves normally',()=>{
+ const g=firstPersonJudge();g.serve(0);
+ const hit=MAX_FLIGHT_MS-15;
+ g.contact({kind:'table',at:hit-1,z:70});
+ assert.equal(g.contact({kind:'paddle',at:hit,side:'player',authorized:true}).kind,'return');
+ g.contact({kind:'net',at:hit+50});
+ assert.equal(g.tick(hit+MAX_FLIGHT_MS-1),null);
+ assert.deepEqual(g.tick(hit+MAX_FLIGHT_MS),{kind:'point',winner:'opponent',reason:'回球下网',finished:false});
 });
