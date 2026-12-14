@@ -80,3 +80,11 @@ test('a v2 diagnostic session sends motions and visible/game events in one 5-sec
  await new Promise(setImmediate);
  assert.equal(sends.length,1);
 });
+
+test('web export marker enables no tracking and rejects existing opt-in',()=>{
+ const {mark,marker}=require('../scripts/mark-estella-telemetry.cjs');
+ const html='<html><head><title>Estella</title></head></html>';
+ assert.equal(mark(html),'<html><head>\n    '+marker+'<title>Estella</title></head></html>');
+ assert.equal(mark(mark(html)),mark(html));
+ assert.throws(()=>mark('<head><meta name="paddle-telemetry" content="enabled"></head>'),/Unexpected/);
+});

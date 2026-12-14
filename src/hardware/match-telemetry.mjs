@@ -8,12 +8,18 @@ const vector=v=>v&&[v.x,v.y,v.z??0].every(Number.isFinite)?[v.x,v.y,v.z??0]:unde
 export const matchTelemetry={
  get active(){return recorder?.active===true;},
  mount(view,footer){
-  if(recorder||!footer||document.querySelector('meta[name="paddle-telemetry"]')?.content!=='enabled')return;
+  const config=document.querySelector('meta[name="paddle-telemetry"]');
+  const endpoint=config?.dataset?.endpoint;
+  // Use only a local, absolute-path route supplied by the private reverse proxy.
+  // Refuse protocol-relative, traversal and mistaken external endpoints.
+  if(recorder||!footer||config?.content!=='enabled'||typeof endpoint!=='string'||
+    !/^\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]+$/.test(endpoint)||
+    endpoint.split('/').some(part=>part==='.'||part==='..'))return;
   const button=document.createElement('button'),status=document.createElement('span');
   button.type='button';button.textContent='开始上传试打数据';
   button.title='只上传本次球拍运动与游戏事件；每 5 秒一次';
   status.setAttribute('role','status');footer.append(button,status);
-  recorder=createPaddleUploader({view,version:2,status:text=>{
+  recorder=createPaddleUploader({view,version:2,endpoint,status:text=>{
    status.textContent=text;button.textContent=recorder.active?'停止上传试打数据':'开始上传试打数据';
   }});
   button.addEventListener('click',()=>{
