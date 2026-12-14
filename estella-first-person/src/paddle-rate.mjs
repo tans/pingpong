@@ -33,25 +33,26 @@ export function createRateMeter({windowMs=2400,minMs=1000}={}){
    const span=t-rows[0].t;if(span<minMs)return null;
    let total=0,longestGapMs=0;
    for(let i=1;i<rows.length;i++){total+=rows[i].n;longestGapMs=Math.max(longestGapMs,rows[i].t-rows[i-1].t);}
-   return {hz:1000*total/span,longestGapMs};
+   return {hz:1000*total/span,notificationHz:1000*(rows.length-1)/span,longestGapMs};
   }
  };
 }
 
 export function createPaddleRate(render, {waitMs=400, delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  const meter=createRateMeter();
- let phase='未连接', measured=null, mode=null, modeReply=null, epoch=0, reported=false;
- const show=()=>render((measured?`实收 ${measured.hz.toFixed(1)} Hz · 到包最长间隔 ${Math.round(measured.longestGapMs)} ms`:'实收 — Hz')+' · '+phase);
+ let phase='未连接', measured=null, mode=null, modeReply=null, epoch=0, reported=false, confirmedHz=null;
+ const show=()=>render((measured?`实收 ${measured.hz.toFixed(1)} Hz · 通知 ${measured.notificationHz.toFixed(1)}/s · 到包最长间隔 ${Math.round(measured.longestGapMs)} ms`:'实收 — Hz')+' · '+phase);
  return {
+  get confirmedHz(){return confirmedHz;},
   reset(connected=false){
-   epoch++; mode=null; modeReply?.(); modeReply=null; reported=false; meter.reset();
+   epoch++; mode=null; modeReply?.(); modeReply=null; reported=false; confirmedHz=null; meter.reset();
    measured=null; phase=connected?'等待确认模式':'未连接'; show();
   },
   unavailable(){phase='无法设置 50 Hz · 按当前速率继续';show();},
   packet(t,n){const next=meter.push(t,n);if(next){measured=next;show();}},
   register(reg,value){
    if(reg===0x96){mode=value;modeReply?.();return true;}
-   if(reg===RATE_REGISTER){reported=true;phase=value===RATE_50HZ?'目标 50 Hz · 已读回':'未读回 50 Hz';show();return true;}
+   if(reg===RATE_REGISTER){reported=true;confirmedHz=value===RATE_50HZ?FRAME_RATE_TARGET:null;phase=value===RATE_50HZ?'目标 50 Hz · 已读回':'未读回 50 Hz';show();return true;}
    return false;
   },
   async prepare(write,current){

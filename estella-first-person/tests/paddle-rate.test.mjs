@@ -19,5 +19,5 @@ test('unsupported mode, timeout, or stale connection never writes the rate',asyn
 test('batched notifications count real frames and show worst arrival gap',()=>{
   const out=[];const r=createPaddleRate(s=>out.push(s));r.reset(true);
   for(let t=0;t<=2000;t+=100)r.packet(t,5);
-  assert.match(out.at(-1),/50.0 Hz.*100 ms/);
+  assert.match(out.at(-1),/50.0 Hz.*10.0\/s.*100 ms/);
 });

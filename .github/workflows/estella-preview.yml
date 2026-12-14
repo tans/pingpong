@@ -61,7 +61,9 @@ jobs:
           actions-cache-folder: .emsdk-ci
       - name: Test rally and input
         working-directory: estella-projection
-        run: npm test
+        run: |
+          npm test
+          node --test ../test/sample-clock.test.mjs
       - name: Build Estella WebAssembly and SDK
         if: steps.engine.outputs.ready != 'true'
         working-directory: upstream-estella

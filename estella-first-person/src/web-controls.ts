@@ -2,6 +2,7 @@ import sensor from '../../src/hardware/wt9011dcl.js';
 import paddleFactory from '../../src/hardware/paddle-session.js';
 import '../../src/hardware/browser-ble.js';
 import { storageForPaddle } from './paddle-storage.mjs';
+import { createSampleClock } from '../../src/hardware/sample-clock.mjs';
 import { createPaddleRate } from './paddle-rate.mjs';
 
 let root:HTMLDivElement|null=null, sound:AudioContext|null=null, audioAt=-Infinity;
@@ -48,6 +49,7 @@ canvas{touch-action:none}
  (globalThis as any).PingpongSensor=sensor;
  const bind=(window as any).bindBrowserPaddle;
  if(typeof bind==='function')bind(connect,{
+   sampleClock:createSampleClock(),
    rate:createPaddleRate((s:string)=>put('rate-readout',s)),
    onManualConnect:bootSound,
    onStatus:(s:string)=>put('paddle-status',s),

@@ -1,6 +1,6 @@
 'use strict';
 
-window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion, onFusionMode, onMagnetic, recordMagnetic, rate}) {
+window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification, onFrame, onOffline, onManualConnect, onQuaternion, onFusionMode, onMagnetic, recordMagnetic, rate, sampleClock}) {
   const {createNotificationReader, pollQuaternion, BLE_SERVICE, BLE_NOTIFY, BLE_WRITE, MOTION_TIMEOUT_MS} = PingpongSensor;
   const bluetooth = navigator.bluetooth;
   const key = 'pingpong.paddle-device';
@@ -63,6 +63,8 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
     const session = {device: null, stream: null, watchdog: null, live: false, receive, disconnected};
     connection = session;
     rate?.reset(true);
+    sampleClock?.reset();
+    let buffered=null;
     if (!selected) status('connecting', '请选择蓝牙球拍…', true);
     const read = createNotificationReader((motion, time, packet) => {
       if (motion) {
@@ -73,7 +75,8 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
           status('live', (session.device.name || '蓝牙球拍') + ' · 正在收包');
         }
       }
-      onFrame(motion, time, packet);
+      if (sampleClock && motion && buffered) buffered.push({motion,packet});
+      else onFrame(motion, time, packet);
     }, onQuaternion, onFusionMode, onMagnetic, rate?.register);
 
     function disconnected() {
@@ -89,8 +92,24 @@ window.bindBrowserPaddle = function (button, {onStatus, onDevice, onNotification
       if (connection !== session) return;
       const now = performance.now();
       onNotification?.(event.target.value, now);
+      if(sampleClock)buffered=[];
       const [motionFrames] = read(event.target.value, now);
       if (motionFrames) rate?.packet(now, motionFrames);
+      if(!sampleClock)return;
+      const batch=buffered;buffered=null;
+      if(!batch.length)return;
+      sampleClock.confirmRate(rate?.confirmedHz);
+      const times=sampleClock.assign(now,batch.length);
+      for(let i=0;i<batch.length&&connection===session;i++){
+        const {motion,packet}=batch[i],sampleAt=times[i];
+        // Do not borrow an attitude register sampled after this older motion frame.
+        if(motion.attitudeReply){
+          const ageMs=motion.attitudeReply.ageMs-(now-sampleAt);
+          if(ageMs<0){delete motion.attitudeReply;delete motion.quaternion;}
+          else motion.attitudeReply={...motion.attitudeReply,ageMs};
+        }
+        onFrame(motion,sampleAt,packet,now);
+      }
     }
 
     async function readAttitude(service) {

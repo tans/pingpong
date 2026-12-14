@@ -15,7 +15,7 @@ test('disconnect while configuring stops later writes',async()=>{
 test('counts motion frames separately from ATT notifications and reports long gaps',()=>{
  const m=createRateMeter();let s;
  for(let t=0;t<=1500;t+=100)s=m.push(t,5);
- assert.equal(s.hz,50);assert.equal(s.longestGapMs,100);
+ assert.equal(s.hz,50);assert.equal(s.notificationHz,10);assert.equal(s.longestGapMs,100);
  m.reset();for(let t=0;t<=1100;t+=100)s=m.push(t,1);
  assert.equal(s.hz,10);assert.equal(m.push(3500,1),null);
 });
