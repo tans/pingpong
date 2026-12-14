@@ -21,6 +21,8 @@ export function serveVelocity(ball,target,duration,landingFraction){
  return {vx:(target-ball.x)/t,vy:best?.v??(surface-ball.y-.5*COURT.g*t1*t1)/t1};
 }
 export function makeRally(driver){
+ const trace=[];
+ const record=(entry)=>{trace.push({t, ...entry});if(trace.length>36)trace.shift()};
  let state='idle',t=0,at=0,due=0,queued=null,ball=null,points=0,npcPoints=0,hit=0,serial=0,npcReturns=0;
  let swingAt=-Infinity,pressure=0,strength=0,npcSuper=false,playerSuper=false,counter=false,winning=false,landings=0,floors=0,bounce=null,strike=null;
  function ready(){
@@ -29,14 +31,17 @@ export function makeRally(driver){
  }
  function fly(next,target,ms,fraction){
   at=t;state=next;landings=0;bounce=null;
-  driver.launch(ball,serveVelocity(ball,target,ms,fraction));
+  const velocity=serveVelocity(ball,target,ms,fraction);
+  record({phase:next,event:'launch',ball:{...ball},velocity});
+  driver.launch(ball,velocity);
  }
  function npc(fromRally=false,ordinary=false){
   if(fromRally)npcReturns++;
   npcSuper=fromRally&&npcReturns%5===0&&!ordinary;playerSuper=false;
   fly('incoming',COURT.catch,flight/(npcSuper?1.5:variation[serial++%variation.length]),npcSuper?.83:.70);
  }
- function drop(won){
+ function drop(won,why='contact'){
+  record({phase:state,event:'drop',why,ball,landings,won});
   queued=null;state=won?'point':'lost';at=t;floors=0;pressure=0;
   if(won)points++;else npcPoints++;
  }
@@ -65,6 +70,7 @@ export function makeRally(driver){
    if(state==='idle')return;
    if(body)ball={x:body.x,y:body.y};
    for(const c of contacts){
+    record({phase:state,event:c.kind,ball,contact:c});
     if(c.kind==='table'||c.kind==='floor')bounce={...c,t};
     if(c.kind==='table')landings++;
     if(c.kind==='net'||c.kind==='floor'){
@@ -72,19 +78,20 @@ export function makeRally(driver){
      if(c.kind==='floor')floors++;
     }
    }
-   if((state==='incoming'||state==='return')&&t-at>2700){drop(state==='incoming');return}
+   if((state==='incoming'||state==='return')&&t-at>2700){drop(state==='incoming','timeout');return}
    if(!body)return;
    if(state==='incoming'&&ball.x>=COURT.catch){
-    if(!landings){drop(true);return}
+    if(!landings){drop(true,'no table by catch');return}
+    record({phase:state,event:'receive',ball,landings});
     state='waiting';driver.park();playSwing();
    }else if(state==='return'&&ball.x<=COURT.start){
-    if(!landings){drop(false);return}
+    if(!landings){drop(false,'no table by opponent');return}
     if(winning)drop(true);else npc(true,counter);
    }else if((state==='point'||state==='lost')&&((floors>=2&&t-(bounce?.t??t)>150)||t-at>2300)){
     ready();
    }
   },
-  view(){return {state,ball,points,npcPoints,hit,npcReturns,landings,age:t-at,swingAge:t-swingAt,npcSuper,playerSuper,strength,
+  view(){return {state,ball,points,npcPoints,hit,npcReturns,landings,trace,age:t-at,swingAge:t-swingAt,npcSuper,playerSuper,strength,
     bounce:bounce?{...bounce,age:t-bounce.t}:null,strike:strike&&state==='return'?{...strike,age:t-strike.t}:null}}
  };
 }

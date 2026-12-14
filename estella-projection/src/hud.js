@@ -17,7 +17,7 @@ export function mountHud(){
 const write=(id,s)=>{const el=document.getElementById(id);if(el&&el.textContent!==s)el.textContent=s};
 export function paintHud(v){
  const root=document.getElementById('pingpong-hud');
- if(root){root.dataset.rallyState=v.state;root.dataset.bounce=v.bounce?.kind??'';root.dataset.rallySnapshot=JSON.stringify({state:v.state,ball:v.ball,hit:v.hit,points:v.points,npcPoints:v.npcPoints,npcReturns:v.npcReturns,landings:v.landings,age:v.age,bounce:v.bounce?.kind});}
+ if(root){root.dataset.rallyState=v.state;root.dataset.bounce=v.bounce?.kind??'';root.dataset.rallySnapshot=JSON.stringify({state:v.state,ball:v.ball,hit:v.hit,points:v.points,npcPoints:v.npcPoints,npcReturns:v.npcReturns,landings:v.landings,age:v.age,bounce:v.bounce?.kind,trace:v.trace});}
  write('count',`你 ${v.points} : ${v.npcPoints} SMILE　回球 ${v.hit}`);
  write('call',v.state==='idle'?'挥拍对拉':v.state==='point'?'得一分':v.state==='lost'?'没接住':
   v.state==='return'&&v.playerSuper&&v.age<460?'你的超级球':

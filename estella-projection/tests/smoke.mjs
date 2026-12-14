@@ -40,6 +40,6 @@ try{
  assert.deepEqual(errors,[]);
  console.log('Estella web build: keyboard rally, Box2D table/floor contacts, heavy point passed');
 }catch(e){
- if(page){console.error('Rally snapshot:',await page.locator('#pingpong-hud').getAttribute('data-rally-snapshot').catch(()=>null));if(process.argv[3])await page.screenshot({path:process.argv[3]}).catch(()=>{});}
+ if(page){console.error('Rally snapshot:',await page.locator('#pingpong-hud').getAttribute('data-rally-snapshot').catch(()=>null));console.error('Browser errors:',errors);if(process.argv[3])await page.screenshot({path:process.argv[3]}).catch(()=>{});}
  throw e;
 }finally{await browser?.close();server.close()}
