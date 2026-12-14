@@ -3,6 +3,7 @@ import { addSystemToSchedule, defineSystem, Schedule, Query, Mut, Commands, Res,
 import { ArenaPart, RallySphere } from './components';
 import { court } from './court.mjs';
 import { firstPersonJudge } from './first-person-rules.mjs';
+import { firstPersonBladeRotation } from './blade-tilt.mjs';
 import { mountFirstPerson, updateFirstPerson } from './web-controls';
 import { serves, replyVelocity, aimPose, npcPose, strokeGate } from './match-motion.mjs';
 
@@ -17,7 +18,7 @@ let ballPosition={x:0,y:25,z:-159}, desiredVelocity=serves[0].velocity, serveInd
 let contactBatch:any[]=[];
 const commands={
  start(){startRequested=true;},
- target(x:number,y:number,z=0,matrix:any=null){aim={x,y,z};rotation=matrix;},
+ target(x:number,y:number,z=0,matrix:any=null){aim={x,y,z};rotation=firstPersonBladeRotation(matrix);},
  mode(value:boolean){manual=value;if(!manual)strokeAt=-Infinity;},
  stroke(t:number,power:number){if(Number.isFinite(t)){strokeAt=t;strength=power;}},
  cancel(){strokeAt=-Infinity;},
