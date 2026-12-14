@@ -6,6 +6,7 @@ const readings=new Map<string,Reading>();
 const sample=defineSystem(
  [Query(CourtProbe,Transform),Query(CourtProbeMesh,Mut(Transform)),Res(Physics3D)],
  (balls,meshes,physics)=>{
+  if(!physics)return;
   const positions=new Map<string,{x:number,y:number,z:number}>();
   for(const [id,tag,pose] of balls){
    const position={x:pose.position.x,y:pose.position.y,z:pose.position.z};
