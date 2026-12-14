@@ -1,5 +1,7 @@
 name: Estella First Person Check
 on:
+  push:
+    branches: [qa/estella-ink-court-20261214]
   workflow_dispatch:
     inputs:
       browser_smoke:
@@ -93,4 +95,15 @@ jobs:
         with:
           name: pingpong-estella-first-person-web
           path: estella-first-person-web/
+          if-no-files-found: error
+      - name: Verify browser play and capture the redesigned court
+        run: |
+          npm install --prefix estella-first-person --no-package-lock --no-save playwright
+          cd estella-first-person
+          npx playwright install --with-deps chromium
+          node tests/smoke.mjs ../estella-first-person-web ../ink-court.png --match
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pingpong-ink-court-screenshot
+          path: ink-court.png
           if-no-files-found: error
