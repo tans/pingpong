@@ -10,14 +10,28 @@ const unit=(n,min,max)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max;
 const vec=(a,max)=>Array.isArray(a)&&a.length===3&&a.every(n=>unit(n,-max,max));
 const keys=(o,required,optional=[])=>o&&typeof o==='object'&&!Array.isArray(o)&&
  required.every(k=>Object.hasOwn(o,k))&&Object.keys(o).every(k=>required.includes(k)||optional.includes(k));
+const phases=['ready','flight','point','finished','idle','incoming','waiting','return','lost'];
+const reasons=['two_bounces','wrong_table','net_return','miss','out','contact','timeout','no_table_player','no_table_opponent','gate_closed','not_receiver','not_landed','incoming_floor','incoming_net','return_floor','return_net','heavy_winner','weak_counter'];
+const eventKinds=['draw','render_sample','swing_start','swing_detected','contact','reject','point','connected','input_ready','disconnected'];
+const optional=(v,fn)=>v===undefined||fn(v);
+function validEvent(e,i,list){
+ return keys(e,['t','k'],['phase','b','p','leg','landed','actor','reason','s','age','pKind'])&&
+  unit(e.t,0,86400000)&&(!i||e.t>=list[i-1].t)&&eventKinds.includes(e.k)&&
+  optional(e.b,v=>vec(v,4096))&&optional(e.p,v=>vec(v,4096))&&
+  optional(e.pKind,v=>v==='cosmetic_handle'&&e.k==='draw'&&e.p!==undefined)&&optional(e.phase,v=>phases.includes(v))&&optional(e.leg,v=>Number.isSafeInteger(v)&&unit(v,0,1000000))&&
+  optional(e.landed,v=>typeof v==='boolean')&&optional(e.actor,v=>['player','opponent'].includes(v))&&
+  optional(e.reason,v=>reasons.includes(v))&&optional(e.s,v=>unit(v,0,1))&&optional(e.age,v=>unit(v,-1000,10000));
+}
 function valid(b){
- return keys(b,['v','session','seq','view','rows'])&&b.v===1&&
+ const timeline=b?.v===2;
+ return (timeline?keys(b,['v','session','seq','view','rows','events']):keys(b,['v','session','seq','view','rows'])&&b.v===1)&&
  typeof b.session==='string'&&/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/.test(b.session)&&
  Number.isSafeInteger(b.seq)&&unit(b.seq,0,1000000)&&['classic','first-person','side'].includes(b.view)&&
- Array.isArray(b.rows)&&b.rows.length>0&&b.rows.length<=MAX_ROWS&&b.rows.every((r,i)=>
-  keys(r,['t','a','g'],['e','p','s'])&&unit(r.t,0,86400000)&&(!i||r.t>=b.rows[i-1].t)&&
+ (!timeline||(['first-person','side'].includes(b.view)&&Array.isArray(b.events)&&b.events.length<=320&&b.events.every(validEvent)))&&
+ Array.isArray(b.rows)&&(b.rows.length>0||timeline&&b.events.length>0)&&b.rows.length<=MAX_ROWS&&b.rows.every((r,i)=>
+  keys(r,['t','a','g'],timeline?['e','p','s','r']:['e','p','s'])&&unit(r.t,0,86400000)&&(!i||r.t>=b.rows[i-1].t)&&
   vec(r.a,32)&&vec(r.g,4000)&&(r.e===undefined||vec(r.e,360))&&
-  (r.p===undefined||vec(r.p,1000))&&(r.s===undefined||unit(r.s,0,1)));
+  (r.r===undefined||unit(r.r,r.t,86400000))&&(r.p===undefined||vec(r.p,1000))&&(r.s===undefined||unit(r.s,0,1)));
 }
 function makeServer({dir,origin,maxBytes=512*1024*1024,now=Date.now}){
  if(!origin||new URL(origin).origin!==origin)throw Error('Configure the exact TELEMETRY_ORIGIN (no trailing slash).');

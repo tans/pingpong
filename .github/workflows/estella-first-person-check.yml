@@ -78,6 +78,7 @@ jobs:
         run: |
           node pipeline/bin/estella.mjs export ../estella-first-person/diagnostic --platform web --wasm build/wasm/web --out ../estella-court
           node pipeline/bin/estella.mjs export ../estella-first-person --platform web --wasm build/wasm/web --out ../estella-first-person-web
+          node ../scripts/mark-estella-telemetry.cjs ../estella-first-person-web/index.html
           cp LICENSE ../estella-first-person-web/ESTELLA-LICENSE
           if test -f NOTICE; then cp NOTICE ../estella-first-person-web/ESTELLA-NOTICE; fi
       - name: Save compiled Estella

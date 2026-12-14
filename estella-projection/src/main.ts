@@ -8,12 +8,20 @@ import { mountArt } from './art.js';
 import { mountControls } from './browser.js';
 import { mountHud, paintHud } from './hud.js';
 
+import {matchTelemetry} from '../../src/hardware/match-telemetry.mjs';
+
 const ballRole=1, surfaces=['','','table','net','floor'];
 let generation=0;
 type Spawn = {x:number,y:number,vx:number,vy:number};
 let pending: Spawn | null=null, applied=-1, initialized=-1;
 let simulationMs=0;
 const rally=makeRally({
+ observe(e:any){
+  if(!matchTelemetry.active)return;
+  if(e.event==='drop')matchTelemetry.event('point',{phase:e.phase,ball:e.ball,landed:e.landings>0,
+    actor:e.won?'player':'opponent',reason:e.reason});
+  else if(e.event==='launch'&&e.phase==='return')matchTelemetry.event('contact',{phase:e.phase,ball:e.ball,landed:true,actor:'player'});
+ },
  park(){generation++;pending=null},
  launch(p:{x:number,y:number},v:{vx:number,vy:number}){generation++;pending={...p,...v}},
 });

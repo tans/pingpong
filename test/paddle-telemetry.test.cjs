@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const {gzipSync,gunzipSync}=require('node:zlib');
-const {endpoint,makeServer}=require('../server/paddle-telemetry.cjs');
+const {endpoint,makeServer,valid}=require('../server/paddle-telemetry.cjs');
 const create=require('../src/hardware/telemetry-uploader.js');
 const session='91c3e56d-dd1a-4432-81ac-921e5d1ea819';
 const origin='https://pingpong.example.com';
@@ -39,4 +39,61 @@ test('uploads 250 motion frames in one 5-second batch, only when enabled',{timeo
  tick();while(calls.length<1)await new Promise(r=>setTimeout(r,5));assert.equal(calls.length,1);
  u.push(m,5005);u.stop();while(calls.length<2)await new Promise(r=>setTimeout(r,5));
  assert.equal(calls.length,2);assert.equal(calls[1].batch.seq,1);assert.equal(calls[1].gz,false);
+});
+
+test('v2 validates decoded and receipt clocks, accepts sparse events, rejects unbounded fields',()=>{
+ const batch={v:2,view:'first-person',session,seq:0,
+  rows:[{t:88,r:118,a:[0,0,1],g:[0,5,0]}],
+  events:[{t:84,k:'render_sample',phase:'flight',b:[0,14,140],p:[20,24,156],landed:true},
+   {t:121,k:'swing_detected',s:.8,age:33},{t:124,k:'reject',actor:'player',reason:'gate_closed'}]};
+ assert.ok(valid(batch));
+ assert.ok(valid({...batch,rows:[]}));
+ assert.equal(valid({...batch,view:'classic'}),false);
+ assert.equal(valid({...batch,rows:[{...batch.rows[0],r:80}]}),false);
+ assert.equal(valid({...batch,events:[{...batch.events[0],playerName:'not schema'}]}),false);
+ assert.equal(valid({...batch,events:[{...batch.events[0],reason:'any text'}]}),false);
+ assert.equal(valid({...batch,events:[...Array.from({length:321},()=>batch.events[0])]}),false);
+ assert.equal(valid({...batch,events:[batch.events[2],batch.events[0]]}),false);
+});
+test('a v2 diagnostic session sends motions and visible/game events in one 5-second envelope, never before opt-in',async()=>{
+ let run;let now=1000;
+ const sends=[];
+ const u=create({view:'side',version:2,newId:()=>session,clock:()=>now,
+  schedule:(f,ms)=>{assert.equal(ms,5000);run=f;return 1;},cancel:()=>{},
+  fetchImpl:async(_,req)=>{sends.push(JSON.parse(await req.body.text()));return {ok:true};}});
+ const frame={accelerationG:{x:0,y:0,z:1},angularVelocityDps:{x:0,y:.123,z:0}};
+ u.event('draw',1010,{phase:'incoming'});u.push(frame,1015,undefined,undefined,1020);
+ assert.equal(sends.length,0);
+ assert.equal(u.start(),true);
+ // An older reconstructed sample may be delivered after the user's click.
+ u.push(frame,999,undefined,undefined,1005);
+ u.event('draw',1030,{phase:'incoming',b:[805,232,0]});
+ u.push(frame,1040,undefined,undefined,1090);
+ u.event('swing_detected',1095,{s:.7,age:55});
+ u.event('contact',1100,{actor:'player'});
+ run();await new Promise(setImmediate);
+ assert.equal(sends.length,1);assert.ok(valid(sends[0]));
+ assert.deepEqual(sends[0].rows,[{t:40,r:90,a:[0,0,1],g:[0,.123,0]}]);
+ assert.deepEqual(sends[0].events.map(e=>[e.k,e.t]),[['draw',30],['swing_detected',95],['contact',100]]);
+ u.stop();
+ u.event('point',1200,{actor:'opponent'});
+ await new Promise(setImmediate);
+ assert.equal(sends.length,1);
+});
+
+test('web export marker enables no tracking and rejects existing opt-in',()=>{
+ const {mark,marker}=require('../scripts/mark-estella-telemetry.cjs');
+ const html='<html><head><title>Estella</title></head></html>';
+ assert.equal(mark(html),'<html><head>\n    '+marker+'<title>Estella</title></head></html>');
+ assert.equal(mark(mark(html)),mark(html));
+ assert.throws(()=>mark('<head><meta name="paddle-telemetry" content="enabled"></head>'),/Unexpected/);
+});
+
+test('v2 accepts named side outcomes and marks only positioned draw anchors cosmetic',()=>{
+ const reasons=['incoming_floor','incoming_net','return_floor','return_net','heavy_winner','weak_counter'];
+ const b={v:2,view:'side',session,seq:12,rows:[],events:[]};
+ for(const reason of reasons)assert.ok(valid({...b,events:[{t:0,k:'point',reason,actor:'player'}]}),reason);
+ assert.ok(valid({...b,events:[{t:0,k:'draw',p:[780,230,0],pKind:'cosmetic_handle'}]}));
+ assert.equal(valid({...b,events:[{t:0,k:'draw',pKind:'cosmetic_handle'}]}),false);
+ assert.equal(valid({...b,events:[{t:0,k:'contact',p:[780,230,0],pKind:'cosmetic_handle'}]}),false);
 });

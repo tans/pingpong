@@ -6,7 +6,10 @@ import { firstPersonJudge } from './first-person-rules.mjs';
 import { mountFirstPerson, updateFirstPerson } from './web-controls';
 import { serves, replyVelocity, aimPose, npcPose, strokeGate } from './match-motion.mjs';
 
+import {matchTelemetry} from '../../src/hardware/match-telemetry.mjs';
+
 const judge=firstPersonJudge();
+const pointReasons:Record<string,string>={'两跳':'two_bounces','回球下网':'net_return','未落对方球台':'wrong_table','漏接':'miss','出界':'out'};
 let startRequested=false, pendingAt=Infinity, launched=-1, generation=0, issued=-1;
 let aim={x:0,y:0,z:0}, rotation:any=null, manual=false, strokeAt=-Infinity, strength=0, misses='';
 let pointAt=-Infinity, lastAudio=-Infinity;
@@ -52,26 +55,32 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
   issued=generation;
  }
  const roles=new Map<number,string>();
+ let drawnBall,drawnPaddle;
  for(const [id,tag,pose] of arena){
   roles.set(id,tag.kind);
   if(tag.kind==='player'||tag.kind==='player-mesh'){
    const swing=manual&&now-strokeAt>=0&&now-strokeAt<=130;
    const p=aimPose(aim,swing,now-strokeAt);
+   if(tag.kind==='player-mesh'&&matchTelemetry.active)drawnPaddle=p;
    pose.position=tag.kind==='player'&&(view.receiver!=='player'||!view.landed||(manual&&!strokeGate(strokeAt,now)))?{x:p.x,y:-145,z:p.z}:p;pose.rotation=quat(rotation);
   }else if(tag.kind==='opponent'||tag.kind==='opponent-mesh'){
    const p=npcPose(pose.position,ballPosition,view.receiver==='opponent'&&view.phase==='flight',dt);
    pose.position=tag.kind==='opponent'&&(view.receiver!=='opponent'||!view.landed)?{...p,y:-145}:p;
   }else if(tag.kind==='ball-mesh'){
    pose.position=view.phase==='ready'?{x:0,y:-130,z:0}:ballPosition;
+   if(view.phase!=='ready'&&matchTelemetry.active)drawnBall=ballPosition;
   }
  }
+ if(drawnBall)matchTelemetry.beforePaint({ball:drawnBall,paddle:drawnPaddle,phase:view.phase,leg:view.leg,landed:view.landed});
  function reflect(id:any,side:string,point:any){
   const v=replyVelocity(side,point,side==='player'?strength:.40,serveIndex);
   physics!.setLinearVelocity(id,v);
   lastAudio=now;
  }
  function process(result:any){
-  if(result?.kind==='point'){pointAt=now;strokeAt=-Infinity;misses=result.reason;if(!result.finished)pendingAt=now+1200;}
+  if(result?.kind==='point'){
+   if(matchTelemetry.active){const v=judge.view();matchTelemetry.event('point',{phase:v.phase,leg:v.leg,landed:v.landed,ball:ballPosition,paddle:drawnPaddle,actor:result.winner,reason:pointReasons[result.reason]});}
+   pointAt=now;strokeAt=-Infinity;misses=result.reason;if(!result.finished)pendingAt=now+1200;}
  }
  for(const [entity,tag,tr] of balls){
   if(tag.generation!==generation){cmd.despawn(entity);continue;}
@@ -94,7 +103,14 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
     if(now-lastAudio>33)lastAudio=now;
    }else if(kind==='player'||kind==='opponent'){
     const authorized=kind==='opponent'||!manual||strokeGate(strokeAt,now);
+    const before=matchTelemetry.active?judge.view():null;
     const result=judge.contact({kind:'paddle',at:now,side:kind,authorized});
+    if(before){
+     const rule=result?.kind==='return'?'contact':'reject';
+     const reason=rule==='contact'?undefined:!before.landed?'not_landed':kind!==before.receiver?'not_receiver':!authorized?'gate_closed':undefined;
+     matchTelemetry.event(rule,{phase:before.phase,leg:before.leg,landed:before.landed,actor:kind,ball:ballPosition,paddle:drawnPaddle,
+      reason,age:kind==='player'?now-strokeAt:undefined,power:kind==='player'&&Number.isFinite(strokeAt)?strength:undefined});
+    }
     if(result?.kind==='return'){
       reflect(entity,kind,{x:e.pointX,y:e.pointY,z:e.pointZ});misses='';
       if(kind==='player')strokeAt=-Infinity;

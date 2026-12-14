@@ -34,7 +34,7 @@ function swingDetector(onSwing) {
   onSwing(peak,unit((measured-.10)/1.10));
  }};
 }
-function parseWit(emit){
+function parseWit(emit,includeAxes=()=>false){
  let bytes=[];
  return function(chunk){
   bytes.push(...new Uint8Array(chunk.buffer,chunk.byteOffset,chunk.byteLength));
@@ -45,7 +45,12 @@ function parseWit(emit){
    if(p[1]===0x71){if(v.getUint16(2,true)===0x96)emit({mode:v.getInt16(4,true)});else if(v.getUint16(2,true)===0x03)emit({rateCode:v.getUint16(4,true)});continue}
    const gyro=Math.hypot(v.getInt16(8,true),v.getInt16(10,true),v.getInt16(12,true))*2000/32768;
    const g=Math.hypot(v.getInt16(2,true),v.getInt16(4,true),v.getInt16(6,true))*16/32768;
-   emit({gyro,force:Math.abs(g-1)});
+   const sample={gyro,force:Math.abs(g-1)};
+   if(includeAxes()){
+    const vec=(offset,scale)=>({x:v.getInt16(offset,true)*scale/32768,y:v.getInt16(offset+2,true)*scale/32768,z:v.getInt16(offset+4,true)*scale/32768});
+    sample.motion={accelerationG:vec(2,16),angularVelocityDps:vec(8,2000),eulerDeg:vec(14,180)};
+   }
+   emit(sample);
   }
  };
 }
