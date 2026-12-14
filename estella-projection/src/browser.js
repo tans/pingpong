@@ -1,3 +1,4 @@
+import {FRAME_RATE_TARGET, READ_MODE, RATE_50HZ, request50Hz, writeGatt, createRateMeter} from './ble-rate.js';
 import {createSwingStates} from './swing-states.js';
 import {parseWit,strongest} from './input.js';
 export function mountControls(G){
@@ -6,6 +7,11 @@ let input='none', device=null, stream=null, feed=null, timer=null, connecting=fa
 const history=[];
 const detectorNames={idle:'静止',onset:'起手',accelerating:'加速',tracking:'观察中',peak:'力度确认',recovering:'回落'};
 let swingClock=null;
+const meter=createRateMeter();let rateStatus='',rateMeasured=null,rateRequestSent=false;
+const showRate=()=>{const el=$('rate-readout');if(!el)return;
+ const text=rateMeasured?'实收 '+rateMeasured.hz.toFixed(1)+' Hz · 到包最长间隔 '+Math.round(rateMeasured.longestGapMs)+' ms':'实收 — Hz';
+ const next=text+(rateStatus?' · '+rateStatus:'');if(el.textContent!==next)el.textContent=next;
+};
 const swing=createSwingStates({
  onCue:t=>{
   clearTimeout(swingClock);swingClock=setTimeout(()=>swing.advance(t+120),120);
@@ -31,7 +37,7 @@ function close(message){
  const d=device;device=null;clearTimeout(timer);timer=null;
  if(stream&&feed)stream.removeEventListener('characteristicvaluechanged',feed);
  stream=feed=null;if(d){d.removeEventListener('gattserverdisconnected',gone);if(d.gatt.connected)d.gatt.disconnect()}
- input='none';clearTimeout(swingClock);swingClock=null;swing.reset();G.stop();connect.textContent='连接球拍';connect.disabled=false;demo.disabled=false;setStatus(message);
+ input='none';meter.reset();rateStatus='未连接';rateMeasured=null;rateRequestSent=false;showRate();clearTimeout(swingClock);swingClock=null;swing.reset();G.stop();connect.textContent='连接球拍';connect.disabled=false;demo.disabled=false;setStatus(message);
 }
 function gone(){close('球拍已断开。点「连接球拍」重连。')}
 if(!navigator.bluetooth){connect.disabled=true;setStatus('这个浏览器不能连球拍。请用 Mac 或 Windows 的 Chrome；可先空格试玩。')}
@@ -43,6 +49,7 @@ else connect.addEventListener('click',async()=>{
  try{
   const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'WT901'},{services:[serviceId]}],optionalServices:[serviceId]});
   device=d;input='none';G.stop();swing.reset();history.length=0;seenMotion=false;
+  meter.reset();rateMeasured=null;rateRequestSent=false;rateStatus='等待确认模式';showRate();
   d.addEventListener('gattserverdisconnected',gone);
   setStatus('正在连接 '+(d.name||'WT 球拍')+'…');
   const g=await d.gatt.connect(), service=await g.getPrimaryService(serviceId);
@@ -52,7 +59,20 @@ else connect.addEventListener('click',async()=>{
   const parse=parseWit(p=>{
    if(device!==d)return;
    const now=performance.now();
-   if('mode' in p){mode=p.mode;if(mode!==0){close('球拍还在位移模式。请先恢复游戏模式，再回来连接。');return}setStatus('已识别游戏模式，等待挥拍数据…');return}
+   if('rateCode' in p){rateStatus=p.rateCode===RATE_50HZ?'目标 50 Hz · 已读回':'未读回 50 Hz';showRate();return}
+   if('mode' in p){
+    mode=p.mode;
+    if(mode!==0){close('球拍还在位移模式。请先恢复游戏模式，再回来连接。');return}
+    setStatus('已识别游戏模式，等待挥拍数据…');
+    if(!rateRequestSent){
+     rateRequestSent=true;
+     rateStatus='尝试 '+FRAME_RATE_TARGET+' Hz';showRate();
+     request50Hz(bytes=>writeGatt(writer,bytes),()=>device===d&&mode===0)
+      .then(sent=>{if(sent&&device===d&&rateStatus==='尝试 50 Hz'){rateStatus='目标 50 Hz · 等待读回';showRate();}})
+      .catch(()=>{if(device===d){rateStatus='50 Hz 未设定 · 按当前速率继续';showRate();}});
+    }
+    return;
+   }
    if(mode!==0)return;
    clearTimeout(timer);
    timer=setTimeout(()=>close('没有再收到球拍数据。关开球拍后重连。'),3100);
@@ -63,14 +83,17 @@ else connect.addEventListener('click',async()=>{
    }
    pending.push(p);
   });
-  feed=e=>{pending=[];parse(e.target.value);const m=strongest(pending);if(m)swing.push(performance.now(),m.gyro,m.force,m.power)};
+  feed=e=>{
+   pending=[];parse(e.target.value);
+   if(device!==d||!pending.length)return;
+   const now=performance.now(), hz=meter.push(now,pending.length);
+   if(hz){rateMeasured=hz;showRate();}
+   const m=strongest(pending);if(m)swing.push(now,m.gyro,m.force,m.power);
+  };
   stream.addEventListener('characteristicvaluechanged',feed);
   await stream.startNotifications();
   timer=setTimeout(()=>close(mode===0?'没收到挥拍数据，请重连球拍。':'没读到球拍模式，无法安全把这一路数据当成挥拍。'),3500);
-  const data=Uint8Array.of(0xff,0xaa,0x27,0x96,0);
-  if(writer.properties.write&&writer.writeValueWithResponse)await writer.writeValueWithResponse(data);
-  else if(writer.writeValueWithoutResponse)await writer.writeValueWithoutResponse(data);
-  else await writer.writeValue(data);
+  await writeGatt(writer,READ_MODE);
  }catch(e){close(e.name==='NotFoundError'&&!device?'没有选择球拍。旧游戏如果还连着，先退出再扫描。':'连接未完成：'+e.message)}
  finally{connecting=false}
 });
