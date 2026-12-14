@@ -58,7 +58,7 @@
     return {w, x, y, z};
   }
 
-  function createNotificationReader(onFrame, onQuaternion, onFusionMode, onMagnetic) {
+  function createNotificationReader(onFrame, onQuaternion, onFusionMode, onMagnetic, onRegister) {
     const frame = new Uint8Array(FRAME_SIZE);
     let used = 0, latest = null, previousSpeed = 0;
     return function read(notification, time) {
@@ -82,6 +82,7 @@
         used = 0;
         if (frame[1] === 0x71) {
           const view = packetView(frame);
+          if (onRegister?.(view.getUint16(2,true),view.getUint16(4,true))) continue;
           if (onFusionMode && view.getUint16(2,true) === FUSION_REGISTER) {
             const flag = view.getUint16(4,true);
             onFusionMode(flag === 0 ? 9 : flag === 1 ? 6 : null);
