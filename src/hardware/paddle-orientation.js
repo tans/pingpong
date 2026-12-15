@@ -116,7 +116,7 @@
       else if(still){
         // Zero-velocity endpoint constraint for a constant acceleration error.
         if(active&&!degraded&&elapsed<=1.6&&norm(velocity)<.8)
-          position=position.map((p,i)=>p-clamp(.5*elapsed*velocity[i],.12));
+          position=position.map((p,i)=>p-clamp(.5*elapsed*velocity[i],.02));
         stop();
         bias=bias.map((v,i)=>clamp(v+.2*(mean[i]-v),.04));
         noise=Math.min(.008,.9*noise+.1*sigma);
@@ -134,7 +134,8 @@
           position=position.map((p,i)=>{
             const step=.5*dt*(velocity[i]+next[i]);
             const limit=[.32,.32,.24][i];
-            return clamp((degraded?p*Math.exp(-dt/.7):p)+step,limit);
+            // Damp velocity above, never pull a held position toward the origin.
+            return clamp(p+step,limit);
           });
           velocity=next;
         }
@@ -150,7 +151,7 @@
       display=display.map((v,i)=>v+(mapped[i]-v)*(1-Math.exp(-dt/tau)));
       const rotation=reference.rotation(turn);
       const trace=lastRotation&&rotation.reduce((s,row,i)=>s+row.reduce((a,v,j)=>a+v*lastRotation[i][j],0),0);
-      if(!still||!lastRotation||(trace-1)/2<Math.cos(3*Math.PI/180))lastRotation=rotation;
+      if(!still||!lastRotation||(trace-1)/2<Math.cos(.5*Math.PI/180))lastRotation=rotation;
       const state=uncertain?'uncertain':still?'still':rate>90?'swing':active?'moving':'micro';
       // Project only from measured samples. Never feed a prediction back into
       // integration, the peak detector or the next sample's velocity estimate.

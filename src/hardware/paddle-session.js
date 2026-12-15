@@ -109,7 +109,13 @@
       const g = motion.angularVelocityDps, a = motion.accelerationG;
       const ready = sensor.canCenter(motion) && (!automatic ||
         (Math.hypot(g.x, g.y, g.z) < 5 && Math.abs(Math.hypot(a.x,a.y,a.z)-1) < .07));
-      if (!ready) { c.first = c.last = null; c.count = 0; return; }
+      // Auto-align only during an uninterrupted quiet start. Once play
+      // begins, holding a different angle must not redefine neutral.
+      if (!ready) {
+        if (automatic) auto = null;
+        else { c.first = c.last = null; c.count = 0; }
+        return;
+      }
       if (c.last === null || now < c.last || now - c.last > 270) {
         c.first = c.last = now; c.count = 1; return;
       }
@@ -200,6 +206,7 @@
       if (action === 'center') {
         if (centering) { endCenter('已取消校正'); return; }
         recorder?.finish();
+        auto = null;
         centering = {first: null, last: null, count: 0};
         panel = {title: '校正拍面', detail: '拍面竖直正对屏幕，拍柄朝下', hint: '持稳片刻，校正后自动继续'};
         centerTimer = setTimeout(() => endCenter('未校正 · 请竖直持拍并保持静止'), 3200);

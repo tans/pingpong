@@ -127,10 +127,16 @@
     function racket(shape) {
       const front = shape.front.map(worldPoint);
       const back = shape.back.map(worldPoint);
-      const face = shape.frontVisible ? front : back;
-      const far = shape.frontVisible ? back : front;
+      // Screen Y points down. Projected winding accounts for the elevated
+      // camera and off-centre paddles when the blade turns nearly edge-on.
+      const frontVisible = front.reduce((area, [x, y], i) => {
+        const [u, v] = front[(i + 1) % front.length];
+        return area + x * v - y * u;
+      }, 0) < 0;
+      const face = frontVisible ? front : back;
+      const far = frontVisible ? back : front;
       const ys = face.map(point => point[1]);
-      const [top, bottom] = shape.frontVisible ? PADDLE.face : PADDLE.back;
+      const [top, bottom] = frontVisible ? PADDLE.face : PADDLE.back;
       polygon(shape.handle.map(worldPoint), '#a58162');
       polygon(far, '#514638');
       for (let i = 0; i < front.length; i++) {
