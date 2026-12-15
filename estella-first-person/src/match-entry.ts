@@ -17,12 +17,13 @@ let pointAt=-Infinity, lastAudio=-Infinity;
 let ballPosition={x:0,y:25,z:-159}, desiredVelocity=serves[0].velocity, serveIndex=0, lastFixed=0;
 let contactBatch:any[]=[];
 let previousPaddle:any=null;
+let predictPose:((now:number)=>{offset:number[],rotation:number[][]}|null)|undefined;
 const commands={
  start(){startRequested=true;},
- target(x:number,y:number,z=0,matrix:any=null){aim={x,y,z};rotation=firstPersonBladeRotation(matrix);},
+ target(x:number,y:number,z=0,matrix:any=null,predict?:typeof predictPose){predictPose=predict;aim={x,y,z};rotation=firstPersonBladeRotation(matrix);},
  mode(value:boolean){manual=value;if(!manual)strokeAt=-Infinity;},
  stroke(t:number,power:number){if(Number.isFinite(t)){strokeAt=t;strength=power;}},
- cancel(){strokeAt=-Infinity;},
+ cancel(){predictPose=undefined;strokeAt=-Infinity;},
 };
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n));
 function quat(m:any){
@@ -56,6 +57,11 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
    .insert(SphereCollider3D,{radius:court.ballRadius,restitution:.05,friction:.18});
   issued=generation;
  }
+ const projected=manual?predictPose?.(now):null;
+ const [x,y,z]=projected?.offset??[aim.x,aim.y,aim.z];
+ const swing=manual&&now-strokeAt>=0&&now-strokeAt<=130;
+ const paddle=aimPose({x,y,z},swing,now-strokeAt);
+ const paddleRotation=quat(projected?firstPersonBladeRotation(projected.rotation):rotation);
  const roles=new Map<number,string>();
  let drawnBall,drawnPaddle,playerPose;
  const cosmeticGrips:{kind:string,pose:any}[]=[];
@@ -63,11 +69,10 @@ const gameplay=defineSystem([Res(Physics3D),Res(Physics3DEvents),Commands(),Quer
  for(const [id,tag,pose] of arena){
   if(!tag.kind.endsWith('-grip'))roles.set(id,tag.kind);
   if(tag.kind==='player'||tag.kind==='player-mesh'){
-   const swing=manual&&now-strokeAt>=0&&now-strokeAt<=130;
-   const p=aimPose(aim,swing,now-strokeAt);
+   const p=paddle;
    if(tag.kind==='player'){playerPose=p;}
    if(tag.kind==='player-mesh'&&matchTelemetry.active)drawnPaddle=p;
-   pose.position=tag.kind==='player'&&(view.receiver!=='player'||!view.landed||(manual&&!strokeGate(strokeAt,now)))?{x:p.x,y:-145,z:p.z}:p;pose.rotation=quat(rotation);
+   pose.position=tag.kind==='player'&&(view.receiver!=='player'||!view.landed||(manual&&!strokeGate(strokeAt,now)))?{x:p.x,y:-145,z:p.z}:p;pose.rotation=paddleRotation;
    if(tag.kind==='player-mesh')cosmeticFaces.set('player-grip',{position:pose.position,rotation:pose.rotation});
   }else if(tag.kind==='opponent'||tag.kind==='opponent-mesh'){
    const p=npcPose(pose.position,ballPosition,view.receiver==='opponent'&&view.phase==='flight',dt);

@@ -81,7 +81,7 @@ async function connectBluetooth() {
         }
         pointerMode = false;
         started = true;
-        if (control.aim) game.aim(control.aim);
+        if (control.aim) game.aim(control.aim, control.predict);
         if (control.stroke) return (result=game.swingWithResult(control.stroke));
       });
       trace.motion(motion,now,control,result);
@@ -239,7 +239,7 @@ function frame(now) {
   var elapsed = previous === undefined ? 0 : now - previous;
   var panel = paddle.panel;
   var ready = !panel && (pointerMode || paddle.ready);
-  if (foreground && ready) game.tick(elapsed);
+  if (foreground && ready) game.tick(elapsed, Date.now());
   previous = now;
   var view = game.view(), stamp = Date.now();
   if(foreground && ready && view.phase==='finished') {

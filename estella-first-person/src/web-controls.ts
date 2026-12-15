@@ -69,7 +69,7 @@ canvas{touch-action:none}
      let offset,power,strokeAge,diagnostic:any;
      session.receive(frame,now,packet,(control:any)=>{
        if(!ble)matchTelemetry.event('input_ready');ble=true;api.mode(true);center.hidden=false;
-       diagnostic=control.diagnostic;if(control.aim){offset=control.aim.offset;const [x,y,z]=offset??[0,0,0];api.target(x,y,z,control.aim.rotation);}
+       diagnostic=control.diagnostic;if(control.aim){offset=control.aim.offset;const [x,y,z]=offset??[0,0,0];api.target(x,y,z,control.aim.rotation,control.predict);}
        if(control.stroke){power=control.stroke.power;strokeAge=control.stroke.ageMs??0;api.stroke(now-strokeAge,power);}
      });
      matchTelemetry.motion(frame,now,receivedAt,offset,power,diagnostic);

@@ -180,7 +180,7 @@
         }
         pointerMode = false;
         started = true;
-        if (control.aim) game.aim(control.aim);
+        if (control.aim) game.aim(control.aim, control.predict);
         if (control.stroke) return (result=game.swingWithResult(control.stroke));
       });
       trace.motion(motion,now,control,result);
@@ -208,7 +208,7 @@
   function frame(now) {
     const elapsed = previous === undefined ? 0 : now - previous;
     const ready = !paddle.panel && (pointerMode || paddleReady());
-    if (ready) game.tick(elapsed);
+    if (ready) game.tick(elapsed, performance.now());
     previous = now;
     let view = game.view();
     if (ready && view.phase === 'finished') {

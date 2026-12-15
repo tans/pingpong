@@ -88,7 +88,7 @@
       return [clamp(x,-0.55,0.55),0.35+clamp(y,-0.28,0.28),HOME_Z+clamp(z,-0.32,0.32)];
     }
 
-    function aim({offset, rotation, nativeOffsetM}) {
+    function aim({offset, rotation, nativeOffsetM}, predict) {
       if (timingTraining) return;
       if (pointer) animation = null;
       pointer = false;
@@ -99,7 +99,7 @@
         else if (rotation[2][2] * bladeFace < -.35) bladeFace *= -1;
       }
       const raw = nativePaddlePosition(nativeOffsetM);
-      target = {position: nativeAssist && raw ? assistAim(raw) : raw || paddlePosition(offset), rotation: playerRotation(rotation)};
+      target = {predict, position: nativeAssist && raw ? assistAim(raw) : raw || paddlePosition(offset), rotation: playerRotation(rotation)};
     }
 
     // Do not use unreliable estimated depth to decide whether the paddle
@@ -131,7 +131,13 @@
       if (!historical) onContact('paddle', Math.min(1, impact / 8));
     }
 
-    function followAim() {
+    function followAim(projected) {
+      if (target.predict) {
+        // IMU positions are already filtered. Avoid a second 22 ms lag.
+        readyPose.position = projected ? paddlePosition(projected.offset) : target.position.slice();
+        readyPose.rotation = projected ? playerRotation(projected.rotation) : target.rotation;
+        return;
+      }
       const response = 1 - Math.exp(-STEP_MS / 22);
       readyPose.position[0] += (target.position[0] - readyPose.position[0]) * response;
       readyPose.position[1] += (target.position[1] - readyPose.position[1]) * response;
@@ -492,14 +498,15 @@
       while (trail.length && end - trail[0].time > 105) trail.shift();
     }
 
-    function tick(ms) {
+    function tick(ms, now) {
       if (state.phase === 'finished') return;
       elapsed += clamp(ms || 0, 0, 80);
+      const projected = target.predict?.(now);
       while (elapsed >= STEP_MS) {
         elapsed -= STEP_MS;
         const time = state.clock;
         state.clock += STEP_MS;
-        followAim();
+        followAim(projected);
         if (state.phase === 'flight' || state.phase === 'return') playStep(time);
         else if (state.phase !== 'finished') {
           advanceOpponent();

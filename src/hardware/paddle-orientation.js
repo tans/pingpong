@@ -54,12 +54,14 @@
     const zero=()=>[0,0,0], norm=v=>Math.hypot(...v);
     const clamp=(x,m)=>Math.max(-m,Math.min(m,x));
     const sub=(a,b)=>a.map((x,i)=>x-b[i]);
+    let previousGyro, previousStep, previousMapped;
     let reference, firstUpright, previous, window, bias, noise, velocity, position;
     let initial, degraded, prior, elapsed, active, lastRotation, display, originGrip, originArm, lastArm;
     function stop(){
       velocity=zero(); prior=zero(); elapsed=0; active=false; degraded=false;
     }
     function resetMotion(){
+      previousGyro=previousStep=previousMapped=null;
       initial=true; previous=null; window=[]; bias=zero(); noise=.003;
       position=zero(); display=zero(); lastRotation=null; originGrip=originArm=lastArm=null;stop();
     }
@@ -141,12 +143,41 @@
       const beforeLimit=position.map((p,i)=>p+lastArm[i]);
       const gripM=sub(position,sub(view(sensorArm),originGrip));
       const mapped=beforeLimit.map((v,i)=>clamp(v*gain[i],[.32,.32,.24][i]));
-      display=display.map((v,i)=>v+(mapped[i]-v)*(1-Math.exp(-dt/.035)));
+      // Retain quiet-hand smoothing, but let a fast stroke through in one sample.
+      const intensity=Math.min(1,Math.max(0,(rate-25)/175,(linearG-.05)/.35));
+      const tau=.035-.028*intensity;
+      const step=previousMapped?sub(mapped,previousMapped):zero();
+      display=display.map((v,i)=>v+(mapped[i]-v)*(1-Math.exp(-dt/tau)));
       const rotation=reference.rotation(turn);
       const trace=lastRotation&&rotation.reduce((s,row,i)=>s+row.reduce((a,v,j)=>a+v*lastRotation[i][j],0),0);
       if(!still||!lastRotation||(trace-1)/2<Math.cos(3*Math.PI/180))lastRotation=rotation;
       const state=uncertain?'uncertain':still?'still':rate>90?'swing':active?'moving':'micro';
-      return {rotation:lastRotation,offset:display.map(v=>v/.32),linearG,diagnostic:{
+      // Project only from measured samples. Never feed a prediction back into
+      // integration, the peak detector or the next sample's velocity estimate.
+      const base=display, face=lastRotation;
+      const gyro=view([g.x,g.y,g.z]);
+      const reliable=!still&&!uncertain&&gap>=5&&gap<=50;
+      const aligned=reliable&&previousGyro&&rate>50&&norm(previousGyro)>50&&
+        gyro.reduce((s,x,i)=>s+x*previousGyro[i],0)>.7*rate*norm(previousGyro);
+      const speed=reliable&&previousStep&&active?step.map((x,i)=>
+        x*previousStep[i]>0 && Math.abs(x)>dt*.05 ? clamp(x/dt,1.2) : 0):zero();
+      previousMapped=mapped;
+      previousStep=reliable?step:null;
+      previousGyro=reliable?gyro:null;
+      function predict(now){
+        const age=now-time;
+        if(!reliable||!(age>0&&age<90))return null;
+        // Two samples arrive about every 40 ms. Cap lead at 24 ms and
+        // fade it back to the measured pose if the next batch is overdue.
+        const lead=Math.min(age,24)*Math.min(1,(90-age)/35)/1000;
+        const offset=base.map((x,i)=>clamp(x+speed[i]*lead,i===2 ? .24 : .32)/.32);
+        if(!aligned)return {offset,rotation:face};
+        const half=Math.min(12,rate*lead)*Math.PI/360;
+        const [x,y,z]=gyro.map(w=>w*Math.sin(half)/rate);
+        const delta=fromMotion({quaternion:{w:Math.cos(half),x,y,z}});
+        return {offset,rotation:transpose(transpose(face).map(axis=>apply(delta,axis)))};
+      }
+      return {rotation:face,offset:base.map(v=>v/.32),predict,linearG,diagnostic:{
         dtMs:dt*1000,linearG:linear,beforeLimit,still,uncertain,gripM,velocity:velocity.slice(),
         bias:bias.slice(),mappedM:display.slice(),state,confidence:uncertain?0:still?1:degraded ? .15:Math.max(.1,1-elapsed/1.6)*(dt>.06 ? .55 : .9),
         algorithmVersion:2,attitudeSource:m.eulerDeg?'euler':'quaternion'

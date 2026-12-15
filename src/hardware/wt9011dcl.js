@@ -186,7 +186,7 @@
       const speed = Math.hypot(x, y, z);
       const interval = previous ? now - previous.time : 0;
       if (interval > MAX_FRAME_GAP_MS || interval < 0) candidate = null;
-      const {rotation, offset, linearG, diagnostic} = pose.sample(motion, now);
+      const {rotation, offset, predict, linearG, diagnostic} = pose.sample(motion, now);
       const aim = {rotation, offset};
       const sample = {x, y, z, speed, time: now, aim};
       const aligned = previous && interval > 0 && interval <= MAX_FRAME_GAP_MS &&
@@ -217,7 +217,7 @@
         }
       }
       previous = sample;
-      return {aim, stroke, diagnostic};
+      return {aim, stroke, diagnostic, predict};
     }
     track.center = function (motion) {
       pose.center(motion);
