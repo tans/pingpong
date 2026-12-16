@@ -10,7 +10,7 @@
   const MUTED = '#e2d6bb';
   const PADDLE = {face: ['#e15d49', '#a22f38'], back: ['#3d403b', '#292c29'], rim: '#b99467'};
 
-  function renderer(ctx) {
+  function renderer(ctx, createBackdrop) {
     let width, height, table, horizon, baseline, scoreY;
     const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -68,127 +68,134 @@
       ctx.fillText(str, x, y, Math.max(1, maxWidth));
     }
 
-    function sunset(w, h) {
-      // The sky and water share a level horizon behind the angled window frame.
-      const right = w * .335, top = h * .144, bottom = h * .485;
-      const span = bottom-top, sx = right*.396, sy = top+span*.55;
-      const radius = Math.min(span*.125,right*.095);
-      const water = top+span*.69;
-      const fill = (x,y,a,b,color) => {ctx.fillStyle=color;ctx.fillRect(x,y,a,b);};
-      const sky = linear(top,water,'#7978a0','#ffce82');
-      if (sky.addColorStop) {
-        sky.addColorStop(.42,'#d88189');
-        sky.addColorStop(.75,'#ff9965');
+    let backdrop, elapsed = 0, breeze = 0, lastClock = 0, motion = 1;
+
+    function fill(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    function landscape() {
+      const w = width, h = height, lake = h * .34;
+      // Receding ridges flatten behind the opponent.
+      for (let layer = 0; layer < 3; layer++) {
+        const ridge = [[0,lake+1]];
+        for (let i = 0; i <= 80; i++) {
+          const u = i/80, slope = Math.abs(u-.5);
+          const wave = Math.sin(i*.33+layer*4)*.045 + Math.sin(i*.92+layer)*.016;
+          ridge.push([u*w, lake-h*(.064-layer*.025+slope*(.21-layer*.054+wave))]);
+        }
+        polygon([...ridge,[w,lake+1]], ['#948fa5','#737f91','#526f78'][layer]);
       }
-      fill(0,top,right,water-top,sky);
-      for (const [x,y,len] of [[0,.26,.28],[.13,.29,.24],[.62,.35,.38],[.53,.38,.26],[.10,.43,.16],[.73,.22,.24]]) {
-        const a=x*right,b=top+span*y,d=len*right;
-        polygon([[a,b],[a+d*.42,b-span*.026],[a+d*.67,b-span*.02],[a+d,b],[a+d*.32,b+span*.01]],'#ffcf9e88');
+      fill(0,lake,w,h*.19,linear(lake,h*.53,'#91b6b2','#486f78'));
+      for (let i=0;i<48;i++) {
+        fill(w*((i*.618)%1),lake+h*(i%17)*.01,w*(.015+.025*(i%4)),1,'#ffefc745');
       }
-      for (const k of [1.8,1.4,1.15]) ellipse(sx,sy,radius*k,radius*k,'#ffcd7730');
-      ellipse(sx,sy,radius,radius,'#fff3b9');
-      const ridge = (points,color) => polygon([[0,water+1],...points.map(([x,y])=>[x*right,top+y*span]),[right,water+1]],color);
-      ridge([[0,.42],[.08,.45],[.13,.43],[.21,.50],[.28,.51],[.4,.62],[.49,.6],[.57,.53],[.61,.54],[.73,.44],[.78,.46],[.89,.39],[1,.46]],'#bb6974');
-      ridge([[0,.51],[.11,.55],[.16,.54],[.28,.62],[.38,.66],[.48,.64],[.58,.6],[.64,.61],[.79,.49],[.83,.5],[.92,.43],[1,.41]],'#805775');
-      ridge([[0,.57],[.1,.59],[.17,.63],[.3,.65],[.41,.689],[.57,.66],[.68,.61],[.73,.61],[.85,.55],[1,.52]],'#524865');
-      fill(0,water,right,bottom-water,linear(water,bottom,'#f99a77','#615979'));
-      for(let i=0;i<18;i++){
-        const y=water+i*span*.015;
-        const d=radius*(1.3+.62*Math.sin(i*7.1));
-        fill(sx-d/2+radius*.25*Math.sin(i*2),y,d,Math.max(1,span*.006),'#ffe19bce');
-        fill(((i*.167) % .78)*right,y,right*.15,1,'#ffd79e72');
-      }
-      polygon([[0,bottom],[0,water-4],[right*.19,water+span*.06],[right*.6,bottom],[right*.74,water+span*.09],[right,water+span*.025],[right,bottom]],'#363853');
-      for (const direction of [-1,1]) {
-        for(let i=0;i<12;i++){
-          const x=direction<0 ? i*right*.016 : right*(1-i*.019);
-          const y=water+span*(.055+i*.011);
-          const size=span*(.27-i*.018)*(.75+.23*Math.cos(i*5));
-          fill(x-1,y-size*.5,2,size*.6,'#35354c');
-          for(let j=0;j<3;j++){
-            const a=y-size*(1-j*.23),d=size*(.11+j*.041);
-            polygon([[x,a],[Math.min(right,x+d),a+size*.55],[Math.max(0,x-d),a+size*.55]],'#35354c');
+      fill(0,h*.49,w,h*.105,linear(h*.49,h*.595,'#abb36b','#57764f'));
+      fill(0,h*.59,w,h*.41,linear(h*.59,h,'#b99378','#554750'));
+      for (let i=-6;i<=6;i++) line([[w*(.5+i*.11),h*.59],[w*(.5+i*.28),h]],'#503d4533',1);
+      for (const y of [.63,.70,.82,.99]) fill(0,h*y,w,1,'#ffdbab44');
+      for (const side of [-1,1]) {
+        const X = u => w*(side<0 ? u : 1-u);
+        // Lakeside railing, low shrubs and a slatted park bench.
+        for (let i=0;i<8;i++) fill(X(.045*i),h*.433,3,h*.079,'#43565a');
+        for (const y of [.43,.463]) fill(X(0),h*y,-side*w*.32,3,'#495a59');
+        for (let i=0;i<33;i++) {
+          const r = Math.min(w,h)*(.019+.019*(1+Math.sin(i*8.36+side)));
+          ellipse(X(i*.009),h*.52-r*.55,r,r,['#426957','#66854e','#81964e'][Math.floor(i/4)%3]);
+        }
+        for (const u of [.13,.222]) fill(X(u),h*.523,4,h*.048,'#393f42');
+        for (let i=0;i<4;i++) {
+          const y = h*(.48+i*.012);
+          fill(X(.115),y,-side*w*.125,h*.011,'#754c40');
+          fill(X(.115),y,-side*w*.125,h*.007,'#d78d55');
+        }
+        fill(X(.108),h*.532,-side*w*.14,h*.012,'#704639');
+        ellipse(X(.055),h*.60,w*.14,h*.018,'#35333d55');
+        polygon([[X(.02),h*.61],[X(.061),h*.27],[X(.04),0],[X(.09),0],[X(.083),h*.31],[X(.085),h*.61]],'#453f40');
+        line([[X(.066),h*.32],[X(.115),h*.18],[X(.19),h*.09]],'#453f40',w*.014);
+        for (let j=0;j<3;j++) {
+          for (let i=0;i<80;i++) {
+            const u = (i*.618)%1;
+            const y = (.20-j*.063)*(1-u*u)+.041*Math.sin(i*2.4+side);
+            const r = .032+.044*(1+Math.sin(i*5.21))*.5;
+            ellipse(X(.26*u),h*y,w*r*.68,h*r,['#244e47','#376449','#5b824a'][j]);
           }
         }
       }
-      for(const [x,y] of [[.55,.27],[.61,.22],[.65,.29]]){
-        const a=x*right,b=top+y*span,d=radius*.25;
-        line([[a-d,b-d*.4],[a,b],[a+d,b-d*.65]],'#61445c',1.4);
-      }
-      const upper=x=>top+span*.135*x, lower=x=>bottom-span*.10*x;
-      polygon([[0,top],[right,top],[right,upper(1)]],'#554458');
-      polygon([[0,bottom],[right,lower(1)],[right,bottom]],'#674958');
-      const frame=Math.max(3,Math.min(w,h)*.009);
-      for(const x of [.255,.54,.79,1]){
-        line([[x*right,upper(x)],[x*right,lower(x)]],'#302e40',frame);
-        line([[x*right-frame*.5,upper(x)],[x*right-frame*.5,lower(x)]],'#ffc58a',1.3);
-      }
-      for (const y of [upper,lower]) line([[0,y(0)],[right+frame*.5,y(1)]],'#312d40',frame);
-      line([[0,lower(0)-frame*.57],[right,lower(1)-frame*.57]],'#ffc47e',2);
-      line([[0,top+span*.21],[right,top+span*.29]],'#383145',frame*.5);
     }
 
-    // Render the static scenery once per viewport, outside the physics loop.
-    let backdrop;
-    function drawRoom() {
+    let lastFrame = Date.now();
+    function park(view, started) {
+      const w = width, h = height;
+      const now = Date.now();
+      const dt = started ? Math.max(0,(view.clock-lastClock)/1000) : Math.min(.05,(now-lastFrame)/1000);
+      lastFrame = now;
+      lastClock = view.clock;
+      if (started) elapsed += dt;
+      motion += ((view.rally >= 2 && view.phase !== 'result' ? .22 : 1)-motion)*Math.min(1,dt);
+      if (!reduceMotion?.matches) breeze += dt*motion;
+      const t = breeze, dusk = Math.min(1,elapsed/1800);
+      fill(0,0,w,h*.35,linear(0,h*.32,'#69aac7','#ffe5b4'));
+      ctx.globalAlpha = Math.min(1,dusk*2);
+      fill(0,0,w,h*.35,linear(0,h*.32,'#819ec0','#ffbe72'));
+      ctx.globalAlpha = Math.max(0,dusk*2-1);
+      fill(0,0,w,h*.35,linear(0,h*.32,'#625d90','#ff967c'));
+      ctx.globalAlpha = 1;
+      const sun = h*(.137+.14*dusk), r = Math.min(w,h)*.044;
+      for (const k of [2,1.5,1.22,1]) ellipse(w*.67,sun,r*k,r*k,k===1?'#fff3c7':'#fff2b432');
+      for (let i=0;i<5;i++) {
+        const x = w*((i*.29+t/155)%1.4-.2), y = h*(.066+.042*(i%3));
+        for (let j=0;j<6;j++) ellipse(x+j*w*.024,y-h*.009*Math.sin(j*1.7),w*.042,h*(.013+.006*Math.sin(j*3.7)),'#fff6df88');
+      }
+      const flight = (t+6)%64;
+      if (flight<13 && !reduceMotion?.matches) {
+        for (let i=0;i<3;i++) {
+          const x=w*(.15+flight*.015+i*.022), y=h*(.12+.016*(i%2)), flap=h*.005*Math.sin(t*4+i);
+          line([[x-5,y-flap],[x,y+2],[x+5,y-flap]],'#485968aa',1.3);
+        }
+      }
+      drawLandscape();
+      // Warm windows along the far shore emerge in the final ten minutes.
+      for (let i=0;i<21;i++) {
+        const x = w*(.145+i*.009), y = h*(.335-.014*(1+Math.sin(i*5)));
+        fill(x,y,w*.009,h*.34-y,'#556b77');
+        if (dusk > 2/3) fill(x,y+2,2,2,'rgba(255,209,129,'+(dusk*3-2)+')');
+      }
+      if (!reduceMotion?.matches && (!started || view.phase === 'result')) {
+        const fall = (t%7)/2;
+        if (fall < 1) ellipse(w*(.09+.02*Math.sin(fall*8)),h*(.18+.34*fall),4,2,'#c69b53');
+      }
+      for (const side of [-1,1]) {
+        for (let i=0;i<18;i++) {
+          const u = i*.014, y = .193*(1-u*u*14)+.023*Math.sin(i*43);
+          ellipse(w*(.5+side*(.5-u)),h*(y+.004*Math.sin(t*1.1+i)),w*.011,h*.006,'#95ae5e90');
+        }
+        for (let i=0;i<6;i++) {
+          const phase = (t/11+i*.31)%1;
+          const x = w*(.5+side*(.37-i*.022));
+          fill(x-w*.034*phase,h*(.352+i*.011),w*.068*phase,1.5,'rgba(255,234,192,'+Math.sin(phase*Math.PI)*.65+')');
+        }
+      }
+    }
+
+    function drawLandscape() {
       const surface = ctx.canvas;
-      if (!surface?.ownerDocument || !surface.width || !surface.height) return room();
+      if (!surface?.width || !surface.height || (!surface.ownerDocument && !createBackdrop)) return landscape();
       if (!backdrop || backdrop.width !== surface.width || backdrop.height !== surface.height) {
-        backdrop = surface.ownerDocument.createElement('canvas');
+        backdrop = createBackdrop ? createBackdrop() : surface.ownerDocument.createElement('canvas');
         backdrop.width = surface.width;
         backdrop.height = surface.height;
         const screen = ctx;
         ctx = backdrop.getContext('2d');
         try {
           ctx.scale(surface.width / width, surface.height / height);
-          room();
+          landscape();
         } finally {
           ctx = screen;
         }
       }
       ctx.drawImage(backdrop, 0, 0, width, height);
-    }
-
-    function room() {
-      const w=width,h=height;
-      const seam=Math.min(p(0,1,court.floor)[1],h*.67);
-      ctx.fillStyle=linear(0,seam,'#41394e','#b57768');ctx.fillRect(0,0,w,h);
-      polygon([[0,0],[w,0],[w,h*.126],[w*.34,h*.175],[0,h*.12]],linear(0,h*.18,'#242335','#45374a'));
-      for (const x of [.075,.205,.87,.98]) {
-        line([[x*w,0],[(x+.07)*w,h*.15]],'#2e293b',h*.013);
-      }
-      line([[0,h*.12],[w*.34,h*.175],[w,h*.126]],'#2b293a',h*.014);
-      line([[0,h*.13],[w*.34,h*.185],[w,h*.136]],'#f0ac8255',2);
-      ctx.fillStyle=linear(h*.46,seam,'#654653','#473748');ctx.fillRect(0,h*.46,w,seam-h*.46);
-      for(let i=0;i<36;i++)line([[i*w/35,h*.46],[i*w/35,seam]],'#382d4166',1);
-      line([[0,h*.46],[w,h*.46]],'#473549',h*.009);
-      line([[0,h*.455],[w,h*.455]],'#ebb18388',1.5);
-      ctx.fillStyle=linear(seam,h,'#986058','#392e41');ctx.fillRect(0,seam,w,h-seam);
-      for(let i=-8;i<=8;i++)line([[w*(.5+i*.087),seam],[w*(.5+i*.18),h]],'#34253777',1);
-      for(let i=1;i<7;i++){
-        const y=seam+(h-seam)*(i/7)**1.55;
-        line([[0,y],[w,y]],'#efaa7733',1);
-      }
-      line([[0,seam],[w,seam]],'#332b3d',h*.016);
-      // Pane highlights continue across the varnished floor.
-      for(let i=0;i<4;i++){
-        const x=i*w*.105;
-        polygon([[x,seam],[x+w*.095,seam],[x+w*.53,h],[x+w*.37,h]],linear(seam,h,'#ffa76075','#ffba7012'));
-      }
-      const door=w*.81,dw=w*.142,dh=Math.min(h*.317,dw*1.65),dy=seam-dh;
-      ctx.fillStyle='#342d40';ctx.fillRect(door-4,dy-5,dw+8,dh+5);
-      for(let i=0;i<2;i++){
-        const x=door+i*dw*.5;
-        ctx.fillStyle=linear(dy,seam,'#504559','#393547');ctx.fillRect(x+1,dy,dw*.5-2,dh);
-        ctx.fillStyle='#292a3d';ctx.fillRect(x+dw*.09,dy+dh*.12,dw*.32,dh*.32);
-        ctx.fillStyle=linear(dy,dy+dh*.44,'#b38479','#67546d');ctx.fillRect(x+dw*.09+2,dy+dh*.12+2,dw*.32-4,dh*.32-4);
-        ctx.fillStyle='#e5b384';ctx.fillRect(x+dw*(i ? .06 : .41),dy+dh*.54,2,dh*.12);
-      }
-      ctx.fillStyle='#eec28b';ctx.fillRect(door+dw*.32,dy-dh*.105,dw*.36,dh*.045);
-      sunset(w,h);
-      polygon([[0,h*.485],[w*.335,h*.451],[w*.70,seam],[w*.04,seam]],'#ffc77b2a');
-      const shadow=p(0,.27,court.floor);
-      ellipse(shadow[0],Math.min(h-3,shadow[1]),table*.94,table*.073,'#241e336b');
     }
 
     function tableTop() {
@@ -258,7 +265,9 @@
     }
 
     function ballRadius(ball) {
-      return Math.max(4, 1.36 * court.radius * table / court.halfWidth * perspective(ball.depth));
+      const depth = Math.max(0, Math.min(1,ball.depth));
+      const scale = depth < .5 ? 1.25 + depth*.5 : 1.5 + (depth-.5)*.4;
+      return scale * Math.max(4, 1.36 * court.radius * table / court.halfWidth * perspective(ball.depth));
     }
 
     function overTable(ball) {
@@ -280,8 +289,11 @@
     function ballShadow(ball) {
       if (!overTable(ball) || ball.y < 0) return;
       const [x, y] = p(ball.x, ball.depth);
-      const radius = ballRadius(ball) * (1 + ball.y);
-      ellipse(x + ball.y * 7, y, radius, radius * 0.35, 'rgba(6, 24, 23, ' + Math.max(0.1, 0.47 - ball.y) + ')');
+      const lift = Math.min(1, Math.max(0,ball.y-court.radius)*2);
+      for (let i=0;i<5;i++) {
+        const radius = ballRadius(ball)*(.86+lift*(i-1)*.23);
+        ellipse(x,y,radius,radius*.34,'rgba(6,24,23,'+(.155-.12*lift)+')');
+      }
     }
 
     function drawBall(ball) {
@@ -289,23 +301,33 @@
       const r = ballRadius(ball);
       ctx.beginPath();
       ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
-      ctx.fillStyle = linear(y-r,y+r,'#fffef3','#ffcb79');
+      ctx.fillStyle = linear(y-r,y+r,'#fff9d7','#ffe69a');
       ctx.fill();
-      ctx.strokeStyle = '#402f37';
+      ctx.strokeStyle = '#53382a';
       ctx.lineWidth = Math.max(.72, r * .11);
       ctx.stroke();
       ellipse(x-r*.28,y-r*.35,r*.32,r*.23,'#ffffffde');
     }
 
-    function drawTrail(trail, farSide) {
-      for (let i = 1; i < trail.length; i++) {
-        const a = trail[i - 1].position;
-        const b = trail[i].position;
-        if ((a.depth >= NET_DEPTH) !== farSide || (b.depth >= NET_DEPTH) !== farSide) continue;
-        if ((overTable(a) && a.y < 0) || (overTable(b) && b.y < 0)) continue;
-        const alpha = i / trail.length;
-        line([p(a.x, a.depth, a.y), p(b.x, b.depth, b.y)],
-          'rgba(242, 226, 181, ' + alpha * 0.36 + ')', Math.max(.7, ballRadius(b) * alpha * 0.47));
+    function drawTrail(view, farSide) {
+      const {ball,trail,speed,bounce} = view;
+      if (!ball || speed < 3 || reduceMotion?.matches) return;
+      const [length,opacity] = speed < 5 ? [.8,.15] : speed < 6 ? [1.5,.25] : [2.5,.30];
+      const radius = ballRadius(ball), limit = 2*radius*length;
+      let b = ball, end = p(b.x,b.depth,b.y), distance = 0;
+      for (let i=trail.length-1;i>=0 && distance<limit;i--) {
+        const a = trail[i].position, start = p(a.x,a.depth,a.y);
+        const dx = start[0]-end[0], dy = start[1]-end[1], span = Math.hypot(dx,dy);
+        if (span && (b.depth >= NET_DEPTH) === farSide && !(overTable(a) && a.y < 0)) {
+          const fraction = Math.min(1,(limit-distance)/span);
+          const fade = 1-(distance+fraction*span*.5)/limit;
+          const old = bounce && trail[i].time < bounce.time;
+          const alpha = opacity*fade*(old ? Math.max(0,1-bounce.progress*4) : 1);
+          line([end,[end[0]+dx*fraction,end[1]+dy*fraction]],'rgba(255,230,154,'+alpha+')',radius*1.65*fade);
+        }
+        distance += span;
+        b = a;
+        end = start;
       }
     }
 
@@ -356,71 +378,39 @@
       g.restore();
     }
 
-    function drawImpact(impact) {
-      if (!impact) return;
-      const {position, progress} = impact;
-      const [x,y] = p(position.x, position.depth, position.y);
-      const scale = Math.min(width,height) / 430 * (1 + progress * .55);
-      const angles = [-2.63,-2.2,-1.75,-1.28,-.73,-.31,.46,2.73];
-      ctx.save();
-      ctx.globalAlpha = (1-progress)*.88;
-      angles.forEach((a,i)=>{
-        const inner=(14+i%3*3)*scale, outer=(32+i%3*9)*scale;
-        polygon([[x+Math.cos(a-.09)*inner,y+Math.sin(a-.09)*inner],
-          [x+Math.cos(a)*outer,y+Math.sin(a)*outer],
-          [x+Math.cos(a+.09)*inner,y+Math.sin(a+.09)*inner]], i%3 ? '#272821' : '#fff0ba');
-      });
-      ctx.restore();
-    }
-
     function score(view, ready, panel) {
-      const x = width / 2;
-      const size = Math.min(height * .063, 44);
-      const gap = Math.min(width * .127, 55);
-      const emphasis = view.phase === 'finished' || view.pointAge < 650;
-      const you = emphasis && view.winner === 'player';
-      const computer = emphasis && view.winner === 'opponent';
-      ctx.fillStyle='#252435ea';
-      ctx.fillRect(x-gap*1.86,scoreY-size-17,gap*3.72,size+29);
-      ctx.fillStyle='#ffa879';
-      ctx.fillRect(x-gap*1.86,scoreY+10,gap*1.86,2);
-      ctx.fillStyle='#71c6c3';
-      ctx.fillRect(x,scoreY+10,gap*1.86,2);
-      label('你', x - gap, scoreY - size + 2, MUTED, 12, 600, 'center');
-      label('电脑', x + gap, scoreY - size + 2, MUTED, 12, 600, 'center');
-      label(String(view.player), x - gap, scoreY, you ? '#ffd28e' : INK, size, 700, 'center', gap * 1.65);
-      label(String(view.opponentScore), x + gap, scoreY, computer ? '#ffd28e' : INK, size, 700, 'center', gap * 1.65);
-      line([[x - 8, scoreY - size * 0.34], [x + 8, scoreY - size * 0.34]], '#d4bb95', 1.5);
-      if (!panel && ready && view.phase === 'result') {
-        const result = (view.winner === 'player' ? '你得分' : '电脑得分') + ' · ' + view.feedback;
-        label(result, x, scoreY + 30, MUTED, 13, 650, 'center');
-      } else if (!panel && ready && view.rally >= 2) {
-        label(view.rally + ' 拍对拉', x, scoreY + 30, MUTED, 13, 600, 'center');
+      if (!ready || panel) return;
+      const x = width/2;
+      if (!view.freePlay) {
+        fill(x-79,scoreY-23,158,32,'#203739dc');
+        label('你   '+view.player+'   –   '+view.opponentScore+'   电脑',x,scoreY,INK,17,650,'center',146);
+      }
+      if (view.phase === 'result' && view.rally >= 2) {
+        label(view.rally+' 拍对拉',x,scoreY+29,'#203739',15,650,'center');
       }
     }
 
     function hud(view, ready, panel, inset, started) {
-      if (width >= 620) label(view.beginner ? '新手训练' : view.timingTraining ? '时机训练' : view.guided ? '辅助对打' : '乒乓对打', inset + 18, 37, INK, 17, 700, 'left', Math.max(1, width - inset - 218));
       score(view, ready, panel);
       if (!panel) {
         if (view.phase === 'finished') {
-          label(view.winner === 'player' ? '你赢了' : '电脑获胜', width / 2, scoreY + 48, '#ffd28e', 28, 750, 'center');
+          label(view.winner === 'player' ? '你赢了' : '电脑获胜', width / 2, scoreY + 48, '#263e45', 28, 750, 'center');
         } else if (ready && view.countdown) {
-          label(String(view.countdown), width / 2, scoreY + (height < 510 ? 48 : 74), '#ffd28e', Math.min(60, height * 0.16), 750, 'center');
+          label(String(view.countdown), width / 2, scoreY + (height < 510 ? 48 : 74), '#263e45', Math.min(60, height * 0.16), 750, 'center');
         } else if (!ready && started) {
           label('球拍未连接 · 比赛暂停', width / 2, scoreY + 28, MUTED, 13, 600, 'center');
         } else if (ready && view.swingCue) {
-          label('挥拍', width / 2, scoreY + 46, '#ffd28e', 17, 700, 'center');
+          label('挥拍', width / 2, scoreY + 46, '#263e45', 17, 700, 'center');
         } else if (ready && view.strokeFeedback) {
           label(view.strokeFeedback, width / 2, scoreY + 46,
-            view.strokeFeedback === '击中' ? '#ffd28e' : INK, 14, 650, 'center');
+            view.strokeFeedback === '击中' ? '#263e45' : INK, 14, 650, 'center');
         }
         if (view.beginner && ready && view.receiveSide && view.phase === 'flight') {
           const hint = {left:'左侧来球 · 反手示范', right:'右侧来球 · 正手示范', center:'中路来球 · 正反手任选'}[view.receiveSide];
           label(hint, width/2, scoreY + 65, INK, 13, 650, 'center');
         }
-        if ((!started || ready && view.countdown) && view.phase !== 'finished') {
-          if (height >= 510 || !ready) label(view.guided ? '拍柄朝下持稳 · 看到提示就挥拍' : '先到 11 分获胜', width / 2, scoreY + 30, MUTED, 13, 600, 'center');
+        if (ready && view.countdown && height >= 510) {
+          label(view.guided ? '拍柄朝下持稳 · 看到提示就挥拍' : view.freePlay ? '自由对打 · 不计分' : '先到 11 分获胜', width / 2, scoreY + 30, '#203739', 13, 600, 'center');
         }
         return;
       }
@@ -453,14 +443,10 @@
       table = Math.min(width * 0.407, height * 0.83);
       horizon = height * (portrait ? 0.285 : 0.31);
       baseline = height * (portrait ? 0.72 : 0.81);
-      scoreY = Math.min(102, Math.max(48, height * .124)) + (width < 620 ? (height < 510 ? 16 : 36) : 0);
-      drawRoom();
+      scoreY = 38;
+      park(view, started);
       ctx.save();
-      if (view.impact && view.impact.progress < .62 && !reduceMotion?.matches && !panel) {
-        const p = view.impact.progress, fade = 1-p/.62;
-        ctx.translate(Math.cos(p*32)*3.6*fade,Math.sin(p*42)*2.4*fade);
-      }
-      const {ball, trail, opponent, racket: player} = view;
+      const {ball, opponent, racket: player} = view;
       const below = ball && ball.y < -court.radius && overTable(ball);
       if (below) drawBall(ball);
       tableTop();
@@ -468,18 +454,22 @@
       if (ball && !below) ballShadow(ball);
       const nearBall = ball && !below && ball.depth < NET_DEPTH;
       const farBall = ball && !below && !nearBall;
-      drawTrail(trail, true);
+      drawTrail(view, true);
       const behindOpponent = farBall && view.phase !== 'waiting' && ball.depth >= depthAt(opponent.center[2]);
       if (behindOpponent) drawBall(ball);
       smile(opponent);
       racket(opponent);
       if (farBall && !behindOpponent) drawBall(ball);
       net();
-      drawTrail(trail, false);
-      if (nearBall && ball.depth >= depthAt(player.center[2])) drawBall(ball);
+
+      // Keep incoming balls readable even when the player is lined up perfectly.
+      const incoming = nearBall && view.phase === 'flight';
+      if (!incoming) drawTrail(view, false);
+      if (nearBall && !incoming && ball.depth >= depthAt(player.center[2])) drawBall(ball);
       racket(player);
-      if (nearBall && ball.depth < depthAt(player.center[2])) drawBall(ball);
-      if (!panel) drawImpact(view.impact);
+      if (incoming) drawTrail(view, false);
+      if (nearBall && (incoming || ball.depth < depthAt(player.center[2]))) drawBall(ball);
+
       ctx.restore();
       hud(view, ready, panel, inset, started);
     }

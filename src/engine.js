@@ -61,6 +61,7 @@
   function createGame(options = {}) {
     const strokeAgeMs = options.strokeAgeMs ?? 180;
     const onContact = options.onContact || function () {};
+    const freePlay = !!options.freePlay;
     const beginner = !!options.beginner;
     const timingTraining = beginner || !!options.timingTraining;
     const guided = !!options.bluetoothAssist && !timingTraining;
@@ -129,7 +130,7 @@
       court.restore({position: position.toArray(), velocity: [(x - position.x) / flight, lift, direction * speed], spin: [0, 0, 0]});
       state.rally++;
       beginLeg(direction < 0 ? 'return' : 'flight', time);
-      if (!historical) onContact('paddle', Math.min(1, impact / 8));
+      if (!historical) onContact(direction > 0 ? 'opponent' : 'paddle', Math.min(1, impact / 8), position.x);
     }
 
     // Compress large IMU excursions before blending in the predicted
@@ -228,6 +229,7 @@
     }
 
     function beginLeg(phase, time) {
+      trail.length = 0;
       state.phase = phase;
       state.legAt = time;
       state.landed = false;
@@ -252,6 +254,7 @@
 
     function startServe(time) {
       court.restore(SERVES[state.index]);
+      onContact('opponent', .55, court.position.x);
       state.serveAt = time;
       state.rally = 0;
       state.contact = null;
@@ -282,7 +285,7 @@
       pending = null;
       state.rally++;
       beginLeg('return', time);
-      onContact('paddle', Math.min(1, impact / 8));
+      onContact('paddle', Math.min(1, impact / 8), contact.position[0]);
     }
 
     function strokeOutcome(result, outcome) {
@@ -458,7 +461,7 @@
       if (assistStroke) strokeOutcome(assistStroke.result, '未到接球区');
       assistReceive = assistStroke = null;
       timingBall = timingStroke = null;
-      state[winner]++;
+      if (!freePlay) state[winner]++;
       state.winner = winner;
       state.feedback = reason;
       receivePoint = null;
@@ -476,7 +479,7 @@
         const receiving = state.phase === 'flight' ? 'player' : 'opponent';
         const sending = receiving === 'player' ? 'opponent' : 'player';
         if (contact.surface === 'table' || contact.surface === 'table-edge') {
-          if (!historical) onContact('table', Math.min(1, contact.impact / 4));
+          if (!historical) onContact('table', Math.min(1, contact.impact / 4), contact.position[0]);
           if (contact.surface === 'table-edge') continue;
           state.bounce = {position: viewPosition(contact.position), time: at};
           const onPlayerSide = contact.position[2] >= 0;
@@ -485,7 +488,7 @@
           else settle(receiving, state.net ? '回球下网' : '未落对方球台', at);
         } else if (contact.surface === 'net') {
           state.net = true;
-          if (!historical) onContact('net', Math.min(1, contact.impact / 4));
+          if (!historical) onContact('net', Math.min(1, contact.impact / 4), contact.position[0]);
         } else if (contact.surface === 'paddle') {
           hit(pending, contact, at, historical);
         } else if (contact.surface === 'opponent') {
@@ -578,11 +581,11 @@
       const ball = state.phase === 'waiting' ? viewPosition(SERVES[state.index].position) :
         inPlay ? viewPosition(court.position.toArray()) : null;
       const bounceAge = state.bounce ? state.clock - state.bounce.time : Infinity;
-      return {phase: state.phase, ball, trail: inPlay ? trail : [],
+      return {phase: state.phase, freePlay, clock: state.clock, speed: court.velocity.length(), ball, trail: inPlay ? trail : [],
         racket: bladeOutline(pose.position, pose.rotation), opponent: bladeOutline(otherPose.position, otherPose.rotation),
         impact: visualImpact && inPlay && state.clock - visualImpact.time < 205
           ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
-        bounce: bounceAge < 190 ? {position: state.bounce.position, progress: bounceAge / 190} : null,
+        bounce: bounceAge < 190 ? {time: state.bounce.time, position: state.bounce.position, progress: bounceAge / 190} : null,
         player: state.player, opponentScore: state.opponent, rally: state.rally, winner: state.winner,
         pointAge: state.clock - state.pointAt, feedback: state.feedback, contact: state.contact,
         guided: guided && sensorAiming && !pointer,

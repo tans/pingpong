@@ -2,7 +2,7 @@
 var Pingpong = require('./src/engine.js');
 var sensor = require('./src/hardware/wt9011dcl.js');
 var sound = require('./src/sound.js')(function () { return wx.createWebAudioContext(); });
-var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
+var gameOptions = {freePlay: true, strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
 var game = Pingpong.createGame(gameOptions);
 var paddle = require('./src/hardware/paddle-session.js')({
   get: function (key) { return wx.getStorageSync(key); },
@@ -91,7 +91,7 @@ if (typeof wx.onShow === 'function') wx.onShow(function () {
 });
 var canvas = wx.createCanvas();
 var ctx = canvas.getContext('2d');
-var draw = require('./src/canvas.js')(ctx);
+var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.createOffscreenCanvas({type:'2d'}) : null);
 var width, height, previous;
 var insetLeft = 0, insetRight = 0, insetBottom = 0;
 var pointerMode = false, started = false, paused = false, restartAt = null;
@@ -143,7 +143,13 @@ wx.onTouchEnd(function (event) {
   if (touchStart && end && Date.now() - touchStart.when <= 310 &&
       Math.hypot(end.clientX - touchStart.x, end.clientY - touchStart.y) < 20) {
     var action = buttonAt(end.clientX, end.clientY);
-    if (action === 'play' && action === touchStart.action) {
+    if ((action === 'play' || action === 'match' || action === 'switch') && action === touchStart.action) {
+      if (action === 'switch') {
+        paused = false;
+        started = false;
+        previous = undefined;
+        gameOptions.freePlay = !gameOptions.freePlay;
+      } else if (!started) gameOptions.freePlay = action === 'play';
       startMatch();
     } else if (action === 'pause' && action === touchStart.action) {
       paused = !paused;
@@ -171,7 +177,6 @@ wx.onTouchEnd(function (event) {
 });
 if (typeof wx.onTouchCancel === 'function') wx.onTouchCancel(function () { touchStart = null; });
 function buttons() {
-  if (paused) return [{id:'pause', label:'继续比赛', enabled:true, left:(width-138)/2, top:height/2, width:138}];
   var labels = paddle.actions();
   var connect = retryTimer !== null ? '停止重连' : bluetooth.isRunning() ? '断开球拍' : '连接蓝牙球拍';
   var right = width - insetRight - 12;
@@ -179,10 +184,17 @@ function buttons() {
     {id: 'connect', label: connect, enabled: true, left: right - (labels.center ? 194 : 108), top: 12, width: 108}
   ];
   if (labels.center) primary.push({id:'center', label:labels.center, enabled:true, left:right-80, top:12, width:80});
+  if (paused && !paddle.panel) return primary.concat([
+    {id:'pause', label:'继续对打', enabled:true, left:(width-154)/2, top:height/2, width:154},
+    {id:'switch',label:gameOptions.freePlay?'重新开始 11 分赛':'重新开始自由对打',enabled:true,left:(width-154)/2,top:height/2+48,width:154}
+  ]);
+  if (started && !paddle.panel && (paddle.ready || pointerMode)) primary = [];
   if (started && !paddle.panel && (paddle.ready || pointerMode) && restartAt === null)
     primary.push({id:'pause',label:'暂停',enabled:true,left:insetLeft+12,top:height-insetBottom-52,width:72});
   if(!paddle.panel && !paddle.ready && !pointerMode)
-    primary.push({id:'play',label:started?'用触屏继续':'开始对打',enabled:true,left:(width-124)/2,top:height-insetBottom-59,width:124});
+    primary.push({id:'play',label:started?'用触屏继续':'自由对打',enabled:true,left:width/2-(started?62:128),top:height-insetBottom-59,width:124});
+  if (!started && !paddle.panel && !paddle.ready)
+    primary.push({id:'match',label:'11 分赛',enabled:true,left:width/2+4,top:height-insetBottom-59,width:124});
   return primary;
 }
 function buttonAt(x, y) {
@@ -194,7 +206,7 @@ function buttonAt(x, y) {
 function drawBluetooth(panel) {
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'center';
-  if (paused) {
+  if (paused && !panel) {
     ctx.fillStyle = 'rgba(25,22,41,.65)';
     ctx.fillRect(0,0,width,height);
     ctx.fillStyle = '#fff3df';
@@ -213,7 +225,7 @@ function drawBluetooth(panel) {
     ctx.fillStyle = '#f5e9d0';
     ctx.fillText('滑动屏幕移动球拍', width / 2, height - insetBottom - 7);
   }
-  if (paused || panel || bluetoothStatus === '等待连接') return;
+  if (paused || panel || (started && (pointerMode || paddle.ready)) || bluetoothStatus === '等待连接') return;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#a5c2be';
   var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : (paddle.centerNotice || (paddle.ready ? '球拍已连接' : bluetoothStatus));
