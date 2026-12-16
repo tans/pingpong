@@ -2,7 +2,7 @@
 var Pingpong = require('./src/engine.js');
 var sensor = require('./src/hardware/wt9011dcl.js');
 var sound = require('./src/sound.js')(function () { return wx.createWebAudioContext(); });
-var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact};
+var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
 var game = Pingpong.createGame(gameOptions);
 var motionRecords = require('./src/hardware/motion-records.js');
 var motionPrefix = 'pingpong.motion-record.';
@@ -246,7 +246,7 @@ function frame(now) {
     if(restartAt===null)restartAt=stamp+1100;
     if(stamp>=restartAt){game=Pingpong.createGame({...gameOptions,countdownMs:650});if(pointerMode)game.pointAt(0,.235);restartAt=null;view=game.view();trace.event('next-match');}
   }
-  trace.frame(stamp,view,{mode:pointerMode?'触控':'空间对打',connected:paddle.ready});
+  trace.frame(stamp,view,{mode:pointerMode?'触控':'半辅助对打',connected:paddle.ready});
   draw(width, height, view, ready, panel, insetLeft, started);
   draw.trace(trace.overlay(stamp),insetLeft);
   drawBluetooth(panel);

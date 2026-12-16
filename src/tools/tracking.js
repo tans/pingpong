@@ -163,14 +163,10 @@ function tick(now) {
 // Preserve the independent video reference. Reconstruct only from the recorded IMU.
 function reconstruct(record) {
   const imu = trackPose();
-  const base = record.samples.find(
-    (s) =>
-      s.t < 900 &&
-      Math.abs(fromEuler(s.eulerDeg)[2][2]) < 0.35 &&
-      Math.hypot(...vector(s.angularVelocityDps)) < 12,
-  );
-  record.calibrated = !!base;
-  if (base) imu.center(base);
+  const { base, heading, source } = PingpongOrientation.recordingReference(record.samples);
+  record.reference = source;
+  record.calibrated = source === 'still';
+  if (base) imu.center(base, heading);
   for (const s of record.samples) {
     const p = imu.sample(s, s.t);
     s.rotation = p.rotation;
@@ -207,11 +203,11 @@ $('download').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 3000);
 };
-let yaw = -25,
-  pitch = 15;
+let yaw = 0,
+  pitch = 0;
 $('reset').onclick = () => {
-  yaw = -25;
-  pitch = 15;
+  yaw = 0;
+  pitch = 0;
   redraw();
 };
 $('scene').onpointerdown = (e) => e.target.setPointerCapture(e.pointerId);
@@ -319,6 +315,75 @@ function draw(position, rotation, active) {
   scene.globalAlpha = 1;
 }
 
+// Correlate frame-to-frame luminance changes and gyro speed. This estimates
+// relative stream latency only, and must never delay gameplay.
+async function matchTime(record) {
+  if (record.frames.length < 20 || record.samples.length < 20) return 0;
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 54;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const changes = [];
+  let prior, previousTime;
+  for (const frame of record.frames) {
+    if (clip !== record || video.srcObject) return 0;
+    const image = new Image();
+    image.src = frame.jpeg;
+    await image.decode();
+    context.drawImage(image, 0, 0, 96, 54);
+    const rgb = context.getImageData(0, 0, 96, 54).data;
+    const gray = new Uint8Array(96 * 54);
+    let delta = 0;
+    for (let i = 0; i < gray.length; i++) {
+      gray[i] = (77 * rgb[i * 4] + 150 * rgb[i * 4 + 1] + 29 * rgb[i * 4 + 2]) >> 8;
+      if (prior) delta += Math.abs(gray[i] - prior[i]);
+    }
+    const dt = frame.t - previousTime;
+    if (dt > 0 && dt < 100 && previousTime > 250 && frame.t < 4750)
+      changes.push({ t: (frame.t + previousTime) / 2, change: delta / dt });
+    previousTime = frame.t;
+    prior = gray;
+  }
+  const rates = record.samples.map((s) => ({ t: s.t, speed: Math.hypot(...vector(s.angularVelocityDps)) }));
+  let best = 0,
+    offset = 0,
+    baseline = 0;
+  for (let lag = -200; lag <= 200; lag += 10) {
+    let j = 0,
+      n = 0,
+      x = 0,
+      y = 0,
+      xx = 0,
+      yy = 0,
+      xy = 0;
+    for (const { t, change } of changes) {
+      const target = t - lag;
+      while (j + 1 < rates.length && rates[j].t + rates[j + 1].t < 2 * target) j++;
+      if (Math.abs(rates[j].t - target) > 60) continue;
+      const v = rates[j].speed;
+      n++;
+      x += change;
+      y += v;
+      xx += change * change;
+      yy += v * v;
+      xy += change * v;
+    }
+    if (n < 20) continue;
+    const correlation = (n * xy - x * y) / Math.sqrt((n * xx - x * x) * (n * yy - y * y));
+    if (lag === 0) baseline = correlation;
+    if (correlation > best) {
+      best = correlation;
+      offset = lag;
+    }
+  }
+  return best > 0.5 && best > baseline + 0.1 && Math.abs(offset) < 200 ? offset : 0;
+}
+
+function syncLabel() {
+  $('alignment').textContent = clip.lag ? '视频相对蓝牙估算偏移 ' + clip.lag + ' ms' : '按原始时间对照';
+}
+$('sync').onchange = redraw;
+
 function showClip(record) {
   pause();
   clip = record;
@@ -341,7 +406,24 @@ function showClip(record) {
     Math.round(gap(samples)) +
     ' ms' +
     (record.interrupted ? ' · 蓝牙中断' : '') +
-    (!record.calibrated ? ' · 起始姿态不稳，方向仅供参考' : '');
+    (record.reference === 'flip'
+      ? ' · 根据翻面估算朝向，假定红面在前'
+      : !record.calibrated
+        ? ' · 起始姿态不稳，方向仅供参考'
+        : ' · 静止校准');
+  $('sync').checked = true;
+  syncLabel();
+  if (record.lag === undefined) {
+    $('alignment').textContent = '正在估算视频时间差…';
+    matchTime(record)
+      .catch(() => 0)
+      .then((lag) => {
+        if (record !== clip || video.srcObject) return;
+        record.lag = lag;
+        syncLabel();
+        redraw();
+      });
+  }
   $('seek').max = Math.max(0, timeline().length - 1);
   seek(0);
 }
@@ -350,7 +432,7 @@ function timeline() {
 }
 function redraw() {
   if (!clip || video.srcObject) return draw([0, 0, 0], neutral, false);
-  const t = timeline()[index]?.t ?? 0;
+  const t = (timeline()[index]?.t ?? 0) - ($('sync').checked ? clip.lag || 0 : 0);
   const s = clip.samples.reduce((a, b) => (!a || Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), null);
   const good = s && Math.abs(s.t - t) < 80;
   $('pose').textContent = good ? (s.uncertain ? '估算不稳' : 'IMU 回放') : '蓝牙缺帧';
@@ -441,6 +523,7 @@ fetch('/stroke', { headers })
     if (res.status !== 200) return;
     const record = await res.json();
     if (!busy && !video.srcObject && !clip && !job) {
+      reconstruct(record);
       showClip(record);
       $('cue').textContent = '上次录制 · 开启相机可重录';
       $('saved').textContent = '已从本机恢复';

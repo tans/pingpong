@@ -32,15 +32,21 @@
     ];
   }
 
-  function referenceFor(neutral) {
+  function referenceFor(neutral, heading) {
     // The module lies flat against the blade. Use the blade and gravity rather than
     // the module's X/Y mounting angle to set the screen's horizontal and vertical axes.
     const sensorAxes = transpose(neutral);
-    const [nx, ny] = sensorAxes[2];
+    const [nx, ny] = heading || sensorAxes[2];
     const side = Math.hypot(nx, ny) > 0.35 ? [-ny, nx, 0] : [...sensorAxes[0].slice(0, 2), 0];
     const right = side.map(axis => axis / Math.hypot(...side));
     const view = [right, worldUp, cross(right, worldUp)];
-    const bladeAxes = view.map(axis => apply(sensorAxes, axis));
+    // Mount roll follows the handle at calibration. Keep the physical +Z
+    // normal even when the starting face is pitched or the heading is inferred.
+    const [x,y] = neutral[2];
+    const length = Math.hypot(x,y);
+    const bladeAxes = length > .35
+      ? [[y/length,-x/length,0], [x/length,y/length,0], [0,0,1]]
+      : view.map(axis => apply(sensorAxes, axis));
     const inView = world => apply(view, world);
     return {
       inView,
@@ -67,7 +73,7 @@
     }
     function reset(){reference=null;firstUpright=false;resetMotion();}
     function attitude(m){return m.eulerDeg?fromEuler(m.eulerDeg):fromMotion(m);}
-    function center(m){reference=referenceFor(attitude(m));firstUpright=true;resetMotion();}
+    function center(m,heading){reference=referenceFor(attitude(m),heading);firstUpright=true;resetMotion();}
     // Optional independent observation of blade centre, relative to neutral.
     // Null axes (e.g. depth for one camera) do not constrain the estimator.
     function observe(point,weight=.35){
@@ -104,13 +110,16 @@
       const sigma=rms(w=>norm(sub(w.raw,mean)));
       const quiet=time-window[0].time>=140&&rms(w=>w.rate)<9&&sigma<Math.max(.012,noise*3);
       // Estimate startup offset only from the very first quiet window.
-      if(initial&&(rate>=9||norm(raw)>.035))initial=false;
+      // A tilt error can leave ~0.11 g horizontally at rest. Require a
+      // stable one-g window before accepting that residual as a bias.
+      const nearGravity=Math.abs(Math.hypot(x,y,z)-1)<.045;
+      if(initial&&(rate>=15||!nearGravity||norm(raw)>.18))initial=false;
       if(initial&&time-window[0].time>=140){
         initial=false;
         if(quiet){bias=mean;position=zero();stop();}
       }
-      const uncertain=interrupted||(quiet&&sigma<.002&&norm(mean)>.09&&Math.abs(Math.hypot(x,y,z)-1)<.01);
-      const still=quiet&&!uncertain&&norm(sub(raw,bias))<.016&&norm(sub(mean,bias))<(active ? .018 : .035);
+      const uncertain=interrupted||(quiet&&sigma<.002&&norm(sub(mean,bias))>.09&&Math.abs(Math.hypot(x,y,z)-1)<.01);
+      const still=quiet&&!uncertain&&norm(sub(raw,bias))<.035&&norm(sub(mean,bias))<(active ? .018 : .035);
       const linear=sub(raw,bias),linearG=norm(linear);
       if(uncertain)stop();
       else if(still){
@@ -118,24 +127,26 @@
         if(active&&!degraded&&elapsed<=1.6&&norm(velocity)<.8)
           position=position.map((p,i)=>p-clamp(.5*elapsed*velocity[i],.02));
         stop();
-        bias=bias.map((v,i)=>clamp(v+.2*(mean[i]-v),.04));
+        bias=bias.map((v,i)=>clamp(v+.2*(mean[i]-v),.18));
         noise=Math.min(.008,.9*noise+.1*sigma);
       }else if(dt>0){
-        if(!initial&&!active&&linearG>Math.max(.014,4*noise)){active=true;}
+        if(!initial&&!active&&linearG>Math.max(.022,4*noise)){active=true;}
         if(active){
           elapsed+=dt;
           // Sustained, high-spin or clipped gestures lack a reliable endpoint.
           // Use a short velocity memory until rest instead of resetting position.
           degraded ||= rate>95||linearG>.7||elapsed>1.45;
+          const memory=degraded ? Math.exp(-dt/.9) : 1;
           const next=velocity.map((v,i)=>{
             const sum=v+4.905*dt*(prior[i]+linear[i]);
-            return degraded?clamp(sum*Math.exp(-dt/.13),1.2):clamp(sum,2);
+            return clamp(sum*memory,degraded ? 4 : 2);
           });
           position=position.map((p,i)=>{
             const step=.5*dt*(velocity[i]+next[i]);
             const limit=[.32,.32,.24][i];
-            // Damp velocity above, never pull a held position toward the origin.
-            return clamp(p+step,limit);
+            // During sustained swings absolute position is unobservable.
+            // Forget old drift only while moving, preserve a quiet hold.
+            return clamp(p*memory+step,limit);
           });
           velocity=next;
         }
@@ -181,10 +192,49 @@
       return {rotation:face,offset:base.map(v=>v/.32),predict,linearG,diagnostic:{
         dtMs:dt*1000,linearG:linear,beforeLimit,still,uncertain,gripM,velocity:velocity.slice(),
         bias:bias.slice(),mappedM:display.slice(),state,confidence:uncertain?0:still?1:degraded ? .15:Math.max(.1,1-elapsed/1.6)*(dt>.06 ? .55 : .9),
-        algorithmVersion:2,attitudeSource:m.eulerDeg?'euler':'quaternion'
+        algorithmVersion:3,attitudeSource:m.eulerDeg?'euler':'quaternion'
       }};
     }
     reset();return {sample,reset,center,observe};
+  }
+  // A recording can start mid-swing. One slow frame at a reversal is
+  // not a calibration. Only offline replay can look ahead for a face flip.
+  function recordingReference(samples) {
+    const upright=[];
+    let start=null;
+    for(const s of samples){
+      const n=bladeNormal(fromEuler(s.eulerDeg));
+      const a=s.accelerationG, g=s.angularVelocityDps;
+      if(Math.abs(n[2])<.35)upright.push({s,n});
+      if(s.t>1000 || Math.abs(n[2])>=.35 || Math.hypot(g.x,g.y,g.z)>12 ||
+          Math.abs(Math.hypot(a.x,a.y,a.z)-1)>.05 || (start && s.t-start.last>120)){
+        start=null;
+      }else{
+        start??={s,last:s.t};
+        start.last=s.t;
+        if(s.t-start.s.t>=160)return {base:start.s,source:'still'};
+      }
+    }
+    if(!upright.length)return {source:'unknown'};
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+    const opening=upright.filter(({s})=>s.t<1000);
+    if(opening.length<3)return {base:upright[0].s,source:'unknown'};
+    const mean=group=>[0,1].map(i=>group.reduce((sum,{n})=>sum+n[i],0)/group.length);
+    const red=mean(opening);
+    const up=s=>fromEuler(s.eulerDeg)[2][1];
+    const base=upright.reduce((a,b)=>up(a.s)>up(b.s)?a:b).s;
+    const provisional={base,heading:Math.hypot(...red)>.5?red:undefined,source:'unknown'};
+    const far=Math.min(...upright.map(({n})=>dot(red,n)));
+    const opposite=upright.filter(({n})=>dot(red,n)<far+.10);
+    if(far>-.15 || opposite.length<3)return provisional;
+    const black=mean(opposite);
+    if(!opening.some(({n})=>dot(n,black)<-.65))
+      return provisional;
+    // The cue explicitly requests red first. Give that window more weight
+    // than the inferred reverse face, which may be only a partial turn.
+    // Use the most upright grip for roll when there is no neutral hold.
+    const heading=red.map((x,i)=>3*x-black[i]);
+    return {base,heading,source:'flip'};
   }
   function savedMount(){
     try{
@@ -194,5 +244,5 @@
     }catch{} // No DOM storage on WeChat or offline replay.
     return {};
   }
-  return {savedMount,fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};
+  return {savedMount,recordingReference,fromEuler, fromMotion, apply, bladeNormal, referenceFor, trackPose};
 });

@@ -92,7 +92,7 @@
     let capture = null, panel = null, showingReport = false;
     let centering = null, centeredMotion = null, centerTimer, centerNotice = '', noticeUntil = 0;
     let auto = null;
-    const newAuto = () => ({first:null,last:null,count:0});
+    const newAuto = () => ({first:null,last:null,count:0,opening:[]});
 
     function endCenter(message, continuePlaying = online) {
       clearTimeout(centerTimer);
@@ -106,28 +106,41 @@
 
     function centerFrame(motion, now, automatic = false) {
       const c = automatic ? auto : centering;
+      if (automatic) {
+        c.since ??= now;
+        if (now-c.since>2300) {auto=null;return;}
+        if (c.opening) {
+          if (now-c.since<1000) c.opening.push({...motion,t:now-c.since});
+          else {
+            // A moving start has no reliable single neutral frame.
+            tracker.alignOpening(c.opening);
+            c.opening=null;
+          }
+        }
+      }
       const g = motion.angularVelocityDps, a = motion.accelerationG;
       const ready = sensor.canCenter(motion) && (!automatic ||
-        (Math.hypot(g.x, g.y, g.z) < 5 && Math.abs(Math.hypot(a.x,a.y,a.z)-1) < .07));
-      // Auto-align only during an uninterrupted quiet start. Once play
-      // begins, holding a different angle must not redefine neutral.
+        (Math.hypot(g.x, g.y, g.z) < 12 && Math.abs(Math.hypot(a.x,a.y,a.z)-1) < .07));
+      // Allow the player to lift the paddle during the countdown.
       if (!ready) {
-        if (automatic) auto = null;
-        else { c.first = c.last = null; c.count = 0; }
+        c.first = c.last = null; c.count = 0;
         return;
       }
       if (c.last === null || now < c.last || now - c.last > 270) {
-        c.first = c.last = now; c.count = 1; return;
+        c.first = c.last = now; c.count = 1;
+        c.rest=[{motion,now}];
+        return;
       }
       if (now === c.last) return;
       c.last = now;
-      if (++c.count < (automatic ? 6 : 3) || now - c.first < (automatic ? 750 : 130)) return;
+      c.rest.push({motion,now});
+      if (++c.count < (automatic ? 4 : 3) || now - c.first < (automatic ? 240 : 160)) return;
       const next = {version: 1, recordedAt: Date.now(), eulerDeg: {...motion.eulerDeg}};
       if (motion.quaternion) next.quaternion = {...motion.quaternion};
       if (!sensor.validCenter(next)) delete next.quaternion;
       if (!sensor.validCenter(next)) {if (automatic) auto = newAuto(); else endCenter('未校正 · 姿态数据无效'); return;}
       centeredMotion = next;
-      tracker.center(centeredMotion);
+      tracker.center(centeredMotion,c.rest.slice(0,automatic ? -1 : undefined));
       const saved = write(centerKey(), centeredMotion);
       auto = null;
       if (automatic) {

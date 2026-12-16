@@ -17,12 +17,12 @@
   const QUATERNION_POLL_MS = 200;
   const MAX_QUATERNION_AGE_MS = 100;
   const MAX_QUATERNION_TRAVEL_DEG = 5;
-  const REST_DPS = 25;
+  const REST_DPS = 42;
   const ACTIVE_DPS = 50;
   const MAX_FRAME_GAP_MS = 190;
   const MAX_GESTURE_MS = 650;
   const MAX_STROKE_AGE_MS = 180;
-  const SWING_COOLDOWN_MS = 350;
+  const SWING_COOLDOWN_MS = 275;
   const STROKE_ACTIONS = Object.freeze(['正手挥拍', '反手挥拍', '正手削球', '反手削球']);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -179,7 +179,7 @@
     let previous = null;
     let candidate = null;
     let armed = true;
-    let lastSwing = -Infinity;
+    let lastSwing = -Infinity, lastPeak = null;
 
     function track(motion, now) {
       const {x, y, z} = motion.angularVelocityDps;
@@ -192,7 +192,10 @@
       const aligned = previous && interval > 0 && interval <= MAX_FRAME_GAP_MS &&
         dot(previous, sample) >= 0.55 * previous.speed * speed;
       let stroke = null;
-      if (speed <= REST_DPS) armed = true;
+      // The hand need not stop between backswing and drive. A sustained
+      // reversal must still pass the same translation and sweep gates.
+      if (speed <= REST_DPS || (lastPeak && speed >= 100 &&
+          dot(lastPeak,sample) < -.35 * lastPeak.speed * speed)) armed = true;
       if (!armed || now - lastSwing < SWING_COOLDOWN_MS) {
         candidate = null;
       } else {
@@ -203,15 +206,16 @@
             candidate.sweep += (previous.speed + speed) * interval / 2000;
             if (speed > candidate.peak.speed) candidate.peak = sample;
           }
-          candidate.translated ||= linearG >= 0.16;
+          candidate.translated ||= linearG >= 0.14 && !diagnostic.uncertain;
         }
         if (candidate) {
           const peak = candidate.peak;
-          if (candidate.translated && peak.speed >= 75 && candidate.sweep >= 9 && now - peak.time <= MAX_STROKE_AGE_MS) {
+          if (candidate.translated && peak.speed >= 70 && candidate.sweep >= 8 && now - peak.time <= MAX_STROKE_AGE_MS) {
             stroke = {...peak.aim, action: '挥拍', ageMs: now - peak.time,
               power: clamp((peak.speed / 240 - 0.6) / 0.8, 0, 1)};
             armed = false;
             lastSwing = now;
+            lastPeak = peak;
             candidate = null;
           }
         }
@@ -219,11 +223,18 @@
       previous = sample;
       return {aim, stroke, diagnostic, predict};
     }
-    track.center = function (motion) {
-      pose.center(motion);
+    track.alignOpening = function (samples) {
+      const {base,heading}=orientation.recordingReference(samples);
+      if(base)track.center(base,[],heading);
+    };
+    track.center = function (motion, rest=[], heading) {
+      pose.center(motion,heading);
+      // Recover gravity bias without emitting gestures from the calibration window.
+      for(const {motion:held,now} of rest)pose.sample(held,now);
       previous = candidate = null;
       armed = true;
       lastSwing = -Infinity;
+      lastPeak = null;
     };
     return track;
   }

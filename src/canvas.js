@@ -287,7 +287,7 @@
     }
 
     function hud(view, ready, panel, inset, started) {
-      label(view.beginner ? '新手训练' : view.timingTraining ? '时机训练' : '乒乓对打', inset + 18, 37, INK, 17, 700, 'left', Math.max(1, width - inset - 218));
+      label(view.beginner ? '新手训练' : view.timingTraining ? '时机训练' : view.guided ? '辅助对打' : '乒乓对打', inset + 18, 37, INK, 17, 700, 'left', Math.max(1, width - inset - 218));
       score(view, ready, panel);
       if (!panel) {
         if (view.phase === 'finished') {
@@ -296,6 +296,8 @@
           label(String(view.countdown), width / 2, scoreY + 80, '#ffd28e', Math.min(60, height * 0.16), 750, 'center');
         } else if (!ready && started) {
           label('球拍未连接 · 比赛暂停', width / 2, scoreY + 28, MUTED, 13, 600, 'center');
+        } else if (ready && view.swingCue) {
+          label('挥拍', width / 2, scoreY + 46, '#ffd28e', 17, 700, 'center');
         } else if (ready && view.strokeFeedback) {
           label('已识别 · ' + view.strokeFeedback, width / 2, scoreY + 46,
             view.strokeFeedback === '击中' ? '#ffd28e' : INK, 14, 650, 'center');
@@ -305,7 +307,7 @@
           label(hint, width/2, scoreY + 65, INK, 13, 650, 'center');
         }
         if ((!started || ready && view.countdown) && view.phase !== 'finished') {
-          label('先到 11 分获胜', width / 2, scoreY + 26, MUTED, 13, 600, 'center');
+          label(view.guided ? '拍柄朝下持稳 · 看到提示就挥拍' : '先到 11 分获胜', width / 2, scoreY + 26, MUTED, 13, 600, 'center');
         }
         return;
       }

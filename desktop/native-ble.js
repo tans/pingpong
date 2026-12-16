@@ -20,8 +20,8 @@ window.bindBrowserPaddle = function (button, hooks) {
     hooks.onStatus(message, phase);
   }
   let clockOffset = null, lastTime = 0;
-  const pose=PingpongOrientation.trackPose(PingpongOrientation.savedMount());
-  let history=[],meter=[],ready=false;
+  const track=PingpongSensor.createPaddleControl();
+  let meter=[],ready=false,rest=[];
   function motion(payload){
     if (!active) {if(connecting && payload.frames.length) queued = payload;return;}
     const received = performance.now();
@@ -33,23 +33,22 @@ window.bindBrowserPaddle = function (button, hooks) {
     hooks.onNotification?.(Uint8Array.from(payload.bytes), now);
     const times=hooks.sampleClock.assign(now,payload.frames.length);
     for(const [i,frame] of payload.frames.entries()){
-      const t=times[i],control=frame.control;
+      const t=times[i];
+      let control=null;
       meter.push(t);
       while(meter.length>1&&t-meter[0]>2400)meter.shift();
       if(t-meter[0]>=1000)document.querySelector('#actual-rate').textContent=
         '实收 '+((meter.length-1)*1000/(t-meter[0])).toFixed(1)+' Hz · 目标 50 Hz';
-      if(!control)ready=false;
+      // Rust gates startup/recentering. Use the same sample clock, pose
+      // and gesture recognition as the browser once calibration is ready.
+      if(!frame.control){
+        ready=false;
+        rest.push({motion:frame.sample,now:t});
+        while(rest.length && t-rest[0].now>200)rest.shift();
+      }
       else{
-        if(!ready){pose.center(frame.sample);history=[];ready=true;}
-        const {diagnostic}=pose.sample(frame.sample,t);
-        control.diagnostic=diagnostic;
-        control.aim.nativeOffsetM=diagnostic.mappedM;
-        history.push({t,p:diagnostic.mappedM});
-        while(history.length>1&&t-history[0].t>400)history.shift();
-        if(control.stroke){
-          const peak=t-control.stroke.ageMs;
-          control.stroke.nativeOffsetM=history.reduce((a,b)=>Math.abs(a.t-peak)<Math.abs(b.t-peak)?a:b).p;
-        }
+        if(!ready){track.center(frame.sample,rest);rest=[];ready=true;}
+        control=track(frame.sample,t);
       }
       hooks.onFrame(frame.sample,t,Uint8Array.from(frame.raw),control);
     }
@@ -90,7 +89,7 @@ window.bindBrowserPaddle = function (button, hooks) {
         status('正在连接并确认游戏模式…','connecting');
         const device=await invoke('paddle_connect',{id:devices.value});
         if(!connecting)return;
-        hooks.sampleClock.reset();meter=[];ready=false;hooks.onDevice(device);
+        hooks.sampleClock.reset();meter=[];rest=[];ready=false;hooks.onDevice(device);
         active=true;connecting=false;devices.hidden=true;
         const first=queued;queued=null;
         if(first)motion(first);
