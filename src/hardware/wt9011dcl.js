@@ -201,18 +201,28 @@
       } else {
         if (candidate && (speed < ACTIVE_DPS || !aligned || now - candidate.start > MAX_GESTURE_MS)) candidate = null;
         if (speed >= ACTIVE_DPS) {
-          if (!candidate) candidate = {start: now, sweep: 0, peak: sample, translated: false};
+          if (!candidate) candidate = {start: now, sweep: 0, peak: sample, translated: false, accelerationG: 0, lastG: null};
           else {
             candidate.sweep += (previous.speed + speed) * interval / 2000;
             if (speed > candidate.peak.speed) candidate.peak = sample;
           }
-          candidate.translated ||= linearG >= 0.14 && !diagnostic.uncertain;
+          // Debiasing and gravity removal happen in pose.sample. Average adjacent
+          // samples before taking the peak so one noisy frame has less influence.
+          if (!diagnostic.uncertain && Number.isFinite(linearG)) {
+            candidate.translated ||= linearG >= 0.14;
+            const g = Math.min(linearG, 3);
+            if (candidate.lastG !== null) {
+              candidate.accelerationG = Math.max(candidate.accelerationG, (candidate.lastG + g) / 2);
+            }
+            candidate.lastG = g;
+          } else candidate.lastG = null;
         }
         if (candidate) {
           const peak = candidate.peak;
           if (candidate.translated && peak.speed >= 70 && candidate.sweep >= 8 && now - peak.time <= MAX_STROKE_AGE_MS) {
             stroke = {...peak.aim, action: '挥拍', ageMs: now - peak.time,
-              power: clamp((peak.speed / 240 - 0.6) / 0.8, 0, 1)};
+              power: clamp((peak.speed / 240 - 0.6) / 0.8, 0, 1),
+              accelerationG: candidate.accelerationG || candidate.lastG};
             armed = false;
             lastSwing = now;
             lastPeak = peak;

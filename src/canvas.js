@@ -346,9 +346,40 @@
       }
     }
 
-    function drawBall(ball) {
+    function flame(view, x, y, r) {
+      ellipse(x,y,r*1.24,r*1.24,'#f96b26');
+      if (reduceMotion?.matches) return;
+      // Use recent projected travel so the flame turns with the shot and bounce.
+      let dx = 0, dy = 0;
+      for (let i=view.trail.length-1; i>=0; i--) {
+        const sample = view.trail[i];
+        if (view.bounce && sample.time < view.bounce.time) break;
+        const a = sample.position, point = p(a.x,a.depth,a.y);
+        dx = point[0]-x;
+        dy = point[1]-y;
+        if (Math.hypot(dx,dy) >= r*1.6) break;
+      }
+      const distance = Math.hypot(dx,dy);
+      if (distance < .1) return;
+      const length = Math.min(5.4,distance/r*3);
+      const wave = Math.sin(view.clock*.035);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(Math.atan2(dy,dx));
+      ctx.scale(r,r);
+      for (const [scale,color] of [[1,'#e94b21df'],[.79,'#ff9428'],[.52,'#ffe478']]) {
+        const tip = length*scale, edge = scale*1.22;
+        polygon([[0,-edge],[tip*.35,-edge*.73],[tip*(.66+.1*wave),-edge*.85],
+          [tip*.47,-edge*.35],[tip,edge*.19*wave],[tip*.42,edge*.32],
+          [tip*(.7-.1*wave),edge*.84],[tip*.25,edge*.79],[0,edge]],color);
+      }
+      ctx.restore();
+    }
+
+    function drawBall(ball, view) {
       const [x, y] = p(ball.x, ball.depth, ball.y);
       const r = ballRadius(ball);
+      if (view.fire) flame(view,x,y,r);
       ctx.beginPath();
       ctx.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
       ctx.fillStyle = linear(y-r,y+r,'#fff9d7','#ffe69a');
@@ -361,7 +392,7 @@
 
     function drawTrail(view, farSide) {
       const {ball,trail,speed,bounce} = view;
-      if (!ball || speed <= 3 || reduceMotion?.matches) return;
+      if (!ball || view.fire || speed <= 3 || reduceMotion?.matches) return;
       // Smooth transitions prevent the tail popping as the ball loses speed.
       const ramp = (start, end) => Math.max(0,Math.min(1,(speed-start)/(end-start)));
       const slow = ramp(3,4.3), fast = ramp(4.3,5.6), smash = ramp(5.6,7);
@@ -432,43 +463,54 @@
       g.restore();
     }
 
-    function badge(text, y, size = 15, span = 156) {
-      const x = width/2, radius = 17;
-      const half = Math.min(span,width-16)/2-radius;
+    function pill(x, y, span) {
+      const radius = 17, half = span/2-radius;
       ctx.beginPath();
       ctx.arc(x+half,y,radius,-Math.PI/2,Math.PI/2);
       ctx.arc(x-half,y,radius,Math.PI/2,Math.PI*1.5);
       ctx.closePath();
       ctx.fillStyle = '#17383aeb';
       ctx.fill();
-      label(text,x,y+size*.35,INK,size,650,'center',2*half+10);
+    }
+
+    function scoreboard(view) {
+      const x = width/2;
+      pill(x,scoreY,176);
+      label('你',x-62,scoreY+5,MUTED,14,600,'center');
+      label(String(view.player),x-24,scoreY+6,INK,18,700,'center',32);
+      label('–',x,scoreY+5,MUTED,15,500,'center');
+      label(String(view.opponentScore),x+24,scoreY+6,INK,18,700,'center',32);
+      label('电脑',x+62,scoreY+5,MUTED,14,600,'center');
     }
 
     function hud(view, ready, panel, inset, started) {
+      const scored = started && !view.freePlay;
+      if (scored) scoreboard(view);
       if (!panel) {
+        function notice(text, span = 128, size = 15) {
+          // Keep the central sightline clear on short landscape screens.
+          const beside = scored && ready && height < 480 && width >= 208+2*span;
+          const x = width/2 + (beside ? 98+span/2 : 0);
+          const y = !ready ? 102 : scoreY + (scored && !beside ? 40 : 0);
+          pill(x,y,span);
+          label(text,x,y+size*.35,INK,size,650,'center',span-20);
+        }
         if (!ready) {
-          if (started) badge('球拍未连接 · 已暂停', Math.max(102,scoreY),14,174);
-          return;
-        }
-        if (view.countdown) {
+          if (started) notice('球拍未连接 · 已暂停',174,14);
+        } else if (view.countdown) {
           const mode = view.freePlay ? '自由对打' : '11 分赛';
-          badge((view.guided ? '拍柄朝下持稳' : mode)+'   ·   '+view.countdown,scoreY,17,164);
-          return;
-        }
-        const result = view.phase === 'result' && view.rally >= 2 ? view.rally+' 拍对拉' : '';
-        const detail = result || view.strokeFeedback;
-        const score = '你   '+view.player+'   –   '+view.opponentScore+'   电脑';
-        if (view.phase === 'finished') {
-          badge(score+'   ·   '+(view.winner === 'player' ? '你赢了' : '电脑获胜'),scoreY,16,242);
+          notice((view.guided ? '拍柄朝下持稳' : mode)+'   ·   '+view.countdown,164,17);
+        } else if (view.phase === 'finished') {
+          notice(view.winner === 'player' ? '你赢了' : '电脑获胜');
         } else if (view.swingCue) {
-          badge('挥拍',scoreY,18,84);
+          notice('挥拍',84,18);
         } else if (view.beginner && view.receiveSide && view.phase === 'flight') {
           const hint = {left:'左侧来球 · 反手示范', right:'右侧来球 · 正手示范', center:'中路来球 · 正反手任选'}[view.receiveSide];
-          badge(hint,scoreY,14,196);
-        } else if (!view.freePlay) {
-          badge(detail ? score+'   ·   '+detail : score,scoreY,16,detail ? 258 : 158);
-        } else if (detail) {
-          badge(detail,scoreY,15,128);
+          notice(hint,196,14);
+        } else if (view.phase === 'result' && view.rally >= 2) {
+          notice(view.rally+' 拍对拉');
+        } else if (view.strokeFeedback) {
+          notice(view.strokeFeedback);
         }
         return;
       }
@@ -506,7 +548,7 @@
       ctx.save();
       const {ball, opponent, racket: player} = view;
       const below = ball && ball.y < -court.radius && overTable(ball);
-      if (below) drawBall(ball);
+      if (below) drawBall(ball, view);
       tableTop();
       bounceMark(view.bounce);
       if (ball && !below) ballShadow(ball);
@@ -514,19 +556,19 @@
       const farBall = ball && !below && !nearBall;
       drawTrail(view, true);
       const behindOpponent = farBall && view.phase !== 'waiting' && ball.depth >= depthAt(opponent.center[2]);
-      if (behindOpponent) drawBall(ball);
+      if (behindOpponent) drawBall(ball, view);
       smile(opponent);
       racket(opponent);
-      if (farBall && !behindOpponent) drawBall(ball);
+      if (farBall && !behindOpponent) drawBall(ball, view);
       net();
 
       // Keep incoming balls readable even when the player is lined up perfectly.
       const incoming = nearBall && view.phase === 'flight';
       if (!incoming) drawTrail(view, false);
-      if (nearBall && !incoming && ball.depth >= depthAt(player.center[2])) drawBall(ball);
+      if (nearBall && !incoming && ball.depth >= depthAt(player.center[2])) drawBall(ball, view);
       racket(player);
       if (incoming) drawTrail(view, false);
-      if (nearBall && (incoming || ball.depth < depthAt(player.center[2]))) drawBall(ball);
+      if (nearBall && (incoming || ball.depth < depthAt(player.center[2]))) drawBall(ball, view);
 
       ctx.restore();
       hud(view, ready, panel, inset, started);

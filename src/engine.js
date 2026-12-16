@@ -33,6 +33,10 @@
   ];
   const RETURN_TARGETS = [0, 0.24, -0.24];
   const WIN_SCORE = 11;
+  const FIRE_AFTER = 20;
+  const FIRE_SPEED = 5.8; // forward speed in m/s, also reachable with touch controls
+  const FIRE_CHANCE = .35;
+  const MISREAD_CHANCE = .8;
   const COUNTDOWN_MS = 3000;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -79,6 +83,7 @@
       winner: '', feedback: '', pointAt: 0, landed: false, net: false, loss: null, contact: null, bounce: null
     };
     let assistReceive = null, assistStroke = null;
+    let fire = false, misread = 0;
     let sensorAiming = false;
     let pending = null, animation = null, elapsed = 0, visualImpact = null;
     let timingBall = null, timingStroke = null, strokeFeedback = null;
@@ -191,11 +196,11 @@
     function advanceOpponent() {
       const {position, velocity} = court;
       const from = otherPose.position;
-      const chasing = state.phase === 'return' && position.z < -0.42 && velocity.z < -0.4;
+      const chasing = state.phase === 'return' && position.z < (misread ? -.76 : -.42) && velocity.z < -.4;
       const striking = chasing && state.landed && position.z < -0.92;
       const lane = SERVES[state.index].position[0];
       const eta = chasing ? clamp((from[2] - position.z) / velocity.z, 0, 0.25) : 0;
-      const x = chasing ? clamp(position.x + velocity.x * eta, -0.81, 0.81) : lane;
+      const x = chasing ? clamp(position.x + velocity.x * eta + misread, -0.81, 0.81) : lane;
       const y = chasing ? clamp(position.y + velocity.y * eta - GRAVITY * eta * eta / 2, 0.095, 0.51) : HOME_Y;
       const z = striking ? OPPONENT_REACH_Z : OPPONENT_HOME_Z;
       const to = [from[0] + clamp(x - from[0], -1.55 * DT, 1.55 * DT),
@@ -232,6 +237,15 @@
       trail.length = 0;
       state.phase = phase;
       state.legAt = time;
+      // Roll once per outgoing hit. The opponent can read the wrong lane,
+      // but its blade still collides normally and the ball must land in bounds.
+      fire = phase === 'return' && state.rally > FIRE_AFTER &&
+        -court.velocity.z >= FIRE_SPEED && Math.random() < FIRE_CHANCE;
+      misread = 0;
+      if (fire && Math.random() < MISREAD_CHANCE) {
+        const lane = court.position.x + court.velocity.x * .5;
+        misread = lane >= 0 ? -.46 : .46;
+      }
       state.landed = false;
       state.net = false;
       state.loss = null;
@@ -353,9 +367,14 @@
       // A real swing earned contact. Only then restore to the receive plane
       // and put pace/direction from the player's stroke into the existing court.
       const destination = clamp(bx * 0.26 + direction * (guided ? .48 : .82), -0.68, 0.68);
-      const speed = guided ? 4.25 + power * 1.2 : 3.9 + power * 2.35;
-      const flight = Math.expm1(0.075 * Math.abs(-0.74 - bz)) / (0.075 * speed);
-      const lift = GRAVITY * flight / 2 + (COURT.radius - by) / flight;
+      const speed = 4.15 + 3 * power;
+      // Faster drives land deeper. Keep the arc clear of the net even on low contacts.
+      const depth = .68 + .38 * power;
+      const flight = Math.expm1(.075 * (bz + depth)) / (.075 * speed);
+      const netTime = Math.expm1(.075 * bz) / (.075 * speed);
+      const clearance = COURT.netHeight + COURT.radius + .035;
+      const lift = Math.max(GRAVITY * flight / 2 + (COURT.radius - by) / flight,
+        GRAVITY * netTime / 2 + (clearance - by) / netTime);
       court.restore({position: ball.position, velocity: [(destination - bx) / flight, lift, -speed], spin: [0, 0, 0]});
       trail.length = 0;
       if (state.bounce?.time > time) state.bounce = null;
@@ -365,6 +384,14 @@
       hit({result}, {position: ball.position, impact: Math.hypot(...ball.velocity) + 2 * power}, time, time < state.clock - STEP_MS);
       // Replay only actual elapsed time; never move the live paddle retroactively.
       for (let step=time; step+STEP_MS/2<state.clock && state.phase==='return'; step+=STEP_MS) playStep(step,true);
+    }
+
+    function returnPower(stroke) {
+      const swing = Number.isFinite(stroke.power) ? clamp(stroke.power, 0, 1) : .5;
+      if (!Number.isFinite(stroke.accelerationG)) return swing;
+      // Keep the slow end responsive while leaving room for hard drives.
+      const acceleration = clamp((stroke.accelerationG - .14) / (3 - .14), 0, 1);
+      return .55 * swing + .45 * acceleration;
     }
 
     function assistedStroke(stroke, peak) {
@@ -382,7 +409,7 @@
       const [x,y] = hand;
       const faceZ = matrix[2][2];
       assistStroke = {result, peak, x, y, faceZ, direction: clamp(-Math.sign(faceZ) * matrix[0][2], -1, 1),
-        rotation: playerRotation(matrix), power: clamp(stroke.power ?? 0.5, 0, 1)};
+        rotation: playerRotation(matrix), power: returnPower(stroke)};
       if (assistReceive) applyAssistedReturn(assistStroke);
       else result.outcome = '判定中';
       return result;
@@ -581,7 +608,7 @@
       const ball = state.phase === 'waiting' ? viewPosition(SERVES[state.index].position) :
         inPlay ? viewPosition(court.position.toArray()) : null;
       const bounceAge = state.bounce ? state.clock - state.bounce.time : Infinity;
-      return {phase: state.phase, freePlay, clock: state.clock, speed: court.velocity.length(), ball, trail: inPlay ? trail : [],
+      return {phase: state.phase, freePlay, fire: inPlay && fire, clock: state.clock, speed: court.velocity.length(), ball, trail: inPlay ? trail : [],
         racket: bladeOutline(pose.position, pose.rotation), opponent: bladeOutline(otherPose.position, otherPose.rotation),
         impact: visualImpact && inPlay && state.clock - visualImpact.time < 205
           ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
