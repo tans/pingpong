@@ -16,12 +16,12 @@
   const paddle = createPaddleSession({
     get: key => localStorage.getItem(key),
     set: (key, value) => localStorage.setItem(key, value)
-  }, PingpongMotionStorage.createRecorder('网页训练'));
+  });
   let nativeReady=false;
   const paddleReady=()=>native ? nativeReady : paddle.ready;
   let linkMessage = '等待连接';
   let width, height, previous;
-  let pointerMode = false, started = false, restartAt = null;
+  let pointerMode = false, started = false, paused = false, restartAt = null;
   let pointer = {x: 0, y: 0.235};
 
   function movePointer(x, y) {
@@ -31,6 +31,12 @@
 
   function startMatch() {
     sound.unlock();
+    if (started && !paddleReady()) {
+      pointerMode = true;
+      movePointer(pointer.x, pointer.y);
+      canvas.focus();
+      return;
+    }
     restartAt = null;
     game = Pingpong.createGame(gameOptions);
     started = true;
@@ -40,54 +46,52 @@
   }
 
   play.addEventListener('click', startMatch);
-  const trace = PingpongLiveTrace({source:'browser',build:'h5-nine-axis-trace-20261212.1',clock:()=>performance.now(),storage:{
-    get:k=>localStorage.getItem(k),set:(k,v)=>localStorage.setItem(k,v)}});
-  const cloudToggle = document.querySelector('#cloud-trace-toggle');
-  const cloudStatus = document.querySelector('#cloud-trace-status');
-  const cloudConfig = document.querySelector('meta[name="paddle-telemetry"]');
-  const uploader = !native && cloudToggle && cloudConfig?.content === 'enabled'
-    ? window.createPaddleUploader({
-      view: 'classic',
-      endpoint: cloudConfig.dataset.endpoint || undefined,
-      status(message) {
-        cloudStatus.textContent = message;
-        cloudToggle.textContent = uploader.active ? '停止上传' : '上传球拍数据';
-      }
-    })
-    : null;
-  if (uploader) {
-    cloudToggle.hidden = false;
-    cloudToggle.onclick = () => {
-      if (uploader.active) uploader.stop();
-      else uploader.start();
-    };
-    window.addEventListener('pagehide', () => uploader.stop());
+  const pause = document.querySelector('#pause-match');
+  const resume = document.querySelector('#resume-match');
+  const overlay = document.querySelector('#pause-overlay');
+  const download = document.querySelector('#desktop-download');
+  function setPaused(value) {
+    if (!started || paddle.panel || paused === value || game.view().phase === 'finished') return;
+    paused = value;
+    previous = undefined;
+    overlay.hidden = !paused;
+    canvas.inert = paused;
+    pause.hidden = paused;
+    document.querySelector('#bluetooth').inert = paused;
+    if (paused) resume.focus();
+    else {
+      sound.unlock();
+      canvas.focus();
+    }
   }
-  const traceToggle=document.querySelector('#trace-toggle'), traceExport=document.querySelector('#trace-export');
-  traceToggle.onclick=()=>{
-    if(trace.active) trace.stop();
-    else trace.start({calibration:paddle.calibration,fusionAxes});
-  };
-  traceExport.onclick=()=>{
-    const url=URL.createObjectURL(new Blob([trace.exportText()],{type:'application/json'}));
-    const link=document.createElement('a');link.href=url;link.download='pingpong-motion-live.json';link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),3000);
-  };
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)trace.stop('background');});
+  pause.onclick = () => setPaused(true);
+  resume.onclick = () => setPaused(false);
+  document.addEventListener('keydown', event => {
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    const space = event.code === 'Space' && (event.target === canvas || event.target === document.body);
+    if (event.key !== 'Escape' && !space) return;
+    if (!started || (!paused && pause.hidden)) return;
+    event.preventDefault();
+    setPaused(!paused);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !pause.hidden) setPaused(true);
+  });
+
   function aimPointer(event) {
-    if (!pointerMode || event.pointerType !== 'mouse' && !event.buttons) return;
+    if (paused || !pointerMode || event.pointerType !== 'mouse' && !event.buttons) return;
     const bounds = canvas.getBoundingClientRect();
     const point = draw.aimAt(event.clientX - bounds.left, event.clientY - bounds.top);
     movePointer(point.x, point.y);
   }
   canvas.addEventListener('pointermove', aimPointer);
   canvas.addEventListener('pointerdown', event => {
-    if (pointerMode) canvas.setPointerCapture(event.pointerId);
+    if (!paused && pointerMode) canvas.setPointerCapture(event.pointerId);
     aimPointer(event);
   });
   canvas.addEventListener('keydown', event => {
     const delta = {ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, 0.06], ArrowDown: [0, -0.06]}[event.key];
-    if (!pointerMode || !delta) return;
+    if (paused || !pointerMode || !delta) return;
     event.preventDefault();
     movePointer(pointer.x + delta[0], pointer.y + delta[1]);
   });
@@ -121,7 +125,6 @@
   for (const control of controls) {
     control.addEventListener('click', () => {
       game.interruptSwing();
-      trace.event('calibration-button',{action:control.dataset.action});
       if(native){
         nativeReady=false;
         linkMessage='拍柄朝下，传感器朝自己，停稳片刻…';
@@ -133,104 +136,80 @@
 
   window.addEventListener('pointerdown', sound.unlock, {once: true});
   button.addEventListener('click', sound.unlock);
-  let deviceName = '', fusionAxes = null;
+  function applyControl(control) {
+    if (paused || document.hidden) return;
+    if (pointerMode || !started) {
+      restartAt = null;
+      game = Pingpong.createGame(gameOptions);
+    }
+    pointerMode = false;
+    started = true;
+    if (control.aim) game.aim(control.aim, control.predict);
+    if (control.stroke) game.swingWithResult(control.stroke);
+  }
+
   bindBrowserPaddle(button, {
-    rate:PingpongStream.createPaddleRate(text=>document.querySelector('#actual-rate').textContent=text),
-    sampleClock:PingpongStream.createSampleClock(),
-    onStatus(message,phase) {
-      linkMessage = message;
-      trace.event('ble-status',{phase});
+    rate: PingpongStream.createPaddleRate(() => {}),
+    sampleClock: PingpongStream.createSampleClock(),
+    onStatus(message, phase) {
+      if (phase === 'live' || phase === 'connected') linkMessage = '球拍已连接';
+      else if (phase === 'waiting') linkMessage = '正在连接球拍…';
+      else if (phase === 'idle' && message.includes('恢复上次')) linkMessage = '等待连接';
+      else linkMessage = message;
       refreshControls();
     },
     onDevice(device) {
-      deviceName = device.name || '蓝牙球拍';
-      if(!native)paddle.select(device.id, device.name);
+      if (!native) paddle.select(device.id, device.name);
     },
-    onNotification: trace.notification,
-    onMagnetic: trace.magnetic,
-    recordMagnetic:()=>trace.active,
-    onFusionMode(axes) { fusionAxes = axes; trace.event('fusion-mode',{axes}); },
     onFrame(motion, now, packet, nativeControl) {
       if (!motion) return;
-      if(native){
-        if(!nativeControl){
-          linkMessage='拍柄朝下，传感器朝自己，停稳片刻…';
-          trace.motion(motion,now,null,null);
-          refreshControls();
-          return;
-        }
-        if(!nativeReady)linkMessage=deviceName+' · 半辅助对打';
-        nativeReady=true;
-        if(pointerMode || !started){restartAt=null;game=Pingpong.createGame(gameOptions);}
-        pointerMode=false;started=true;
-        game.aim(nativeControl.aim,nativeControl.predict);
-        const result=nativeControl.stroke ? game.swingWithResult(nativeControl.stroke) : null;
-        trace.motion(motion,now,nativeControl,result);
-        refreshControls();
-        return;
+      if (native) {
+        nativeReady = !!nativeControl;
+        linkMessage = nativeReady ? '球拍已连接' : '拍柄朝下，持稳片刻…';
+        if (nativeReady) applyControl(nativeControl);
+      } else {
+        paddle.receive(motion, now, packet, control => {
+          if (paddle.ready) applyControl(control);
+        });
       }
-      const wasReady = paddle.ready;
-      const before=paddle.calibration;
-      let result;
-      const control = paddle.receive(motion, now, packet, control => {
-        if (!paddle.ready) return;
-        if (pointerMode || !started) {
-          restartAt = null;
-          game = Pingpong.createGame(gameOptions);
-        }
-        pointerMode = false;
-        started = true;
-        if (control.aim) game.aim(control.aim, control.predict);
-        if (control.stroke) return (result=game.swingWithResult(control.stroke));
-      });
-      trace.motion(motion,now,control,result);
-      uploader?.push(motion,now,control?.aim?.offset,control?.stroke?.power,nativeControl,control?.diagnostic);
-      if (before !== paddle.calibration) trace.event('calibration-applied',{calibration:paddle.calibration});
-      if (!wasReady && paddle.ready) linkMessage = deviceName + ' · 半辅助对打';
       refreshControls();
     },
     onOffline(keepProgress) {
       game.interruptSwing();
-      fusionAxes = null;
-      if(native)nativeReady=false;
+      if (native) nativeReady = false;
       else paddle.offline(keepProgress);
     },
     onManualConnect() {
-      if(native)nativeReady=false;
-      if (!pointerMode) {
-        restartAt = null;
-        game = Pingpong.createGame(gameOptions);
-        started = false;
-      }
+      if (native) nativeReady = false;
     }
   });
 
   function frame(now) {
     const elapsed = previous === undefined ? 0 : now - previous;
     const ready = !paddle.panel && (pointerMode || paddleReady());
-    if (ready) game.tick(elapsed, performance.now());
+    if (ready && !paused && !document.hidden) game.tick(elapsed, performance.now());
     previous = now;
     let view = game.view();
-    if (ready && view.phase === 'finished') {
+    if (!paused && ready && view.phase === 'finished') {
       if (restartAt===null) restartAt=now+1100;
       if (now>=restartAt) {
         game=Pingpong.createGame({...gameOptions,countdownMs:650});
         if(pointerMode) game.pointAt(pointer.x,pointer.y);
-        restartAt=null; view=game.view(); trace.event('next-match');
+        restartAt=null; view=game.view();
       }
     }
-    trace.frame(now,view,{mode:pointerMode?'触控':'半辅助对打',connected:paddleReady()});
     draw(width, height, view, ready, paddle.panel, 0, started);
-    draw.trace(trace.overlay(now));
-    const traceLabel=trace.active?'停录':'运动记录';
-    if(traceToggle.textContent!==traceLabel)traceToggle.textContent=traceLabel;
-    traceExport.hidden=!trace.hasData;
-    play.hidden=!!paddle.panel || ready;
-    play.textContent=started?'用鼠标或触屏继续':'开始对打';
-    matchHint.hidden = !!paddle.panel || (started && !(pointerMode && view.countdown));
+    pause.hidden = paused || !started || !ready || view.phase === 'finished';
+    download.hidden = started;
+    play.hidden = paused || !!paddle.panel || ready;
+    if (!play.hidden) {
+      const text = started ? '用触屏或鼠标继续' : '开始对打';
+      if (play.textContent !== text) play.textContent = text;
+    }
+    matchHint.hidden = !!paddle.panel || started;
     const score = (view.guided ? '半辅助对打 · ' : '') + '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
       (view.phase === 'finished' ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +
-      (ready && view.strokeFeedback ? '，已识别 · ' + view.strokeFeedback : '');
+      (ready && view.strokeFeedback ? '，' + view.strokeFeedback : '');
     if (matchStatus.textContent !== score) matchStatus.textContent = score;
     requestAnimationFrame(frame);
   }

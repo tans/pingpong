@@ -21,7 +21,7 @@ window.bindBrowserPaddle = function (button, hooks) {
   }
   let clockOffset = null, lastTime = 0;
   const track=PingpongSensor.createPaddleControl();
-  let meter=[],ready=false,rest=[];
+  let ready=false,rest=[];
   function motion(payload){
     if (!active) {if(connecting && payload.frames.length) queued = payload;return;}
     const received = performance.now();
@@ -35,10 +35,6 @@ window.bindBrowserPaddle = function (button, hooks) {
     for(const [i,frame] of payload.frames.entries()){
       const t=times[i];
       let control=null;
-      meter.push(t);
-      while(meter.length>1&&t-meter[0]>2400)meter.shift();
-      if(t-meter[0]>=1000)document.querySelector('#actual-rate').textContent=
-        '实收 '+((meter.length-1)*1000/(t-meter[0])).toFixed(1)+' Hz · 目标 50 Hz';
       // Rust gates startup/recentering. Use the same sample clock, pose
       // and gesture recognition as the browser once calibration is ready.
       if(!frame.control){
@@ -89,7 +85,7 @@ window.bindBrowserPaddle = function (button, hooks) {
         status('正在连接并确认游戏模式…','connecting');
         const device=await invoke('paddle_connect',{id:devices.value});
         if(!connecting)return;
-        hooks.sampleClock.reset();meter=[];rest=[];ready=false;hooks.onDevice(device);
+        hooks.sampleClock.reset();rest=[];ready=false;hooks.onDevice(device);
         active=true;connecting=false;devices.hidden=true;
         const first=queued;queued=null;
         if(first)motion(first);
