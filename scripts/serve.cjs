@@ -5,6 +5,9 @@ const fs = require('node:fs');
 const {homedir} = require('node:os');
 const path = require('node:path');
 const pages = Object.freeze({
+  "/tracking.html": ["tracking.html","text/html"],
+  "/src/tools/tracking.js": ["src/tools/tracking.js","text/javascript"],
+  "/src/tools/marker.js": ["src/tools/marker.js","text/javascript"],
   "/paddle-lab.html": ["paddle-lab.html","text/html"],
   "/src/tools/paddle-lab.js": ["src/tools/paddle-lab.js","text/javascript"],
   "/src/hardware/motion-stream.js": ["src/hardware/motion-stream.js","text/javascript"],

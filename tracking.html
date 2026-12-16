@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>球拍追踪台 · Pingpong</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #101619;
+      color: #eaf1ef;
+      margin: 0;
+      font:
+        15px/1.6 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1360px;
+      margin: auto;
+      padding: 3vw;
+    }
+    header,
+    nav,
+    form,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 0;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0;
+    }
+    small,
+    p,
+    label {
+      color: #aec0c4;
+      font-size: 14px;
+    }
+    small {
+      display: block;
+    }
+    [hidden] {
+      display: none;
+    }
+    p {
+      margin: 10px 0;
+    }
+    button,
+    input {
+      border: 1px solid #405259;
+      color: inherit;
+      background: #233035;
+      font: inherit;
+      padding: 8px 14px;
+      border-radius: 8px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #75ecd0;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    #camera {
+      background: #7beac5;
+      color: #072d25;
+      font-weight: 650;
+    }
+    input {
+      width: 74px;
+      padding: 5px;
+      color: white;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 22px 0 16px;
+    }
+    section {
+      background: #192226;
+      padding: 16px;
+      border: 1px solid #2b383e;
+      border-radius: 14px;
+      min-width: 0;
+    }
+    .stage {
+      margin: 14px 0;
+      aspect-ratio: 4/3;
+      background: #0c1316;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    #feed {
+      cursor: crosshair;
+      width: auto;
+      max-width: 100%;
+      position: absolute;
+    }
+    #scene {
+      touch-action: none;
+      cursor: grab;
+    }
+    output {
+      color: #7beac5;
+      font:
+        14px/1.7 ui-monospace,
+        monospace;
+    }
+    #data {
+      display: block;
+      white-space: pre-wrap;
+      margin-top: 10px;
+    }
+    #hint {
+      position: absolute;
+      pointer-events: none;
+    }
+    @media (max-width: 800px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      header {
+        gap: 16px;
+      }
+      section {
+        padding: 12px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>PINGPONG　/　MOTION LAB</small>
+        <h1>三维球拍追踪台</h1>
+      </div>
+      <nav><button id="camera">开启相机</button><button id="connect">连接蓝牙球拍</button></nav>
+    </header>
+    <div class="grid">
+      <section>
+        <div class="row">
+          <h2>01　实拍校准</h2>
+          <output id="vision">相机未开启</output>
+        </div>
+        <div class="stage">
+          <canvas id="feed"></canvas><small id="hint">开启相机后，点击画面中的圆贴中心</small>
+        </div>
+        <form onsubmit="return false;">
+          <label
+            >圆贴直径
+            <input id="diameter" type="number" min="1" max="12" step="any" value="5" required /> cm</label
+          >
+          <label
+            >初始距离
+            <input id="distance" type="number" min="20" max="400" step="any" value="80" required /> cm</label
+          >
+        </form>
+        <p id="tip">
+          拍心贴一枚纯色圆贴，避开背景色。拍柄朝下，拍面正对镜头，保持静止后点击圆贴。再次点击可重设原点。
+        </p>
+      </section>
+      <section>
+        <div class="row">
+          <h2>02　空间复刻</h2>
+          <output id="pose">等待校准</output>
+        </div>
+        <div class="stage"><canvas id="scene" width="960" height="720"></canvas></div>
+        <div class="row"><button id="reset">复位视角</button><small>拖动旋转 · 网格 10 cm</small></div>
+        <p>相对拍心位移，单位 cm　右 / 上 / 靠近镜头为正</p>
+        <output id="xyz">X —　 Y —　 Z —</output>
+      </section>
+    </div>
+    <section>
+      <div class="row">
+        <h2>WT9011DCL　传感器</h2>
+        <output id="status"></output>
+      </div>
+      <p>
+        传感器平贴拍背，设备 +Z
+        指向镜头。使用默认加速度模式。连接后请重新点击圆贴同步姿态。仅相机时拍面固定朝前。
+      </p>
+      <small id="rate"></small><output id="data"></output>
+    </section>
+    <p>画面仅在本机处理。单目深度为估算值，圆贴被遮挡、侧转或模糊时请以实拍为准。</p>
+  </main>
+  <script src="./src/hardware/paddle-orientation.js"></script>
+  <script src="./src/hardware/wt9011dcl.js"></script>
+  <script src="./src/hardware/browser-ble.js"></script>
+  <script src="./src/hardware/motion-stream.js"></script>
+  <script type="module" src="./src/tools/tracking.js"></script>
+</html>
