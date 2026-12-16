@@ -33,9 +33,9 @@
   const switchMode = document.querySelector('#switch-mode');
   const bluetooth = document.querySelector('#bluetooth');
 
-  function startMatch(freePlay) {
+  function startMatch(freePlay, restart = false) {
     sound.unlock();
-    if (started && !paddleReady()) {
+    if (!restart && started && !paddleReady()) {
       pointerMode = true;
       movePointer(pointer.x, pointer.y);
       canvas.focus();
@@ -54,8 +54,7 @@
   competitive.onclick = () => startMatch(false);
   switchMode.onclick = () => {
     setPaused(false);
-    started = false;
-    startMatch(!gameOptions.freePlay);
+    startMatch(!gameOptions.freePlay, true);
   };
   const pause = document.querySelector('#pause-match');
   const resume = document.querySelector('#resume-match');
@@ -68,9 +67,12 @@
     overlay.hidden = !paused;
     canvas.inert = paused;
     pause.hidden = paused;
-    if (paused) switchMode.textContent = gameOptions.freePlay ? '重新开始 11 分赛' : '重新开始自由对打';
-    if (paused) resume.focus();
-    else {
+    if (paused) {
+      const mode = gameOptions.freePlay ? '自由对打' : '11 分赛';
+      document.querySelector('#pause-title').textContent = mode + '已暂停';
+      switchMode.textContent = gameOptions.freePlay ? '切换到 11 分赛' : '切换到自由对打';
+      resume.focus();
+    } else {
       sound.unlock();
       canvas.focus();
     }

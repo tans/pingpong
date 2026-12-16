@@ -95,9 +95,9 @@ var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.c
 var width, height, previous;
 var insetLeft = 0, insetRight = 0, insetBottom = 0;
 var pointerMode = false, started = false, paused = false, restartAt = null;
-function startMatch() {
+function startMatch(restart) {
   sound.unlock();
-  if (started && !paddle.ready) {
+  if (!restart && started && !paddle.ready) {
     pointerMode = true;
     game.pointAt(0, 0.235);
     return;
@@ -146,11 +146,10 @@ wx.onTouchEnd(function (event) {
     if ((action === 'play' || action === 'match' || action === 'switch') && action === touchStart.action) {
       if (action === 'switch') {
         paused = false;
-        started = false;
         previous = undefined;
         gameOptions.freePlay = !gameOptions.freePlay;
       } else if (!started) gameOptions.freePlay = action === 'play';
-      startMatch();
+      startMatch(action === 'switch');
     } else if (action === 'pause' && action === touchStart.action) {
       paused = !paused;
       previous = undefined;
@@ -207,11 +206,11 @@ function drawBluetooth(panel) {
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'center';
   if (paused && !panel) {
-    ctx.fillStyle = 'rgba(25,22,41,.65)';
+    ctx.fillStyle = 'rgba(16,44,48,.73)';
     ctx.fillRect(0,0,width,height);
     ctx.fillStyle = '#fff3df';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('比赛已暂停',width/2,height/2-22);
+    ctx.fillText(gameOptions.freePlay ? '自由对打已暂停' : '11 分赛已暂停',width/2,height/2-22);
     ctx.font = 'bold 15px sans-serif';
   }
   buttons().forEach(function (b) {

@@ -48,12 +48,18 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 }
 #pause-match{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));background:#262336e8;color:#fff3df;border:1px solid #ffd4ad50;border-radius:10px;padding:0 16px;min-height:42px}
 #pause-match::before{content:"";display:inline-block;width:10px;height:13px;border-inline:3px solid currentColor}
-#pause-overlay{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:20px;background:#191629a6;color:#fff3df}
+#pause-overlay{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:14px;background:#102c30ba;color:#fff3df}
 #pause-overlay h1{font-size:clamp(24px,4vw,36px);font-weight:700}
 #resume-match{background:#ffbf83;border:0;color:#382431;border-radius:12px;min-height:46px;min-width:154px;font-size:16px}
 #pause-overlay[hidden],#pause-match[hidden],#desktop-download[hidden]{display:none}
 #competitive,#switch-mode{background:#234447;color:#fff5dc;border:1px solid #ffffff40;border-radius:10px;min-height:44px}
 #bluetooth{z-index:5}
+#pause-overlay h1{margin:0 0 6px}
+#pause-overlay .btn{width:180px}
+#pause-overlay small{font-size:12px;color:#e4eadd}
+#pause-match,#desktop-download,#bluetooth .btn-ghost:not(:hover){background:#17383aeb;color:#fff3df}
+#match-actions .btn{min-width:clamp(112px,19vw,154px);min-height:44px}
+@media(max-height:400px){#pause-overlay{gap:8px;padding-top:38px}}
 @media(max-width:619px) and (max-height:500px){#desktop-download{top:8px;left:8px;right:auto;bottom:auto}}
 </style></head>
 <body><canvas tabindex="0" aria-label="第一视角人机乒乓球球台，方向键移动球拍"></canvas>
@@ -63,6 +69,7 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
   <h1 id="pause-title">比赛已暂停</h1>
   <button id="resume-match" class="btn" type="button">继续对打</button>
   <button id="switch-mode" class="btn" type="button">切换模式</button>
+  <small>切换模式会重新开局</small>
 </div>
 <div id="match-controls">
 <div id="match-actions">
@@ -81,14 +88,14 @@ canvas:focus-visible{outline:2px solid #f0d5a5;outline-offset:-4px}
 </div>
 <script src="./src/physics/vendor/cannon.js"></script>
 <script src="./src/physics/court.js"></script>
-<script src="./src/engine.js?v=park-51"></script>
-<script src="./src/canvas.js?v=park-51"></script>
+<script src="./src/engine.js?v=park-52"></script>
+<script src="./src/canvas.js?v=park-52"></script>
 <script src="./src/hardware/paddle-orientation.js?v=guided-47"></script>
 <script src="./src/hardware/wt9011dcl.js?v=guided-47"></script>
 <script src="./src/hardware/browser-ble.js?v=nine-axis-trace-1"></script>
 <script src="./src/hardware/paddle-session.js?v=guided-47"></script>
-<script src="./src/sound.js?v=park-51"></script>
+<script src="./src/sound.js?v=park-52"></script>
 <script src="./src/hardware/motion-stream.js"></script>
-<script src="./src/browser.js?v=park-51"></script>
+<script src="./src/browser.js?v=park-52"></script>
 </body>
 </html>

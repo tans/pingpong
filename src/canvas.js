@@ -75,8 +75,12 @@
       ctx.fillRect(x, y, w, h);
     }
 
-    function landscape() {
+    function landscape(cached = false) {
       const w = width, h = height, lake = h * .34;
+      // Repeatable silhouettes across resizes and cache rebuilds.
+      let seed = 51;
+      const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      const unit = Math.min(w,h);
       // Receding ridges flatten behind the opponent.
       for (let layer = 0; layer < 3; layer++) {
         const ridge = [[0,lake+1]];
@@ -88,23 +92,41 @@
         polygon([...ridge,[w,lake+1]], ['#948fa5','#737f91','#526f78'][layer]);
       }
       fill(0,lake,w,h*.19,linear(lake,h*.53,'#91b6b2','#486f78'));
-      for (let i=0;i<48;i++) {
-        fill(w*((i*.618)%1),lake+h*(i%17)*.01,w*(.015+.025*(i%4)),1,'#ffefc745');
+      fill(0,lake,w,h*.045,linear(lake,lake+h*.045,'#52778566','#52778500'));
+      for (let i=0;i<100;i++) {
+        const x = random(), y = random();
+        if (Math.abs(x-.5)<.17) continue;
+        fill(w*x,lake+h*y*.14,w*(.006+random()*.054),.6+y,'#fff2d452');
+      }
+      for (let i=0;i<23;i++) {
+        const y = lake+i*h*.0038, length = unit*(.015+random()*.103);
+        fill(w*.67-length*.5+(random()-.5)*unit*.065,y,length,1,'#ffdf9f90');
       }
       fill(0,h*.49,w,h*.105,linear(h*.49,h*.595,'#abb36b','#57764f'));
       fill(0,h*.59,w,h*.41,linear(h*.59,h,'#b99378','#554750'));
       for (let i=-6;i<=6;i++) line([[w*(.5+i*.11),h*.59],[w*(.5+i*.28),h]],'#503d4533',1);
       for (const y of [.63,.70,.82,.99]) fill(0,h*y,w,1,'#ffdbab44');
+      // The table casts a broad, stationary shadow towards the viewer.
+      for (let i=0;i<6;i++) {
+        const spread = i*.014;
+        polygon([p(-1.15-spread,1+spread,court.floor),p(.9+spread,1+spread,court.floor),
+          p(.9+spread,-spread,court.floor),p(-1.15-spread,-spread,court.floor)],'#28233e10');
+      }
       for (const side of [-1,1]) {
         const X = u => w*(side<0 ? u : 1-u);
         // Lakeside railing, low shrubs and a slatted park bench.
         for (let i=0;i<8;i++) fill(X(.045*i),h*.433,3,h*.079,'#43565a');
         for (const y of [.43,.463]) fill(X(0),h*y,-side*w*.32,3,'#495a59');
-        for (let i=0;i<33;i++) {
-          const r = Math.min(w,h)*(.019+.019*(1+Math.sin(i*8.36+side)));
-          ellipse(X(i*.009),h*.52-r*.55,r,r,['#426957','#66854e','#81964e'][Math.floor(i/4)%3]);
+        for (let i=0;i<58;i++) {
+          const r = unit*(.017+.037*random());
+          const x = X(i*.0048), y = h*.518-r*.57;
+          ellipse(x,y,r,r,linear(y-r,y+r,'#849957','#366351'));
+          for (let j=0;j<(cached ? 6 : 1);j++) {
+            ellipse(x+r*(random()-.5)*1.45,y-r*random()*.8,r*.15,r*.09,'#bdd07752');
+          }
         }
-        for (const u of [.13,.222]) fill(X(u),h*.523,4,h*.048,'#393f42');
+        ellipse(X(.18),h*.575,w*.092,h*.009,'#34483c66');
+        for (const u of [.13,.222]) fill(X(u),h*.48,Math.max(2,unit*.007),h*.096,'#393f42');
         for (let i=0;i<4;i++) {
           const y = h*(.48+i*.012);
           fill(X(.115),y,-side*w*.125,h*.011,'#754c40');
@@ -112,14 +134,27 @@
         }
         fill(X(.108),h*.532,-side*w*.14,h*.012,'#704639');
         ellipse(X(.055),h*.60,w*.14,h*.018,'#35333d55');
-        polygon([[X(.02),h*.61],[X(.061),h*.27],[X(.04),0],[X(.09),0],[X(.083),h*.31],[X(.085),h*.61]],'#453f40');
-        line([[X(.066),h*.32],[X(.115),h*.18],[X(.19),h*.09]],'#453f40',w*.014);
+        const bark = linear(0,h*.61,'#283c3d','#58433d');
+        polygon([[X(.012),h*.61],[X(.045),h*.56],[X(.061),h*.27],[X(.04),0],
+          [X(.09),0],[X(.083),h*.31],[X(.085),h*.56],[X(.105),h*.61]],bark);
+        polygon([[X(.083),h*.31],[X(.074),h*.48],[X(.085),h*.56],[X(.105),h*.61],
+          [X(.085),h*.60]],'#b7835255');
+        for (const u of [.015,.15,.20]) {
+          polygon([[X(.065),h*.34],[X(u),h*.116],[X(u+.008),h*.12],[X(.08),h*.295]],bark);
+        }
+        // Irregular boughs with smaller leaf clusters on the sunlit edges.
         for (let j=0;j<3;j++) {
-          for (let i=0;i<80;i++) {
-            const u = (i*.618)%1;
-            const y = (.20-j*.063)*(1-u*u)+.041*Math.sin(i*2.4+side);
-            const r = .032+.044*(1+Math.sin(i*5.21))*.5;
-            ellipse(X(.26*u),h*y,w*r*.68,h*r,['#244e47','#376449','#5b824a'][j]);
+          const colors = [['#234a44','#315f4b'],['#386849','#55834a'],['#648949','#8fa853']][j];
+          for (let i=0;i<45;i++) {
+            const u = random(), x = X(.248*u);
+            const y = (.208-j*.063)*(1-u*u)+.068*(random()-.65);
+            const r = unit*(.025+.059*random());
+            ellipse(x,h*y,r*1.2,r,colors[0]);
+            for (let k=0;k<(cached ? 12 : 2);k++) {
+              const angle = random()*Math.PI*2, size = r*(.055+random()*.175);
+              ellipse(x+Math.cos(angle)*r*1.12,h*y+Math.sin(angle)*r*.91,size*1.3,size,
+                random()<.62 ? colors[0] : colors[1]);
+            }
           }
         }
       }
@@ -143,10 +178,17 @@
       fill(0,0,w,h*.35,linear(0,h*.32,'#625d90','#ff967c'));
       ctx.globalAlpha = 1;
       const sun = h*(.137+.14*dusk), r = Math.min(w,h)*.044;
-      for (const k of [2,1.5,1.22,1]) ellipse(w*.67,sun,r*k,r*k,k===1?'#fff3c7':'#fff2b432');
+      for (let i=12;i>0;i--) ellipse(w*.67,sun,r*(1+i*.13),r*(1+i*.13),'#ffe69612');
+      ellipse(w*.67,sun,r,r,'#fff5ca');
       for (let i=0;i<5;i++) {
         const x = w*((i*.29+t/155)%1.4-.2), y = h*(.066+.042*(i%3));
-        for (let j=0;j<6;j++) ellipse(x+j*w*.024,y-h*.009*Math.sin(j*1.7),w*.042,h*(.013+.006*Math.sin(j*3.7)),'#fff6df88');
+        const span = Math.min(w*.095,h*.14)*(1+i*.07);
+        const cloud = linear(y-span*.31,y+span*.05,'#fff9e7','#ffe9cd');
+        ctx.globalAlpha = .55;
+        polygon([[x-span,y],[x-span*.62,y-span*.09],[x-span*.4,y-span*.08],
+          [x-span*.17,y-span*.26],[x+span*.15,y-span*.3],[x+span*.36,y-span*.14],
+          [x+span*.69,y-span*.11],[x+span,y],[x+span*.2,y+span*.04]],cloud);
+        ctx.globalAlpha = 1;
       }
       const flight = (t+6)%64;
       if (flight<13 && !reduceMotion?.matches) {
@@ -168,8 +210,8 @@
       }
       for (const side of [-1,1]) {
         for (let i=0;i<18;i++) {
-          const u = i*.014, y = .193*(1-u*u*14)+.023*Math.sin(i*43);
-          ellipse(w*(.5+side*(.5-u)),h*(y+.004*Math.sin(t*1.1+i)),w*.011,h*.006,'#95ae5e90');
+          const u = i*.012, y = .17*(1-u*u*15)+.038*Math.sin(i*43+side);
+          ellipse(w*(.5+side*(.5-u)),h*(y+.004*Math.sin(t*1.1+i)),Math.min(w,h)*.009,Math.min(w,h)*.004,'#a1bd6690');
         }
         for (let i=0;i<6;i++) {
           const phase = (t/11+i*.31)%1;
@@ -190,7 +232,7 @@
         ctx = backdrop.getContext('2d');
         try {
           ctx.scale(surface.width / width, surface.height / height);
-          landscape();
+          landscape(true);
         } finally {
           ctx = screen;
         }
@@ -199,11 +241,18 @@
     }
 
     function tableTop() {
-      for (const x of [-0.76, 0.76]) {
-        for (const depth of [0.88, 0.15]) {
-          polygon([p(x - 0.016, depth), p(x + 0.016, depth),
-            p(x + 0.040, depth, court.floor), p(x + 0.004, depth, court.floor)], '#4d463b');
-          line([p(x - 0.016, depth, -0.04), p(x + 0.004, depth, court.floor)], '#7d725e', 1);
+      for (const depth of [.88,.15]) {
+        const brace = [p(-.76,depth,-.47),p(.76,depth,-.47)];
+        const weight = Math.max(2,table*perspective(depth)*.025);
+        line(brace,'#263b42',weight);
+        for (const side of [-1,1]) {
+          const x = side*.76;
+          const foot = p(x,depth,court.floor);
+          ellipse(...foot,weight*2,weight*.42,'#201d285c');
+          line([p(x,depth),foot],'#25363b',weight*1.6);
+          line([p(x+.012,depth),p(x+.012,depth,court.floor)],'#60716c',weight*.3);
+          line([p(x-.34*side,depth),p(x,depth,-.4)],'#30454b',weight*.75);
+          fill(foot[0]-weight,foot[1]-weight*.7,weight*2,weight*.85,'#19292e');
         }
       }
       const nearLeft = p(-1, 0), nearRight = p(1, 0);
@@ -275,13 +324,13 @@
     }
 
     function bounceMark(bounce) {
-      if (!bounce) return;
+      if (!bounce || reduceMotion?.matches) return;
       const {position, progress} = bounce;
       const [x, y] = p(position.x, position.depth);
-      const r = ballRadius(position) * (1 + progress * 3.5);
+      const r = ballRadius(position) * (1 + progress * 1.8);
       ctx.beginPath();
       ctx.ellipse(x, y, r, r * (height / table > 2 ? 0.43 : 0.31), 0, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(250, 224, 157, ' + (1 - progress) * 0.64 + ')';
+      ctx.strokeStyle = 'rgba(250, 224, 157, ' + (1 - progress) * 0.42 + ')';
       ctx.lineWidth = 1.3;
       ctx.stroke();
     }
@@ -289,9 +338,10 @@
     function ballShadow(ball) {
       if (!overTable(ball) || ball.y < 0) return;
       const [x, y] = p(ball.x, ball.depth);
+      const base = ballRadius(ball);
       const lift = Math.min(1, Math.max(0,ball.y-court.radius)*2);
       for (let i=0;i<5;i++) {
-        const radius = ballRadius(ball)*(.86+lift*(i-1)*.23);
+        const radius = base*(.86+lift*(i-1)*.23);
         ellipse(x,y,radius,radius*.34,'rgba(6,24,23,'+(.155-.12*lift)+')');
       }
     }
@@ -311,16 +361,20 @@
 
     function drawTrail(view, farSide) {
       const {ball,trail,speed,bounce} = view;
-      if (!ball || speed < 3 || reduceMotion?.matches) return;
-      const [length,opacity] = speed < 5 ? [.8,.15] : speed < 6 ? [1.5,.25] : [2.5,.30];
-      const radius = ballRadius(ball), limit = 2*radius*length;
+      if (!ball || speed <= 3 || reduceMotion?.matches) return;
+      // Smooth transitions prevent the tail popping as the ball loses speed.
+      const ramp = (start, end) => Math.max(0,Math.min(1,(speed-start)/(end-start)));
+      const slow = ramp(3,4.3), fast = ramp(4.3,5.6), smash = ramp(5.6,7);
+      const length = .8*slow + .7*fast + smash;
+      const opacity = .15*slow + .10*fast + .05*smash;
+      const radius = ballRadius(ball), limit = radius*(1+2*length);
       let b = ball, end = p(b.x,b.depth,b.y), distance = 0;
       for (let i=trail.length-1;i>=0 && distance<limit;i--) {
         const a = trail[i].position, start = p(a.x,a.depth,a.y);
         const dx = start[0]-end[0], dy = start[1]-end[1], span = Math.hypot(dx,dy);
         if (span && (b.depth >= NET_DEPTH) === farSide && !(overTable(a) && a.y < 0)) {
           const fraction = Math.min(1,(limit-distance)/span);
-          const fade = 1-(distance+fraction*span*.5)/limit;
+          const fade = 1-Math.max(0,distance+fraction*span*.5-radius)/(limit-radius);
           const old = bounce && trail[i].time < bounce.time;
           const alpha = opacity*fade*(old ? Math.max(0,1-bounce.progress*4) : 1);
           line([end,[end[0]+dx*fraction,end[1]+dy*fraction]],'rgba(255,230,154,'+alpha+')',radius*1.65*fade);
@@ -378,39 +432,43 @@
       g.restore();
     }
 
-    function score(view, ready, panel) {
-      if (!ready || panel) return;
-      const x = width/2;
-      if (!view.freePlay) {
-        fill(x-79,scoreY-23,158,32,'#203739dc');
-        label('你   '+view.player+'   –   '+view.opponentScore+'   电脑',x,scoreY,INK,17,650,'center',146);
-      }
-      if (view.phase === 'result' && view.rally >= 2) {
-        label(view.rally+' 拍对拉',x,scoreY+29,'#203739',15,650,'center');
-      }
+    function badge(text, y, size = 15, span = 156) {
+      const x = width/2, radius = 17;
+      const half = Math.min(span,width-16)/2-radius;
+      ctx.beginPath();
+      ctx.arc(x+half,y,radius,-Math.PI/2,Math.PI/2);
+      ctx.arc(x-half,y,radius,Math.PI/2,Math.PI*1.5);
+      ctx.closePath();
+      ctx.fillStyle = '#17383aeb';
+      ctx.fill();
+      label(text,x,y+size*.35,INK,size,650,'center',2*half+10);
     }
 
     function hud(view, ready, panel, inset, started) {
-      score(view, ready, panel);
       if (!panel) {
+        if (!ready) {
+          if (started) badge('球拍未连接 · 已暂停', Math.max(102,scoreY),14,174);
+          return;
+        }
+        if (view.countdown) {
+          const mode = view.freePlay ? '自由对打' : '11 分赛';
+          badge((view.guided ? '拍柄朝下持稳' : mode)+'   ·   '+view.countdown,scoreY,17,164);
+          return;
+        }
+        const result = view.phase === 'result' && view.rally >= 2 ? view.rally+' 拍对拉' : '';
+        const detail = result || view.strokeFeedback;
+        const score = '你   '+view.player+'   –   '+view.opponentScore+'   电脑';
         if (view.phase === 'finished') {
-          label(view.winner === 'player' ? '你赢了' : '电脑获胜', width / 2, scoreY + 48, '#263e45', 28, 750, 'center');
-        } else if (ready && view.countdown) {
-          label(String(view.countdown), width / 2, scoreY + (height < 510 ? 48 : 74), '#263e45', Math.min(60, height * 0.16), 750, 'center');
-        } else if (!ready && started) {
-          label('球拍未连接 · 比赛暂停', width / 2, scoreY + 28, MUTED, 13, 600, 'center');
-        } else if (ready && view.swingCue) {
-          label('挥拍', width / 2, scoreY + 46, '#263e45', 17, 700, 'center');
-        } else if (ready && view.strokeFeedback) {
-          label(view.strokeFeedback, width / 2, scoreY + 46,
-            view.strokeFeedback === '击中' ? '#263e45' : INK, 14, 650, 'center');
-        }
-        if (view.beginner && ready && view.receiveSide && view.phase === 'flight') {
+          badge(score+'   ·   '+(view.winner === 'player' ? '你赢了' : '电脑获胜'),scoreY,16,242);
+        } else if (view.swingCue) {
+          badge('挥拍',scoreY,18,84);
+        } else if (view.beginner && view.receiveSide && view.phase === 'flight') {
           const hint = {left:'左侧来球 · 反手示范', right:'右侧来球 · 正手示范', center:'中路来球 · 正反手任选'}[view.receiveSide];
-          label(hint, width/2, scoreY + 65, INK, 13, 650, 'center');
-        }
-        if (ready && view.countdown && height >= 510) {
-          label(view.guided ? '拍柄朝下持稳 · 看到提示就挥拍' : view.freePlay ? '自由对打 · 不计分' : '先到 11 分获胜', width / 2, scoreY + 30, '#203739', 13, 600, 'center');
+          badge(hint,scoreY,14,196);
+        } else if (!view.freePlay) {
+          badge(detail ? score+'   ·   '+detail : score,scoreY,16,detail ? 258 : 158);
+        } else if (detail) {
+          badge(detail,scoreY,15,128);
         }
         return;
       }
@@ -443,7 +501,7 @@
       table = Math.min(width * 0.407, height * 0.83);
       horizon = height * (portrait ? 0.285 : 0.31);
       baseline = height * (portrait ? 0.72 : 0.81);
-      scoreY = 38;
+      scoreY = Math.max(23,Math.min(35,height*.08));
       park(view, started);
       ctx.save();
       const {ball, opponent, racket: player} = view;
