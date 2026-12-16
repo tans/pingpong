@@ -246,6 +246,45 @@
       }
     }
 
+    function skyTraffic(t) {
+      const unit = Math.min(width,height);
+      const wing = Math.max(3,unit*.009);
+      // Wrap the whole formation beyond both edges, including the trailing bird.
+      const margin = wing*10;
+      const lead = ((t/33+.36)%1)*(width+2*margin)-margin;
+      for (const [i,offset] of [0,-1.3,1.4,-2.6,2.8].entries()) {
+        const x = lead-Math.abs(offset)*wing*2.8;
+        const y = Math.max(height*.158,scoreY+21+wing*3.5) + wing*(offset+Math.sin(t*.6+i*.4)*.6);
+        const flap = wing*(.32+.52*Math.sin(t*4+i*1.7));
+        line([[x-wing,y-flap],[x-wing*.42,y-flap*.75],[x,y],
+          [x+wing*.42,y-flap*.75],[x+wing,y-flap]],'#3c5362c4',Math.max(1,wing*.23));
+      }
+
+      // Opposite heading, with enough offscreen travel for both vapour trails.
+      const size = Math.max(8,unit*.021);
+      const progress = (t/47+.37)%1;
+      const x = width+size*1.3-progress*(width+size*10);
+      const climb = height*.023;
+      const y = Math.max(height*.082,scoreY+20+size*.78)+climb*(1-progress);
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(Math.atan2(climb,width+size*10));
+      ctx.scale(size,size);
+      for (const offset of [-.13,.13]) {
+        for (let j=0;j<12;j++) {
+          const start = .65+j*.6;
+          ctx.globalAlpha = .44*(1-j/12);
+          line([[start,offset],[start+.6,offset]],'#fff7e5',.07+j*.012);
+        }
+      }
+      ctx.globalAlpha = 1;
+      polygon([[-1,0],[-.76,-.12],[-.24,-.12],[.39,-.73],[.54,-.73],
+        [.16,-.1],[.71,-.07],[.94,-.32],[1,-.32],[.92,0],[1,.19],
+        [.75,.08],[.12,.11],[.52,.58],[.35,.58],[-.32,.12],[-.8,.09]],'#526a7b');
+      polygon([[-1,0],[-.73,-.11],[.77,-.07],[.88,0]],'#fff4da');
+      ctx.restore();
+    }
+
     let lastFrame = Date.now();
     function park(view, started) {
       const w = width, h = height;
@@ -286,13 +325,7 @@
         ellipse(x-span*.12,y+span*.066,span*.62,span*.009,'#fff4de9e');
         ctx.globalAlpha = 1;
       }
-      const flight = (t+6)%64;
-      if (flight<13 && !reduceMotion?.matches) {
-        for (let i=0;i<3;i++) {
-          const x=w*(.15+flight*.015+i*.022), y=h*(.12+.016*(i%2)), flap=h*.005*Math.sin(t*4+i);
-          line([[x-5,y-flap],[x,y+2],[x+5,y-flap]],'#485968aa',1.3);
-        }
-      }
+      if (!reduceMotion?.matches) skyTraffic(t);
       drawLandscape();
       if (dusk>0) {
         ctx.globalAlpha = dusk*.28;
@@ -585,29 +618,24 @@
     }
 
     function hud(view, ready, panel, inset, started) {
-      const scored = started && !view.freePlay;
-      if (scored) scoreboard(view);
+      if (started) scoreboard(view);
       if (!panel) {
         function notice(text, span = 128, size = 15) {
           // Keep the central sightline clear on short landscape screens.
-          const beside = scored && ready && height < 480 && width >= 208+2*span;
+          const beside = ready && height < 480 && width >= 208+2*span;
           const x = width/2 + (beside ? 98+span/2 : 0);
-          const y = !ready ? 102 : scoreY + (scored && !beside ? 40 : 0);
+          const y = !ready ? 102 : scoreY + (!beside ? 40 : 0);
           pill(x,y,span);
           label(text,x,y+size*.35,INK,size,650,'center',span-20);
         }
         if (!ready) {
           if (started) notice('球拍未连接 · 已暂停',174,14);
         } else if (view.countdown) {
-          const mode = view.freePlay ? '自由对打' : '11 分赛';
-          notice((view.guided ? '拍柄朝下持稳' : mode)+'   ·   '+view.countdown,164,17);
+          notice((view.guided ? '拍柄朝下持稳' : '11 分赛')+'   ·   '+view.countdown,164,17);
         } else if (view.phase === 'finished') {
           notice(view.winner === 'player' ? '你赢了' : '电脑获胜');
         } else if (view.swingCue) {
           notice('挥拍',84,18);
-        } else if (view.beginner && view.receiveSide && view.phase === 'flight') {
-          const hint = {left:'左侧来球 · 反手示范', right:'右侧来球 · 正手示范', center:'中路来球 · 正反手任选'}[view.receiveSide];
-          notice(hint,196,14);
         } else if (view.phase === 'result' && view.rally >= 2) {
           notice(view.rally+' 拍对拉');
         } else if (view.strokeFeedback) {

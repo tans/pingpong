@@ -14,8 +14,6 @@
   const SWING_LEAD_MS = 60;
   const SWING_MS = 126;
   const RECOVERY_MS = 120;
-  const TIMING_WINDOW_MS = 100;
-  const BEGINNER_WINDOW_MS = 145;
   const ASSIST_WINDOW_MS = 130;
   const GUIDE_SHARE = .90;
   const GUIDE_LEAD_MS = 650;
@@ -46,7 +44,7 @@
   function swingPosition(swing, time) {
     const progress = clamp((time - swing.start) / SWING_MS, 0, 1);
     const {position} = swing.pose;
-    return [position[0] + (swing.side || 0) * .12 * smooth(progress), position[1], position[2] - swing.reach * smooth(progress)];
+    return [position[0], position[1], position[2] - swing.reach * smooth(progress)];
   }
 
   function swingDuring(swing, time) {
@@ -65,15 +63,10 @@
   function createGame(options = {}) {
     const strokeAgeMs = options.strokeAgeMs ?? 180;
     const onContact = options.onContact || function () {};
-    const freePlay = !!options.freePlay;
-    const beginner = !!options.beginner;
-    const timingTraining = beginner || !!options.timingTraining;
-    const guided = !!options.bluetoothAssist && !timingTraining;
-    const assist = guided || (!!options.nativeAssist && !timingTraining);
+    const guided = !!options.bluetoothAssist;
+    const assist = guided || !!options.nativeAssist;
     const assistWindow = guided ? 195 : ASSIST_WINDOW_MS;
     let receivePoint = null;
-    const timingWindow = beginner ? BEGINNER_WINDOW_MS : TIMING_WINDOW_MS;
-    let receiveSide = '';
     const court = createCourt();
     const replay = createCourt();
     const history = [];
@@ -86,7 +79,7 @@
     let fire = false, misread = 0;
     let sensorAiming = false;
     let pending = null, animation = null, elapsed = 0, visualImpact = null;
-    let timingBall = null, timingStroke = null, strokeFeedback = null;
+    let strokeFeedback = null;
     const readyPose = {position: [0, HOME_Y, HOME_Z], rotation: playerRotation()};
     const otherPose = {position: [0, HOME_Y, OPPONENT_HOME_Z], rotation: IDENTITY};
     let target = readyPose, pointer = false;
@@ -102,7 +95,6 @@
     }
 
     function aim({offset, rotation, nativeOffsetM}, predict) {
-      if (timingTraining) return;
       if (pointer) animation = null;
       pointer = false;
       const raw = nativePaddlePosition(nativeOffsetM);
@@ -117,7 +109,6 @@
     }
 
     function pointAt(x, y) {
-      if (timingTraining) return;
       pointer = true;
       sensorAiming = false;
       const lateral = clamp(x, -0.88, 0.88);
@@ -250,19 +241,12 @@
       state.net = false;
       state.loss = null;
       history.length = 0;
-      timingBall = timingStroke = null;
       assistReceive = assistStroke = null;
-      receiveSide = '';
       receivePoint = null;
       if (phase === 'flight' && !pointer) {
         const receive = arrival();
         state.idealAt = receive ? time + receive.time : null;
         if (guided && receive) receivePoint = receive.position;
-        if (timingTraining && receive) {
-          const [x, y] = receive.position;
-          if (beginner) receiveSide = x < -.12 ? 'left' : x > .12 ? 'right' : 'center';
-          target = {position: [x, y, HOME_Z], rotation: playerRotation()};
-        }
       } else state.idealAt = null;
     }
 
@@ -279,7 +263,7 @@
       strokeFeedback = null;
       trail.length = 0;
       beginLeg('flight', time);
-      if (!timingTraining) remember(time);
+      remember(time);
     }
 
     function noteReach(swing, before, after) {
@@ -310,41 +294,6 @@
     function miss(swing) {
       strokeOutcome(swing.result, swing.reached ? '拍面未碰到球' : swing.behind ? '过晚' : '过早');
       pending = null;
-    }
-
-    function returnOnTime(result) {
-      const {time, ball} = timingBall;
-      // Apply a late-delivered swing at the same receive point as a queued swing.
-      if (time < state.clock) {
-        court.restore(ball);
-        trail.length = 0;
-        if (state.bounce?.time > time) state.bounce = null;
-      }
-      const side = beginner ? (receiveSide === 'left' ? 1 : receiveSide === 'right' ? -1 : 0) : 0;
-      animation = {start: time, end: time + SWING_MS, reach: 0.19, side,
-        pose: {position: [ball.position[0] - side * .065, ball.position[1], HOME_Z], rotation: playerRotation()}};
-      strokeOutcome(result, '击中');
-      arcadeReturn(-1, 0, time, court.velocity.length());
-      for (let step = time; step + STEP_MS / 2 < state.clock && state.phase === 'return'; step += STEP_MS) {
-        playStep(step, true);
-      }
-    }
-
-    function timeStroke(peak) {
-      const result = {drill: beginner ? '新手训练' : '时机训练', outcome: '来球间隔', timingMs: null};
-      if (state.phase !== 'flight' || state.idealAt === null) return result;
-      if (timingStroke) { result.outcome = '本球已挥拍'; return result; }
-      const delta = peak - state.idealAt;
-      result.timingMs = Math.round(delta);
-      if (delta < -timingWindow) strokeOutcome(result, '过早');
-      else if (delta > timingWindow) strokeOutcome(result, '过晚');
-      else if (timingBall) returnOnTime(result);
-      else if (state.loss) strokeOutcome(result, '未到接球区');
-      else {
-        result.outcome = '判定中';
-        timingStroke = result;
-      }
-      return result;
     }
 
     function applyAssistedReturn(attempt) {
@@ -418,7 +367,6 @@
     function swingWithResult(stroke = {}) {
       const age = clamp(stroke.ageMs || 0, 0, strokeAgeMs);
       const peak = state.clock - age;
-      if (timingTraining) return timeStroke(peak);
       if (assist && sensorAiming && !pointer) return assistedStroke(stroke, peak);
       if (state.phase !== 'flight' || pending || !history.length) {
         return {drill: '对拉', outcome: pending ? '判定中' : '来球间隔', timingMs: null};
@@ -469,10 +417,9 @@
 
     function interruptSwing() {
       if (pending) pending.result.outcome = '判定中断';
-      if (timingStroke) timingStroke.outcome = '判定中断';
       if (assistStroke) assistStroke.result.outcome = '判定中断';
       assistReceive = assistStroke = null;
-      pending = timingStroke = strokeFeedback = null;
+      pending = strokeFeedback = null;
       animation = null;
     }
 
@@ -484,11 +431,9 @@
     function award(time) {
       const {winner, reason} = state.loss;
       if (pending) miss(pending);
-      if (timingStroke) strokeOutcome(timingStroke, '未到接球区');
       if (assistStroke) strokeOutcome(assistStroke.result, '未到接球区');
       assistReceive = assistStroke = null;
-      timingBall = timingStroke = null;
-      if (!freePlay) state[winner]++;
+      state[winner]++;
       state.winner = winner;
       state.feedback = reason;
       receivePoint = null;
@@ -535,10 +480,6 @@
       if (pending && end >= pending.end) miss(pending);
       const crossing = state.phase === 'flight' && state.landed && !state.loss &&
         court.velocity.z > 0 && before < CONTACT_Z && court.position.z >= CONTACT_Z;
-      if (timingTraining && crossing) {
-        timingBall = {time: end, ball: court.snapshot()};
-        if (timingStroke) returnOnTime(timingStroke);
-      }
       if (assist && sensorAiming && !pointer && crossing) {
         assistReceive = {time: end, ball: court.snapshot()};
         if (assistStroke) {
@@ -566,11 +507,10 @@
         settle(state.landed ? sending : receiving, state.landed ? '漏接' : state.net ? '回球下网' : '出界', end);
       }
       const holding = !pointer && state.phase === 'flight' && state.landed && state.loss &&
-        (timingTraining ? timingBall && end < timingBall.time + timingWindow + strokeAgeMs :
-          guided && assistReceive ? end < assistReceive.time + assistWindow + strokeAgeMs :
+        (guided && assistReceive ? end < assistReceive.time + assistWindow + strokeAgeMs :
           pending || end < state.loss.time + strokeAgeMs);
       if (state.loss && !holding) award(end);
-      if (!timingTraining && !pointer && state.phase === 'flight') remember(end);
+      if (!pointer && state.phase === 'flight') remember(end);
       if (!trail.length || end - trail[trail.length - 1].time >= 12) {
         trail.push({position: viewPosition([x, y, z]), time: end});
       }
@@ -608,7 +548,7 @@
       const ball = state.phase === 'waiting' ? viewPosition(SERVES[state.index].position) :
         inPlay ? viewPosition(court.position.toArray()) : null;
       const bounceAge = state.bounce ? state.clock - state.bounce.time : Infinity;
-      return {phase: state.phase, freePlay, fire: inPlay && fire, clock: state.clock, speed: court.velocity.length(), ball, trail: inPlay ? trail : [],
+      return {phase: state.phase, fire: inPlay && fire, clock: state.clock, speed: court.velocity.length(), ball, trail: inPlay ? trail : [],
         racket: bladeOutline(pose.position, pose.rotation), opponent: bladeOutline(otherPose.position, otherPose.rotation),
         impact: visualImpact && inPlay && state.clock - visualImpact.time < 205
           ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
@@ -618,7 +558,7 @@
         guided: guided && sensorAiming && !pointer,
         swingCue: guided && sensorAiming && !pointer && !!receivePoint && !assistStroke &&
           state.idealAt-state.clock < 260 && state.clock-state.idealAt < assistWindow,
-        timingTraining, beginner, receiveSide, strokeFeedback: strokeFeedback?.until > state.clock ? strokeFeedback.outcome : '',
+        strokeFeedback: strokeFeedback?.until > state.clock ? strokeFeedback.outcome : '',
         countdown: state.phase === 'waiting' ? Math.ceil((state.next - state.clock) / 1000) : 0,
         aimDepth: (COURT.halfLength - (assist && sensorAiming ? CONTACT_Z : HOME_Z)) / (2 * COURT.halfLength)};
     }

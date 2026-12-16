@@ -4,7 +4,7 @@
   const ctx = canvas.getContext('2d');
   const sound = PingpongSound(() => new AudioContext());
   const native = !!window.__TAURI__?.core?.invoke;
-  const gameOptions = {freePlay: true, strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist: true};
+  const gameOptions = {strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist: true};
   let game = Pingpong.createGame(gameOptions);
   const draw = PingpongCanvas(ctx);
   const button = document.querySelector('#connect-paddle');
@@ -29,19 +29,16 @@
     game.pointAt(pointer.x, pointer.y);
   }
 
-  const competitive = document.querySelector('#competitive');
-  const switchMode = document.querySelector('#switch-mode');
   const bluetooth = document.querySelector('#bluetooth');
 
-  function startMatch(freePlay, restart = false) {
+  function startMatch() {
     sound.unlock();
-    if (!restart && started && !paddleReady()) {
+    if (started && !paddleReady()) {
       pointerMode = true;
       movePointer(pointer.x, pointer.y);
       canvas.focus();
       return;
     }
-    gameOptions.freePlay = freePlay;
     restartAt = null;
     game = Pingpong.createGame(gameOptions);
     started = true;
@@ -50,12 +47,7 @@
     canvas.focus();
   }
 
-  play.onclick = () => startMatch(true);
-  competitive.onclick = () => startMatch(false);
-  switchMode.onclick = () => {
-    setPaused(false);
-    startMatch(!gameOptions.freePlay, true);
-  };
+  play.onclick = startMatch;
   const pause = document.querySelector('#pause-match');
   const resume = document.querySelector('#resume-match');
   const overlay = document.querySelector('#pause-overlay');
@@ -68,9 +60,6 @@
     canvas.inert = paused;
     pause.hidden = paused;
     if (paused) {
-      const mode = gameOptions.freePlay ? '自由对打' : '11 分赛';
-      document.querySelector('#pause-title').textContent = mode + '已暂停';
-      switchMode.textContent = gameOptions.freePlay ? '切换到 11 分赛' : '切换到自由对打';
       resume.focus();
     } else {
       sound.unlock();
@@ -216,14 +205,13 @@
     download.hidden = started;
     overlay.hidden = !paused || !!paddle.panel;
     bluetooth.hidden = started && ready && !paused;
-    competitive.hidden = started || ready || !!paddle.panel;
     play.hidden = paused || !!paddle.panel || ready;
     if (!play.hidden) {
-      const text = started ? '用触屏或鼠标继续' : '自由对打';
+      const text = started ? '用触屏或鼠标继续' : '开始 11 分赛';
       if (play.textContent !== text) play.textContent = text;
     }
     matchHint.hidden = !!paddle.panel || started;
-    const score = view.freePlay ? (view.phase === 'result' ? view.rally + ' 拍对拉' : '自由对打') : (view.guided ? '半辅助对打 · ' : '') + '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
+    const score = (view.guided ? '半辅助对打 · ' : '') + '你 ' + view.player + ' 比 ' + view.opponentScore + ' 电脑' +
       (view.phase === 'finished' ? '，' + (view.winner === 'player' ? '你赢了' : '电脑获胜') : '') +
       (ready && view.strokeFeedback ? '，' + view.strokeFeedback : '');
     if (matchStatus.textContent !== score) matchStatus.textContent = score;

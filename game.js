@@ -2,7 +2,7 @@
 var Pingpong = require('./src/engine.js');
 var sensor = require('./src/hardware/wt9011dcl.js');
 var sound = require('./src/sound.js')(function () { return wx.createWebAudioContext(); });
-var gameOptions = {freePlay: true, strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
+var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
 var game = Pingpong.createGame(gameOptions);
 var paddle = require('./src/hardware/paddle-session.js')({
   get: function (key) { return wx.getStorageSync(key); },
@@ -95,9 +95,9 @@ var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.c
 var width, height, previous;
 var insetLeft = 0, insetRight = 0, insetBottom = 0;
 var pointerMode = false, started = false, paused = false, restartAt = null;
-function startMatch(restart) {
+function startMatch() {
   sound.unlock();
-  if (!restart && started && !paddle.ready) {
+  if (started && !paddle.ready) {
     pointerMode = true;
     game.pointAt(0, 0.235);
     return;
@@ -143,13 +143,8 @@ wx.onTouchEnd(function (event) {
   if (touchStart && end && Date.now() - touchStart.when <= 310 &&
       Math.hypot(end.clientX - touchStart.x, end.clientY - touchStart.y) < 20) {
     var action = buttonAt(end.clientX, end.clientY);
-    if ((action === 'play' || action === 'match' || action === 'switch') && action === touchStart.action) {
-      if (action === 'switch') {
-        paused = false;
-        previous = undefined;
-        gameOptions.freePlay = !gameOptions.freePlay;
-      } else if (!started) gameOptions.freePlay = action === 'play';
-      startMatch(action === 'switch');
+    if (action === 'play' && action === touchStart.action) {
+      startMatch();
     } else if (action === 'pause' && action === touchStart.action) {
       paused = !paused;
       previous = undefined;
@@ -184,16 +179,13 @@ function buttons() {
   ];
   if (labels.center) primary.push({id:'center', label:labels.center, enabled:true, left:right-80, top:12, width:80});
   if (paused && !paddle.panel) return primary.concat([
-    {id:'pause', label:'继续对打', enabled:true, left:(width-154)/2, top:height/2, width:154},
-    {id:'switch',label:gameOptions.freePlay?'重新开始 11 分赛':'重新开始自由对打',enabled:true,left:(width-154)/2,top:height/2+48,width:154}
+    {id:'pause', label:'继续对打', enabled:true, left:(width-154)/2, top:height/2, width:154}
   ]);
   if (started && !paddle.panel && (paddle.ready || pointerMode)) primary = [];
   if (started && !paddle.panel && (paddle.ready || pointerMode) && restartAt === null)
     primary.push({id:'pause',label:'暂停',enabled:true,left:insetLeft+12,top:height-insetBottom-52,width:72});
   if(!paddle.panel && !paddle.ready && !pointerMode)
-    primary.push({id:'play',label:started?'用触屏继续':'自由对打',enabled:true,left:width/2-(started?62:128),top:height-insetBottom-59,width:124});
-  if (!started && !paddle.panel && !paddle.ready)
-    primary.push({id:'match',label:'11 分赛',enabled:true,left:width/2+4,top:height-insetBottom-59,width:124});
+    primary.push({id:'play',label:started?'用触屏继续':'开始 11 分赛',enabled:true,left:(width-124)/2,top:height-insetBottom-59,width:124});
   return primary;
 }
 function buttonAt(x, y) {
@@ -210,7 +202,7 @@ function drawBluetooth(panel) {
     ctx.fillRect(0,0,width,height);
     ctx.fillStyle = '#fff3df';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(gameOptions.freePlay ? '自由对打已暂停' : '11 分赛已暂停',width/2,height/2-22);
+    ctx.fillText('11 分赛已暂停',width/2,height/2-22);
     ctx.font = 'bold 15px sans-serif';
   }
   buttons().forEach(function (b) {
