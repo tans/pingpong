@@ -7,7 +7,6 @@ const path = require('node:path');
 const pages = Object.freeze({
   "/tracking.html": ["tracking.html","text/html"],
   "/src/tools/tracking.js": ["src/tools/tracking.js","text/javascript"],
-  "/src/tools/marker.js": ["src/tools/marker.js","text/javascript"],
   "/paddle-lab.html": ["paddle-lab.html","text/html"],
   "/src/tools/paddle-lab.js": ["src/tools/paddle-lab.js","text/javascript"],
   "/src/hardware/motion-stream.js": ["src/hardware/motion-stream.js","text/javascript"],
@@ -42,8 +41,46 @@ if (desktop && process.platform !== 'darwin') {
 
 const host = '127.0.0.1';
 const port = Number(process.env.PORT || (desktop ? 4174 : 4173));
+// Only the loopback tracking page can write or read private recordings.
+async function recording(req, res) {
+  const end = (code, text = '') => res.writeHead(code, {
+    'Cache-Control': 'no-store', 'Content-Type': 'application/json',
+    'Cross-Origin-Resource-Policy': 'same-origin'
+  }).end(text);
+  const local = [host, 'localhost'].some(h => req.headers.host === h + ':' + port);
+  if (!local || req.headers['x-paddle-recording'] !== '1') return end(403);
+  const dir = path.resolve(__dirname, '..', 'captures');
+  try {
+    if (req.method === 'GET') {
+      const files = await fs.promises.readdir(dir);
+      const name = files.filter(f => /^stroke-\d{13}\.json$/.test(f)).sort().pop();
+      if (!name) return end(204);
+      return end(200, await fs.promises.readFile(path.join(dir,name)));
+    }
+    if (req.method !== 'POST' || req.headers.origin !== 'http://' + req.headers.host) return end(403);
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of req) {
+      length += chunk.length;
+      if (length > 48 * 1024 * 1024) return end(413);
+      chunks.push(chunk);
+    }
+    const bytes = Buffer.concat(chunks);
+    const clip = JSON.parse(bytes);
+    if (clip.format !== 'stroke-v1' || !Array.isArray(clip.frames) || !Array.isArray(clip.samples)) return end(400);
+    await fs.promises.mkdir(dir, {recursive: true, mode: 0o700});
+    const name = 'stroke-' + Date.now() + '.json';
+    await fs.promises.writeFile(path.join(dir,name + '.tmp'), bytes, {flag:'wx',mode:0o600});
+    await fs.promises.rename(path.join(dir,name + '.tmp'), path.join(dir,name));
+    end(201, JSON.stringify({name}));
+  } catch (error) {
+    end(error.code === 'ENOENT' ? 204 : error instanceof SyntaxError ? 400 : 500);
+  }
+}
+
 const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
+  if (url === "/stroke") return recording(req,res);
   const file = Object.hasOwn(pages, url) ? pages[url] : null;
   if (!file || req.method !== 'GET') { res.writeHead(404).end('Not found'); return; }
   fs.readFile(path.resolve(__dirname, '..', file[0]), (error, bytes) => {

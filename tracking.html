@@ -75,7 +75,7 @@
       opacity: 0.55;
       cursor: default;
     }
-    #camera {
+    #record {
       background: #7beac5;
       color: #072d25;
       font-weight: 650;
@@ -115,7 +115,7 @@
       object-fit: contain;
     }
     #feed {
-      cursor: crosshair;
+      cursor: default;
       width: auto;
       max-width: 100%;
       position: absolute;
@@ -155,56 +155,58 @@
     <header>
       <div>
         <small>PINGPONG　/　MOTION LAB</small>
-        <h1>三维球拍追踪台</h1>
+        <h1>单次挥拍复盘</h1>
       </div>
       <nav><button id="camera">开启相机</button><button id="connect">连接蓝牙球拍</button></nav>
     </header>
+    <section style="margin-top: 16px">
+      <div class="row">
+        <button id="record" disabled>录一次 · 5 秒</button
+        ><output id="cue" role="status">开启相机，连接球拍</output>
+      </div>
+      <p>倒计时 3 秒。红面朝向镜头，拍柄向下。先静止 1 秒，做一次动作，停稳后等提示放下。</p>
+      <small>只录这 5 秒，无声音。视频与蓝牙记录保存在本机 captures 目录，不上传。</small>
+      <small id="status"></small><small id="rate"></small>
+    </section>
+    <section id="controls" hidden style="margin-top: 12px">
+      <div class="row">
+        <button id="play">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+        <button id="speed">0.5×</button><output id="time"></output>
+      </div>
+      <input
+        type="range"
+        aria-label="回放进度"
+        id="seek"
+        min="0"
+        value="0"
+        style="width: 100%; accent-color: #7beac5"
+      />
+      <small id="summary"></small><small id="saved"></small><button id="download">导出完整记录</button>
+    </section>
     <div class="grid">
       <section>
         <div class="row">
-          <h2>01　实拍校准</h2>
-          <output id="vision">相机未开启</output>
+          <h2>01　动作视频</h2>
+          <output id="vision"></output>
         </div>
-        <div class="stage">
-          <canvas id="feed"></canvas><small id="hint">开启相机后，点击画面中的圆贴中心</small>
-        </div>
-        <form onsubmit="return false;">
-          <label
-            >圆贴直径
-            <input id="diameter" type="number" min="1" max="12" step="any" value="5" required /> cm</label
-          >
-          <label
-            >初始距离
-            <input id="distance" type="number" min="20" max="400" step="any" value="80" required /> cm</label
-          >
-        </form>
-        <p id="tip">
-          拍心贴一枚纯色圆贴，避开背景色。拍柄朝下，拍面正对镜头，保持静止后点击圆贴。再次点击可重设原点。
-        </p>
+        <div class="stage"><canvas id="feed"></canvas><small id="hint">相机预览</small></div>
       </section>
       <section>
         <div class="row">
-          <h2>02　空间复刻</h2>
-          <output id="pose">等待校准</output>
+          <h2>02　传感器复现</h2>
+          <output id="pose">录完后生成</output>
         </div>
         <div class="stage"><canvas id="scene" width="960" height="720"></canvas></div>
         <div class="row"><button id="reset">复位视角</button><small>拖动旋转 · 网格 10 cm</small></div>
-        <p>相对拍心位移，单位 cm　右 / 上 / 靠近镜头为正</p>
-        <output id="xyz">X —　 Y —　 Z —</output>
+        <p>估算位移 cm　右 / 上 / 朝镜头为正（+Z 朝镜头安装）</p>
+        <output id="xyz"></output>
       </section>
     </div>
     <section>
-      <div class="row">
-        <h2>WT9011DCL　传感器</h2>
-        <output id="status"></output>
-      </div>
-      <p>
-        传感器平贴拍背，设备 +Z
-        指向镜头。使用默认加速度模式。连接后请重新点击圆贴同步姿态。仅相机时拍面固定朝前。
-      </p>
-      <small id="rate"></small><output id="data"></output>
+      <h2>03　同帧蓝牙数据</h2>
+      <output id="data">等待录制</output>
+      <small>位置由去重力加速度短时积分，可能漂移。视频独立保留，用于核对动作方向、幅度和时序。</small>
     </section>
-    <p>画面仅在本机处理。单目深度为估算值，圆贴被遮挡、侧转或模糊时请以实拍为准。</p>
   </main>
   <script src="./src/hardware/paddle-orientation.js"></script>
   <script src="./src/hardware/wt9011dcl.js"></script>

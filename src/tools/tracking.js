@@ -1,50 +1,35 @@
-import { detector } from './marker.js';
-
 const $ = (id) => document.getElementById(id);
 const { apply, fromEuler, trackPose } = PingpongOrientation;
 const neutral = fromEuler({ x: 0, y: 0, z: 0 });
 const feed = $('feed'),
-  ctx = feed.getContext('2d', { willReadFrequently: true });
-const raw = document.createElement('canvas');
-const cameraContext = raw.getContext('2d', { willReadFrequently: true });
+  ctx = feed.getContext('2d');
 const scene = $('scene').getContext('2d');
 const video = document.createElement('video');
 video.muted = true;
 video.playsInline = true;
-const imu = trackPose();
-let sample,
-  pose,
-  synced = false,
-  lastPacket = -Infinity,
-  lastFrame = -Infinity;
-let pixels,
-  calibration,
-  marker,
-  position,
-  lastSeen = -Infinity;
+const headers = { 'X-Paddle-Recording': '1' };
 const vector = ({ x, y, z }) => [x, y, z];
-const format = (values, digits = 1) => values.map((n) => n.toFixed(digits)).join(' / ');
-
-let wrongMode = false;
+const format = (v, d = 1) => v.map((x) => x.toFixed(d)).join(' / ');
+let last = -Infinity,
+  wrongMode = false,
+  job,
+  clip,
+  index = 0,
+  playing = false,
+  speed = 0.5,
+  viewDistance = 100;
+let frameRequest,
+  previewTime = -1,
+  paintId = 0,
+  busy = false;
 const rate = PingpongStream.createPaddleRate((s) => ($('rate').textContent = s));
+const register = rate.register;
+rate.register = (reg, value) => {
+  if (reg === 0x96) wrongMode = value !== 0;
+  return register(reg, value);
+};
 bindBrowserPaddle($('connect'), {
-  rate: {
-    ...rate,
-    get confirmedHz() {
-      return rate.confirmedHz;
-    },
-    register(reg, value) {
-      if (reg === 0x96) {
-        wrongMode = value !== 0;
-        if (wrongMode) {
-          sample = pose = null;
-          synced = false;
-          lastPacket = -Infinity;
-        }
-      }
-      return rate.register(reg, value);
-    },
-  },
+  rate,
   sampleClock: PingpongStream.createSampleClock(),
   onDevice() {
     wrongMode = false;
@@ -53,142 +38,188 @@ bindBrowserPaddle($('connect'), {
     $('status').textContent = s;
   },
   onOffline() {
-    sample = pose = null;
-    synced = false;
-    imu.reset();
-    lastPacket = -Infinity;
+    last = -Infinity;
+    if (job) job.interrupted = true;
   },
   onFrame(m, t, packet, received) {
     if (!m || wrongMode) return;
-    lastPacket = received;
-    // Prefer same-frame ZYX angles to asynchronous register replies.
-    sample = m;
-    pose = imu.sample(m, t);
+    last = received;
+    if (!job || t < job.start || t > job.end) return;
+    const { accelerationG, angularVelocityDps, eulerDeg, quaternion, attitudeReply } = m;
+    job.samples.push({
+      t: t - job.start,
+      received: received - job.start,
+      packet: Array.from(packet),
+      accelerationG,
+      angularVelocityDps,
+      eulerDeg,
+      quaternion,
+      quaternionAge: attitudeReply?.ageMs,
+    });
   },
 });
 
-function clearCalibration() {
-  calibration = position = marker = null;
-  synced = false;
-  lastSeen = -Infinity;
-}
-for (const id of ['diameter', 'distance']) $(id).oninput = clearCalibration;
-let frameCallback;
-function stop() {
-  if (frameCallback != null) video.cancelVideoFrameCallback(frameCallback);
-  lastFrame = -Infinity;
+function closeCamera() {
+  if (frameRequest != null) video.cancelVideoFrameCallback(frameRequest);
   video.srcObject?.getTracks().forEach((track) => track.stop());
   video.srcObject = null;
-  pixels = null;
-  clearCalibration();
-  ctx.clearRect(0, 0, feed.width, feed.height);
   $('camera').textContent = '开启相机';
-  $('hint').hidden = false;
-  $('vision').textContent = '相机未开启';
+  if (!job && !clip) {
+    ctx.clearRect(0, 0, feed.width, feed.height);
+    $('hint').hidden = false;
+  }
 }
-window.addEventListener('pagehide', stop);
+window.addEventListener('pagehide', closeCamera);
+function capture(now, meta) {
+  if (!video.srcObject || video.readyState < 2 || video.currentTime === previewTime) return;
+  previewTime = video.currentTime;
+  ctx.drawImage(video, 0, 0, feed.width, feed.height);
+  if (!job || now < job.start || now > job.end) return;
+  const t = now - job.start;
+  if (t - (job.frames.at(-1)?.t ?? -Infinity) < 14) return;
+  job.frames.push({
+    t,
+    mediaTime: meta?.mediaTime ?? video.currentTime,
+    jpeg: feed.toDataURL('image/jpeg', 0.8),
+  });
+}
 $('camera').onclick = async () => {
-  if (video.srcObject) return stop();
+  if (video.srcObject) {
+    closeCamera();
+    if (clip) showClip(clip);
+    return;
+  }
+  pause();
+  busy = true;
   $('camera').disabled = true;
   try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 960, frameRate: 60 } });
-    video.srcObject.getVideoTracks()[0].onended = stop;
+    video.srcObject = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { width: 960, frameRate: 60 },
+    });
     await video.play();
-    feed.width = 720;
-    feed.height = Math.round((720 * video.videoHeight) / video.videoWidth);
-    raw.width = feed.width;
-    raw.height = feed.height;
-    feed.style.width = Math.min(100, (75 * feed.width) / feed.height) + '%';
-    if (video.requestVideoFrameCallback) {
-      function receiveFrame(now) {
-        capture(now);
-        frameCallback = video.requestVideoFrameCallback(receiveFrame);
-      }
-      frameCallback = video.requestVideoFrameCallback(receiveFrame);
-    }
+    paintId++;
+    feed.width = 640;
+    feed.height = Math.round((640 * video.videoHeight) / video.videoWidth);
     $('hint').hidden = true;
+    $('controls').hidden = true;
     $('camera').textContent = '关闭相机';
-    $('tip').textContent = '正对镜头，拍柄朝下。确认尺寸和距离后点击圆贴中心。';
+    $('vision').textContent = '预览';
+    $('cue').textContent = '等待蓝牙数据';
+    $('data').textContent = '等待录制';
+    $('pose').textContent = '录完后生成';
+    $('xyz').textContent = '';
+    draw([0, 0, 0], neutral, false);
+    if (video.requestVideoFrameCallback) {
+      function frame(now, meta) {
+        capture(now, meta);
+        frameRequest = video.requestVideoFrameCallback(frame);
+      }
+      frameRequest = video.requestVideoFrameCallback(frame);
+    }
   } catch (e) {
-    stop();
-    $('tip').textContent = '无法开启相机，请检查权限及安全连接。' + e.name;
+    closeCamera();
+    $('cue').textContent = '相机未启动 · ' + e.name;
   } finally {
+    busy = false;
     $('camera').disabled = false;
   }
 };
-
-function cameraPoint(m, c) {
-  const scale = c.cm / m.d;
-  return [(m.x - feed.width / 2) * scale, (feed.height / 2 - m.y) * scale, -c.focal * scale];
-}
-feed.onclick = (event) => {
-  if (!pixels || performance.now() - lastFrame > 250 || !document.querySelector('form').reportValidity())
-    return;
-  const rect = feed.getBoundingClientRect();
-  const find = detector(
-    pixels,
-    Math.floor((event.offsetX * feed.width) / rect.width),
-    Math.floor((event.offsetY * feed.height) / rect.height),
-  );
-  const m = find?.(pixels, null, true);
-  if (!m) {
-    $('tip').textContent = '请点选完整、鲜艳且直径至少 16 像素的圆贴。原有校准保持不变。';
-    return;
-  }
-  const live = sample && performance.now() - lastPacket < 250;
-  if (
-    live &&
-    (Math.hypot(...vector(sample.angularVelocityDps)) > 12 ||
-      Math.abs(fromEuler(sample.eulerDeg)[2][2]) > 0.35)
-  ) {
-    $('tip').textContent = '请竖直持拍，等手腕停稳再点击。';
-    return;
-  }
-  const cm = +$('diameter').value;
-  calibration = { find, cm, focal: (m.d * +$('distance').value) / cm };
-  calibration.origin = cameraPoint(m, calibration);
-  marker = m;
-  position = [0, 0, 0];
-  lastSeen = lastFrame;
-  synced = !!live;
-  if (synced) {
-    imu.center(sample);
-    pose = null;
-  }
-  $('tip').textContent = '已设原点。青色轮廓为虚拟拍面，重新点击圆贴即可校准。';
+$('record').onclick = () => {
+  if (job || busy || !video.srcObject || wrongMode || performance.now() - last > 300) return;
+  const start = performance.now() + 3000;
+  job = {
+    format: 'stroke-v1',
+    start,
+    end: start + 5000,
+    width: feed.width,
+    height: feed.height,
+    frames: [],
+    samples: [],
+  };
+  $('record').disabled = $('camera').disabled = $('connect').disabled = true;
+  setTimeout(finish, 8000);
 };
-
-let previousTime = -1;
-function capture(now) {
-  if (!video.srcObject || video.readyState < 2 || video.currentTime === previousTime) return;
-  previousTime = video.currentTime;
-  cameraContext.drawImage(video, 0, 0, feed.width, feed.height);
-  lastFrame = now;
-  pixels = cameraContext.getImageData(0, 0, feed.width, feed.height);
-  if (!calibration) return;
-  const m = calibration.find(pixels, marker);
-  if (!m || Math.hypot(m.x - marker.x, m.y - marker.y) > feed.width * 0.32) return;
-  // Reduce depth jitter without filtering the image centroid.
-  if (now - lastSeen < 150) {
-    const weight = Math.min(1, 0.24 + (Math.abs(m.d - marker.d) / marker.d) * 6);
-    m.d = marker.d + (m.d - marker.d) * weight;
+function tick(now) {
+  if (video.srcObject && !video.requestVideoFrameCallback) capture(now);
+  const ready = !wrongMode && now - last < 300;
+  $('record').disabled = busy || !!job || !video.srcObject || !ready;
+  if (job) {
+    const t = now - job.start;
+    $('cue').textContent =
+      t < 0
+        ? '准备 ' + Math.ceil(-t / 1000)
+        : t < 1000
+          ? '录制中 · 正对镜头静止'
+          : t < 4000
+            ? '现在做一次动作'
+            : '停稳，马上结束';
+  } else if (video.srcObject && !busy) {
+    $('cue').textContent = wrongMode ? '设备模式错误' : ready ? '准备好了，点击录一次' : '等待蓝牙数据';
   }
-  marker = m;
-  lastSeen = now;
-  position = cameraPoint(m, calibration).map((v, i) => v - calibration.origin[i]);
+  requestAnimationFrame(tick);
 }
 
+// Preserve the independent video reference. Reconstruct only from the recorded IMU.
+function reconstruct(record) {
+  const imu = trackPose();
+  const base = record.samples.find(
+    (s) =>
+      s.t < 900 &&
+      Math.abs(fromEuler(s.eulerDeg)[2][2]) < 0.35 &&
+      Math.hypot(...vector(s.angularVelocityDps)) < 12,
+  );
+  record.calibrated = !!base;
+  if (base) imu.center(base);
+  for (const s of record.samples) {
+    const p = imu.sample(s, s.t);
+    s.rotation = p.rotation;
+    s.position = p.diagnostic.beforeLimit.map((x) => x * 100);
+    s.linearG = p.diagnostic.linearG;
+    s.uncertain = p.diagnostic.uncertain;
+  }
+}
+async function finish() {
+  if (!job) return;
+  const record = job;
+  job = null;
+  busy = true;
+  closeCamera();
+  $('camera').disabled = $('connect').disabled = false;
+  $('cue').textContent = '录完了，可以放下球拍';
+  reconstruct(record);
+  showClip(record);
+  $('saved').textContent = '正在保存…';
+  try {
+    const res = await fetch('/stroke', { method: 'POST', headers, body: JSON.stringify(record) });
+    if (!res.ok) throw Error();
+    $('saved').textContent = '已保存 · captures/' + (await res.json()).name;
+  } catch {
+    $('saved').textContent = '本机保存失败，请先导出完整记录再刷新。';
+  } finally {
+    busy = false;
+  }
+}
+$('download').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(clip)], { type: 'application/json' }));
+  link.download = 'stroke.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 3000);
+};
 let yaw = -25,
   pitch = 15;
 $('reset').onclick = () => {
   yaw = -25;
   pitch = 15;
+  redraw();
 };
 $('scene').onpointerdown = (e) => e.target.setPointerCapture(e.pointerId);
 $('scene').onpointermove = (e) => {
   if (!e.target.hasPointerCapture(e.pointerId)) return;
   yaw += e.movementX * 0.55;
   pitch = Math.max(-85, Math.min(85, pitch + e.movementY * 0.55));
+  redraw();
 };
 
 function path(context, points, stroke, width, fill) {
@@ -237,7 +268,7 @@ function paddle(context, project, rotation, overlay = false) {
 function draw(position, rotation, active) {
   const view = fromEuler({ x: pitch, y: 0, z: 0 }),
     spin = fromEuler({ x: 0, y: yaw, z: 0 });
-  const distance = Math.max(100, Math.hypot(...position) * 2.4 + 50);
+  const distance = viewDistance;
   function project(v) {
     const [x, y, z] = apply(view, apply(spin, v)),
       depth = distance - z;
@@ -288,66 +319,131 @@ function draw(position, rotation, active) {
   scene.globalAlpha = 1;
 }
 
-function tick(now) {
-  if (!video.requestVideoFrameCallback) capture(now);
-  const live = now - lastPacket < 250,
-    visible = now - lastSeen < 130;
-  const rotation = synced && pose ? pose.predict(now)?.rotation || pose.rotation : neutral;
-  if (pixels) {
-    ctx.drawImage(raw, 0, 0);
-    if (visible)
-      paddle(
-        ctx,
-        ([x, y, z]) => {
-          const [u, v, w] = cameraPoint(marker, calibration),
-            depth = Math.max(1, -w - z);
-          return [
-            feed.width / 2 + ((u + x) * calibration.focal) / depth,
-            feed.height / 2 - ((v + y) * calibration.focal) / depth,
-            depth,
-          ];
-        },
-        rotation,
-        true,
-      );
-  }
-  draw(position || [0, 0, 0], rotation, visible);
-  if (pixels)
-    $('vision').textContent =
-      now - lastFrame > 250
-        ? '画面中断'
-        : !calibration
-          ? '点击圆贴'
-          : visible
-            ? '已锁定 · ' + Math.round(marker.d) + ' px'
-            : '圆贴丢失 · 位置冻结';
-  $('pose').textContent = !synced
-    ? live
-      ? '点击圆贴同步姿态'
-      : calibration
-        ? '仅视觉定位'
-        : '等待校准'
-    : live
-      ? '姿态同步中'
-      : '姿态冻结';
-  $('xyz').textContent = visible
-    ? position.map((v, i) => 'XYZ'[i] + ' ' + v.toFixed(1)).join('　')
-    : 'X —　 Y —　 Z —';
-  $('data').textContent = wrongMode
-    ? '设备模式不匹配，请切回默认加速度模式并重连。'
-    : live && pose
-      ? '欧拉角 °　' +
-        format(vector(sample.eulerDeg)) +
-        '　　角速度 °/s　' +
-        format(vector(sample.angularVelocityDps)) +
-        '\n加速度 g　' +
-        format(vector(sample.accelerationG), 3) +
-        '　　去重力模长　' +
-        (pose.linearG * 9.80665).toFixed(2) +
-        ' m/s²　　距收包 ' +
-        Math.max(0, Math.round(now - lastPacket)) +
-        ' ms'
-      : '等待运动数据';
-  requestAnimationFrame(tick);
+function showClip(record) {
+  pause();
+  clip = record;
+  const { samples, frames } = record;
+  $('controls').hidden = false;
+  $('hint').hidden = !!frames.length;
+  $('hint').textContent = '未收到视频';
+  feed.width = record.width;
+  feed.height = record.height;
+  viewDistance = Math.max(100, ...samples.map((s) => Math.hypot(...s.position) * 3.8 + 45));
+  const gap = (rows) => Math.max(0, ...rows.slice(1).map((v, i) => v.t - rows[i].t));
+  $('summary').textContent =
+    '视频 ' +
+    frames.length +
+    ' 帧 · 蓝牙 ' +
+    samples.length +
+    ' 条 · 最大间隔 ' +
+    Math.round(gap(frames)) +
+    ' / ' +
+    Math.round(gap(samples)) +
+    ' ms' +
+    (record.interrupted ? ' · 蓝牙中断' : '') +
+    (!record.calibrated ? ' · 起始姿态不稳，方向仅供参考' : '');
+  $('seek').max = Math.max(0, timeline().length - 1);
+  seek(0);
 }
+function timeline() {
+  return clip.frames.length ? clip.frames : clip.samples;
+}
+function redraw() {
+  if (!clip || video.srcObject) return draw([0, 0, 0], neutral, false);
+  const t = timeline()[index]?.t ?? 0;
+  const s = clip.samples.reduce((a, b) => (!a || Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), null);
+  const good = s && Math.abs(s.t - t) < 80;
+  $('pose').textContent = good ? (s.uncertain ? '估算不稳' : 'IMU 回放') : '蓝牙缺帧';
+  draw(good ? s.position : [0, 0, 0], good ? s.rotation : neutral, good);
+  $('xyz').textContent = good ? 'X / Y / Z　' + format(s.position) : '—';
+  $('data').textContent = good
+    ? '采样 ' +
+      Math.round(s.t) +
+      ' ms · 收包 ' +
+      Math.round(s.received) +
+      ' ms\n欧拉角 °　' +
+      format(vector(s.eulerDeg)) +
+      '\n角速度 °/s　' +
+      format(vector(s.angularVelocityDps)) +
+      '\n加速度 g　' +
+      format(vector(s.accelerationG), 3) +
+      '\n去重力 m/s²　' +
+      format(
+        s.linearG.map((v) => v * 9.80665),
+        2,
+      )
+    : '该时刻没有可用运动数据';
+}
+function seek(i) {
+  index = Math.min(Math.max(i, 0), Math.max(0, timeline().length - 1));
+  $('seek').value = index;
+  const id = ++paintId,
+    frame = clip.frames[index];
+  const paint = () => {
+    if (id !== paintId) return;
+    $('vision').textContent = frame ? '第 ' + (index + 1) + ' 帧' : '无视频';
+    $('time').textContent = ((timeline()[index]?.t ?? 0) / 1000).toFixed(3) + ' s';
+    redraw();
+  };
+  if (!frame) return paint();
+  const img = new Image();
+  img.onload = () => {
+    if (id === paintId) {
+      ctx.drawImage(img, 0, 0);
+      paint();
+    }
+  };
+  img.src = frame.jpeg;
+}
+function pause() {
+  cancelAnimationFrame(playing);
+  playing = false;
+  $('play').textContent = '播放';
+}
+$('seek').oninput = (e) => {
+  pause();
+  seek(+e.target.value);
+};
+$('prev').onclick = () => {
+  pause();
+  seek(index - 1);
+};
+$('next').onclick = () => {
+  pause();
+  seek(index + 1);
+};
+$('speed').onclick = () => {
+  pause();
+  speed = speed === 1 ? 0.25 : speed * 2;
+  $('speed').textContent = speed + '×';
+};
+$('play').onclick = () => {
+  if (playing) return pause();
+  const rows = timeline();
+  if (!rows.length) return;
+  if (index === rows.length - 1) seek(0);
+  const start = performance.now(),
+    offset = rows[index].t;
+  $('play').textContent = '暂停';
+  function advance(now) {
+    let i = index;
+    while (rows[i + 1]?.t <= offset + (now - start) * speed) i++;
+    if (i !== index) seek(i);
+    if (index === rows.length - 1) return pause();
+    playing = requestAnimationFrame(advance);
+  }
+  playing = requestAnimationFrame(advance);
+};
+draw([0, 0, 0], neutral, false);
 requestAnimationFrame(tick);
+fetch('/stroke', { headers })
+  .then(async (res) => {
+    if (res.status !== 200) return;
+    const record = await res.json();
+    if (!busy && !video.srcObject && !clip && !job) {
+      showClip(record);
+      $('cue').textContent = '上次录制 · 开启相机可重录';
+      $('saved').textContent = '已从本机恢复';
+    }
+  })
+  .catch(() => {});
