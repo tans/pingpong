@@ -17,8 +17,10 @@
   const TIMING_WINDOW_MS = 100;
   const BEGINNER_WINDOW_MS = 145;
   const ASSIST_WINDOW_MS = 130;
-  const GUIDE_SHARE = .78;
-  const GUIDE_LEAD_MS = 450;
+  const GUIDE_SHARE = .90;
+  const GUIDE_LEAD_MS = 650;
+  const GUIDE_SPEED = 2.4; // metres per second, including recovery
+  const GUIDE_DEADBAND = .004;
   const ASSIST_X_METERS = 0.245;
   const ASSIST_Y_METERS = 0.235;
   const IDENTITY = [0, 0, 0, 1];
@@ -130,18 +132,45 @@
       if (!historical) onContact('paddle', Math.min(1, impact / 8));
     }
 
-    // Only guide during the last part of the incoming flight. The hand
-    // retains fine control and 100% of the measured face rotation.
-    function guide(position, point, amount) {
-      const [x,y,z] = position;
-      return [x + (point[0]-x)*amount, y + (point[1]-y)*amount, z];
+    // Compress large IMU excursions before blending in the predicted
+    // intercept. A wide ball can still take the paddle beyond hand range.
+    function guide([x,y,z], point, amount) {
+      const hand = [
+        .32 * Math.tanh(x / .52),
+        HOME_Y + .12 * Math.tanh((y - HOME_Y) / .16),
+        HOME_Z + .04 * Math.tanh((z - HOME_Z) / .08)
+      ];
+      if (!point) return hand;
+      const goal = [point[0], point[1], CONTACT_Z + .035];
+      return hand.map((v,i) => v + (goal[i] - v) * amount);
+    }
+
+    function limitGuided([x,y,z]) {
+      return [clamp(x, -.56, .56), clamp(y, .105, .48), clamp(z, 1.32, 1.60)];
+    }
+
+    function followGuided(hand) {
+      const proximity = receivePoint ? smooth(clamp(1 - (state.idealAt - state.clock) / GUIDE_LEAD_MS, 0, 1)) : 0;
+      let desired = guide(hand, receivePoint, GUIDE_SHARE * proximity);
+      // Feed the stroke through the same limiter as the hand. Never snap
+      // to a historical contact or jump back to a drifting IMU position.
+      if (animation?.guided && state.clock < animation.end + RECOVERY_MS) {
+        const stroke = swingPosition(animation, state.clock);
+        const recovery = smooth(clamp((state.clock - animation.end) / RECOVERY_MS, 0, 1));
+        desired = stroke.map((v,i) => v + (desired[i] - v) * recovery);
+      }
+      const bounded = limitGuided(desired);
+      const delta = bounded.map((v,i) => v - readyPose.position[i]);
+      const distance = Math.hypot(...delta);
+      if (distance <= GUIDE_DEADBAND) return;
+      const response = 1 - Math.exp(-STEP_MS / 38);
+      const step = Math.min(GUIDE_SPEED * DT, (distance - GUIDE_DEADBAND) * response);
+      readyPose.position = readyPose.position.map((v,i) => v + delta[i] * step / distance);
     }
 
     function followAim(projected) {
       if (guided && sensorAiming && !pointer) {
-        const hand = projected ? paddlePosition(projected.offset) : target.position;
-        const proximity = receivePoint ? smooth(clamp(1-(state.idealAt-state.clock)/GUIDE_LEAD_MS,0,1)) : 0;
-        readyPose.position = proximity ? guide(hand, receivePoint, GUIDE_SHARE*proximity) : hand.slice();
+        followGuided(projected ? paddlePosition(projected.offset) : target.position);
         readyPose.rotation = projected ? playerRotation(projected.rotation) : target.rotation;
         return;
       }
@@ -311,7 +340,7 @@
         return;
       }
       const [bx, by, bz] = ball.position;
-      const [px,py] = guided ? guide([x,y,HOME_Z],ball.position,GUIDE_SHARE) : [x,y];
+      const [px,py] = guided ? limitGuided(guide([x,y,HOME_Z],ball.position,GUIDE_SHARE)) : [x,y];
       const edgeOn = Math.abs(faceZ) < (guided ? .055 : .18);
       if (edgeOn || Math.hypot((bx-px)/ASSIST_X_METERS,(by-py)/ASSIST_Y_METERS) > 1) {
         strokeOutcome(result, edgeOn ? '拍面太侧' : '拍面未碰到球');
@@ -536,8 +565,8 @@
     }
 
     function visibleRacket() {
-      if (!animation || state.clock < animation.start || state.clock >= animation.end + RECOVERY_MS) return readyPose;
-      if (state.clock <= animation.end) return {position: swingPosition(animation, state.clock), rotation: animation.guided ? readyPose.rotation : animation.pose.rotation};
+      if (!animation || animation.guided || state.clock < animation.start || state.clock >= animation.end + RECOVERY_MS) return readyPose;
+      if (state.clock <= animation.end) return {position: swingPosition(animation, state.clock), rotation: animation.pose.rotation};
       const end = swingPosition(animation, animation.end);
       const fraction = smooth(clamp((state.clock - animation.end) / RECOVERY_MS, 0, 1));
       return {position: end.map((value, i) => value + (readyPose.position[i] - value) * fraction), rotation: readyPose.rotation};
