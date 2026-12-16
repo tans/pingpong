@@ -81,27 +81,65 @@
       let seed = 51;
       const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
       const unit = Math.min(w,h);
-      // Receding ridges flatten behind the opponent.
-      for (let layer = 0; layer < 3; layer++) {
+      // Cool foothills fade into warm haze over the lake.
+      const ridges = [
+        ['#938da7','#f7cfa9'], ['#74879e','#dcc7b7'],
+        ['#557888','#b4bdaf'], ['#426b70','#829c91']
+      ];
+      const steps = cached ? 320 : 84;
+      for (const [layer, colors] of ridges.entries()) {
         const ridge = [[0,lake+1]];
-        for (let i = 0; i <= 80; i++) {
-          const u = i/80, slope = Math.abs(u-.5);
-          const wave = Math.sin(i*.33+layer*4)*.045 + Math.sin(i*.92+layer)*.016;
-          ridge.push([u*w, lake-h*(.064-layer*.025+slope*(.21-layer*.054+wave))]);
+        for (let i=0;i<=steps;i++) {
+          const u = i/steps, slope = Math.abs(u-.51);
+          const wave = .065*Math.sin(u*22+layer*4)+.022*Math.sin(u*71+layer)
+            +.008*Math.cos(u*165)+.009*random();
+          const elevation = .087-layer*.024+slope*(.21-layer*.045+wave);
+          ridge.push([u*w,lake-h*elevation]);
         }
-        polygon([...ridge,[w,lake+1]], ['#948fa5','#737f91','#526f78'][layer]);
+        polygon([...ridge,[w,lake+1]],linear(lake-h*(.18-layer*.03),lake,...colors));
       }
-      fill(0,lake,w,h*.19,linear(lake,h*.53,'#91b6b2','#486f78'));
-      fill(0,lake,w,h*.045,linear(lake,lake+h*.045,'#52778566','#52778500'));
-      for (let i=0;i<100;i++) {
+      fill(0,lake,w,h*.19,linear(lake,lake+h*.19,'#a9c8bb','#386f79'));
+      // A broken treeline and its quieter inverted reflection.
+      for (const side of [-1,1]) {
+        const count = cached ? 260 : 48;
+        for (let i=0;i<count;i++) {
+          const u = i/count, x = w*(side<0 ? u*.37 : 1-u*.37);
+          const size = unit*(1-u)*(.015+.043*random()+.012*Math.sin(19*u));
+          const spread = Math.max(w*.37/count,size*.18);
+          const pine = [[x,lake-size]];
+          for (const sign of [1,-1]) {
+            const edge = [];
+            for (let tier=1;tier<=4;tier++) {
+              const y = lake-size*(1-tier/4), dx = sign*spread*(.3+tier*.175);
+              edge.push([x+dx,y],[x+dx*.49,y-size*.035]);
+            }
+            pine.push(...(sign>0 ? edge : edge.reverse()));
+          }
+          polygon(pine,i%3?'#466d69':'#507672');
+          fill(x-spread,lake,spread*2,size*.56,'#34596913');
+        }
+      }
+      fill(0,lake,w,1,'#ffe7b89c');
+      for (let i=0;i<(cached ? 540 : 76);i++) {
         const x = random(), y = random();
-        if (Math.abs(x-.5)<.17) continue;
-        fill(w*x,lake+h*y*.14,w*(.006+random()*.054),.6+y,'#fff2d452');
+        if (Math.abs(x-.5)<.16) continue;
+        const len = unit*(.003+random()*.056)*(.5+y);
+        fill(w*x,lake+h*y*.14,len,.4+y*.9,i%3?'#fff1c942':'#305b7330');
       }
-      for (let i=0;i<23;i++) {
-        const y = lake+i*h*.0038, length = unit*(.015+random()*.103);
-        fill(w*.67-length*.5+(random()-.5)*unit*.065,y,length,1,'#ffdf9f90');
+      for (let i=0;i<(cached ? 140 : 22);i++) {
+        const t = random(), y = lake+t*h*.093;
+        const length = unit*(.004+random()*.043);
+        const x = w*.67+(random()+random()-1)*unit*(.04+t*.091);
+        fill(x-length*.5,y,length,.5+random(),i%3?'#ffdea07a':'#fff5cead');
       }
+      // A single tiny sailboat, away from the flight corridor.
+      const sx = w*.774, sy = h*.398, sail = unit*.047;
+      polygon([[sx-sail*.44,sy],[sx+sail*.53,sy],[sx+sail*.32,sy+sail*.13],
+        [sx-sail*.31,sy+sail*.13]],'#495d61');
+      polygon([[sx,sy-sail],[sx,sy-1],[sx-sail*.38,sy-1]],'#fff0cd');
+      polygon([[sx+1,sy-sail*.78],[sx+sail*.36,sy-1],[sx+1,sy-1]],'#e5ab78');
+      for (let i=0;i<5;i++) fill(sx-sail*.34+random()*sail*.14,sy+sail*(.16+.064*i),
+        sail*(.68-.105*i),.7,'#fff2c98c');
       fill(0,h*.49,w,h*.105,linear(h*.49,h*.595,'#abb36b','#57764f'));
       fill(0,h*.59,w,h*.41,linear(h*.59,h,'#b99378','#554750'));
       for (let i=-6;i<=6;i++) line([[w*(.5+i*.11),h*.59],[w*(.5+i*.28),h]],'#503d4533',1);
@@ -114,9 +152,19 @@
       }
       for (const side of [-1,1]) {
         const X = u => w*(side<0 ? u : 1-u);
+        // Thin shadows and scattered sunlight on the path stay static in play.
+        if (cached) {
+          polygon([[X(0),h*.59],[X(.083),h*.59],[X(.29),h],[X(0),h]],'#302e4326');
+          for (let i=0;i<540;i++) {
+            const t = random(), x = X(random()*(.11+t*.18)), y = h*(.59+t*.41);
+            const r = unit*(.001+random()**3*.011);
+            ellipse(x,y,r*2,r*.55,i%4 ? '#3428410b' : '#ffdb8c16');
+          }
+        }
         // Lakeside railing, low shrubs and a slatted park bench.
         for (let i=0;i<8;i++) fill(X(.045*i),h*.433,3,h*.079,'#43565a');
         for (const y of [.43,.463]) fill(X(0),h*y,-side*w*.32,3,'#495a59');
+        fill(X(0),h*.43,-side*w*.32,1,'#ffc7869c');
         for (let i=0;i<58;i++) {
           const r = unit*(.017+.037*random());
           const x = X(i*.0048), y = h*.518-r*.57;
@@ -125,14 +173,36 @@
             ellipse(x+r*(random()-.5)*1.45,y-r*random()*.8,r*.15,r*.09,'#bdd07752');
           }
         }
-        ellipse(X(.18),h*.575,w*.092,h*.009,'#34483c66');
-        for (const u of [.13,.222]) fill(X(u),h*.48,Math.max(2,unit*.007),h*.096,'#393f42');
-        for (let i=0;i<4;i++) {
-          const y = h*(.48+i*.012);
-          fill(X(.115),y,-side*w*.125,h*.011,'#754c40');
-          fill(X(.115),y,-side*w*.125,h*.007,'#d78d55');
+        if (side<0) {
+          ellipse(X(.18),h*.575,w*.092,h*.009,'#34483c66');
+          for (const u of [.13,.222]) fill(X(u),h*.48,Math.max(2,unit*.007),h*.096,'#393f42');
+          for (let i=0;i<4;i++) {
+            const y = h*(.48+i*.012);
+            fill(X(.115),y,w*.125,h*.011,'#754c40');
+            fill(X(.115),y,w*.125,h*.007,'#d78d55');
+            fill(X(.115),y,w*.125,1,'#ffd493');
+            for (const u of [.132,.224]) ellipse(X(u),y+h*.004,1,1,'#674a3b');
+          }
+          fill(X(.108),h*.532,w*.14,h*.012,'#704639');
+          fill(X(.108),h*.532,w*.14,2,'#eba362');
         }
-        fill(X(.108),h*.532,-side*w*.14,h*.012,'#704639');
+        if (cached) {
+          for (let i=0;i<430;i++) {
+            const u = random()*.295, x = X(u), y = h*(.577+random()*.014);
+            const blade = unit*(.003+random()*.016);
+            line([[x,y],[x+blade*(random()-.5),y-blade]],i%2?'#acc16a7a':'#34594a75',1);
+          }
+          // Wildflowers grow in small patches, leaving the centre open.
+          for (const u of (side<0 ? [.09,.26] : [.11,.15,.195,.25])) {
+            for (let i=0;i<38;i++) {
+              const x = X(u+.043*(random()-.5)), y = h*(.564+random()*.017);
+              const stem = unit*(.012+random()*.046);
+              line([[x,y],[x+stem*.18,y-stem]],'#4b704b',1);
+              ellipse(x+stem*.18,y-stem,unit*.0036,unit*.0024,
+                ['#fbc474','#efe2b3','#d88760','#b3bd64'][i%4]);
+            }
+          }
+        }
         ellipse(X(.055),h*.60,w*.14,h*.018,'#35333d55');
         const bark = linear(0,h*.61,'#283c3d','#58433d');
         polygon([[X(.012),h*.61],[X(.045),h*.56],[X(.061),h*.27],[X(.04),0],
@@ -142,6 +212,13 @@
         for (const u of [.015,.15,.20]) {
           polygon([[X(.065),h*.34],[X(u),h*.116],[X(u+.008),h*.12],[X(.08),h*.295]],bark);
         }
+        if (cached) {
+          for (let i=0;i<48;i++) {
+            const v = random(), x = X(.064+.016*v), y = h*(.29+random()*.26);
+            line([[x,y],[x+side*w*.002,y+h*.018],[x,y+h*(.026+.04*random())]],
+              i%2?'#251e292b':'#b9845a30',.5+random());
+          }
+        }
         // Irregular boughs with smaller leaf clusters on the sunlit edges.
         for (let j=0;j<3;j++) {
           const colors = [['#234a44','#315f4b'],['#386849','#55834a'],['#648949','#8fa853']][j];
@@ -149,11 +226,20 @@
             const u = random(), x = X(.248*u);
             const y = (.208-j*.063)*(1-u*u)+.068*(random()-.65);
             const r = unit*(.025+.059*random());
-            ellipse(x,h*y,r*1.2,r,colors[0]);
+            ellipse(x,h*y,r*1.2,r,linear(h*y-r,h*y+r,colors[1],colors[0]));
             for (let k=0;k<(cached ? 12 : 2);k++) {
               const angle = random()*Math.PI*2, size = r*(.055+random()*.175);
               ellipse(x+Math.cos(angle)*r*1.12,h*y+Math.sin(angle)*r*.91,size*1.3,size,
                 random()<.62 ? colors[0] : colors[1]);
+            }
+            if (cached) {
+              for (let k=0;k<42;k++) {
+                const a = random()*Math.PI*2, offset = Math.sqrt(random())*r;
+                const lx = x+Math.cos(a)*offset*1.26, ly = h*y+Math.sin(a)*offset;
+                const size = r*(.033+random()*.12), tilt = size*(random()-.5)*1.4;
+                polygon([[lx-size,ly-tilt],[lx,ly-size*.47],[lx+size,ly+tilt],[lx,ly+size*.42]],
+                  k%3 ? '#183f382e' : ['#83ae705e','#b1c76466','#f2d77d63'][j]);
+              }
             }
           }
         }
@@ -183,11 +269,21 @@
       for (let i=0;i<5;i++) {
         const x = w*((i*.29+t/155)%1.4-.2), y = h*(.066+.042*(i%3));
         const span = Math.min(w*.095,h*.14)*(1+i*.07);
-        const cloud = linear(y-span*.31,y+span*.05,'#fff9e7','#ffe9cd');
-        ctx.globalAlpha = .55;
-        polygon([[x-span,y],[x-span*.62,y-span*.09],[x-span*.4,y-span*.08],
-          [x-span*.17,y-span*.26],[x+span*.15,y-span*.3],[x+span*.36,y-span*.14],
-          [x+span*.69,y-span*.11],[x+span,y],[x+span*.2,y+span*.04]],cloud);
+        const cloud = linear(y-span*.33,y+span*.04,'#fff8dd','#f1d7be');
+        ctx.globalAlpha = .67;
+        ctx.beginPath();
+        // Sample a loose bank of overlapping cloud lobes as one silhouette.
+        ctx.moveTo(x-span,y);
+        for (let j=0;j<=64;j++) {
+          const u = j/32-1;
+          const rise = (1-u*u)*(.17+.061*Math.sin(u*8+i*4)+.027*Math.cos(u*21+i)
+            +.009*Math.sin(u*57+i));
+          ctx.lineTo(x+span*u,y-span*rise);
+        }
+        ctx.lineTo(x-span*.2,y+span*.034);
+        ctx.fillStyle = cloud;
+        ctx.fill();
+        ellipse(x-span*.12,y+span*.066,span*.62,span*.009,'#fff4de9e');
         ctx.globalAlpha = 1;
       }
       const flight = (t+6)%64;
@@ -198,6 +294,11 @@
         }
       }
       drawLandscape();
+      if (dusk>0) {
+        ctx.globalAlpha = dusk*.28;
+        fill(0,h*.09,w,h*.91,linear(h*.09,h*.46,'#ff966900','#583853'));
+        ctx.globalAlpha = 1;
+      }
       // Warm windows along the far shore emerge in the final ten minutes.
       for (let i=0;i<21;i++) {
         const x = w*(.145+i*.009), y = h*(.335-.014*(1+Math.sin(i*5)));
