@@ -10,7 +10,7 @@
   const MUTED = '#e2d6bb';
   const PADDLE = {face: ['#e15d49', '#a22f38'], back: ['#3d403b', '#292c29'], rim: '#b99467'};
 
-  function renderer(ctx, createBackdrop) {
+  function renderer(ctx, createBackdrop, surface = ctx.canvas) {
     let width, height, table, horizon, baseline, scoreY;
     const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -356,7 +356,6 @@
     }
 
     function drawLandscape() {
-      const surface = ctx.canvas;
       if (!surface?.width || !surface.height || (!surface.ownerDocument && !createBackdrop)) return landscape();
       if (!backdrop || backdrop.width !== surface.width || backdrop.height !== surface.height) {
         backdrop = createBackdrop ? createBackdrop() : surface.ownerDocument.createElement('canvas');

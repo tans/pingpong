@@ -1,7 +1,26 @@
 {
-  "description": "First-person ping-pong training prototype",
-  "projectname": "pingpong",
+  "description": "湖畔乒乓 · 人机 11 分赛",
+  "projectname": "湖畔乒乓",
   "compileType": "game",
   "appid": "touristappid",
-  "setting": {"es6": true}
+  "setting": {"es6": true},
+  "packOptions": {
+    "ignore": [
+      {"type": "folder", "value": ".git"},
+      {"type": "folder", "value": ".github"},
+      {"type": "folder", "value": "captures"},
+      {"type": "folder", "value": "desktop"},
+      {"type": "folder", "value": "docs"},
+      {"type": "folder", "value": "estella-first-person"},
+      {"type": "folder", "value": "estella-projection"},
+      {"type": "folder", "value": "node_modules"},
+      {"type": "folder", "value": "scripts"},
+      {"type": "folder", "value": "server"},
+      {"type": "folder", "value": "src/tools"},
+      {"type": "folder", "value": "test"},
+      {"type": "suffix", "value": ".html"},
+      {"type": "file", "value": "src/browser.js"},
+      {"type": "file", "value": "src/hardware/browser-ble.js"}
+    ]
+  }
 }
