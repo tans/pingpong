@@ -80,6 +80,9 @@ function pauseBluetooth(reason) {
   if (bluetooth.isRunning()) bluetooth.stop(reason);
   else bluetoothStatus = '球拍已断开';
 }
+function keepScreenOn() {
+  if (typeof wx.setKeepScreenOn === 'function') wx.setKeepScreenOn({keepScreenOn: true});
+}
 if (typeof wx.onHide === 'function') wx.onHide(function () {
   foreground = false;
   if (started && game.view().phase !== 'finished') paused = true;
@@ -90,6 +93,7 @@ if (typeof wx.onHide === 'function') wx.onHide(function () {
 });
 if (typeof wx.onShow === 'function') wx.onShow(function () {
   foreground = true;
+  keepScreenOn();
   if (retryTimer === null && shouldConnect && selected) connectBluetooth();
 });
 var canvas = wx.createCanvas();
@@ -312,4 +316,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+keepScreenOn();
 if (selected) connectBluetooth();
