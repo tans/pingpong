@@ -11,7 +11,7 @@
   const PADDLE = {face: ['#e15d49', '#a22f38'], back: ['#3d403b', '#292c29'], rim: '#b99467'};
 
   function renderer(ctx, createBackdrop, surface = ctx.canvas) {
-    let width, height, table, horizon, baseline, scoreY;
+    let width, height, portrait, table, horizon, baseline, scoreY;
     const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
     function perspective(depth) { return 1 / (1 + Math.max(-0.25, depth) * 1.68); }
@@ -81,6 +81,7 @@
       let seed = 51;
       const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
       const unit = Math.min(w,h);
+      const relief = portrait ? Math.min(h, w * 1.28) : h;
       // Cool foothills fade into warm haze over the lake.
       const ridges = [
         ['#938da7','#f7cfa9'], ['#74879e','#dcc7b7'],
@@ -94,9 +95,9 @@
           const wave = .065*Math.sin(u*22+layer*4)+.022*Math.sin(u*71+layer)
             +.008*Math.cos(u*165)+.009*random();
           const elevation = .087-layer*.024+slope*(.21-layer*.045+wave);
-          ridge.push([u*w,lake-h*elevation]);
+          ridge.push([u*w,lake-relief*elevation]);
         }
-        polygon([...ridge,[w,lake+1]],linear(lake-h*(.18-layer*.03),lake,...colors));
+        polygon([...ridge,[w,lake+1]],linear(lake-relief*(.18-layer*.03),lake,...colors));
       }
       fill(0,lake,w,h*.19,linear(lake,lake+h*.19,'#a9c8bb','#386f79'));
       // A broken treeline and its quieter inverted reflection.
@@ -162,9 +163,11 @@
           }
         }
         // Lakeside railing, low shrubs and a slatted park bench.
-        for (let i=0;i<8;i++) fill(X(.045*i),h*.433,3,h*.079,'#43565a');
-        for (const y of [.43,.463]) fill(X(0),h*y,-side*w*.32,3,'#495a59');
-        fill(X(0),h*.43,-side*w*.32,1,'#ffc7869c');
+        const rail = portrait ? w*.095 : h*.079;
+        const railTop = h*.512-rail;
+        for (let i=0;i<8;i++) fill(X(.045*i),railTop,3,rail,'#43565a');
+        for (const y of [-.038,.38]) fill(X(0),railTop+rail*y,-side*w*.32,3,'#495a59');
+        fill(X(0),railTop-rail*.038,-side*w*.32,1,'#ffc7869c');
         for (let i=0;i<58;i++) {
           const r = unit*(.017+.037*random());
           const x = X(i*.0048), y = h*.518-r*.57;
@@ -174,17 +177,19 @@
           }
         }
         if (side<0) {
-          ellipse(X(.18),h*.575,w*.092,h*.009,'#34483c66');
-          for (const u of [.13,.222]) fill(X(u),h*.48,Math.max(2,unit*.007),h*.096,'#393f42');
+          const bench = portrait ? w*.87 : h;
+          const back = h*.576-bench*.096;
+          ellipse(X(.18),h*.575,w*.092,bench*.009,'#34483c66');
+          for (const u of [.13,.222]) fill(X(u),back,Math.max(2,unit*.007),bench*.096,'#393f42');
           for (let i=0;i<4;i++) {
-            const y = h*(.48+i*.012);
-            fill(X(.115),y,w*.125,h*.011,'#754c40');
-            fill(X(.115),y,w*.125,h*.007,'#d78d55');
+            const y = back+bench*i*.012;
+            fill(X(.115),y,w*.125,bench*.011,'#754c40');
+            fill(X(.115),y,w*.125,bench*.007,'#d78d55');
             fill(X(.115),y,w*.125,1,'#ffd493');
-            for (const u of [.132,.224]) ellipse(X(u),y+h*.004,1,1,'#674a3b');
+            for (const u of [.132,.224]) ellipse(X(u),y+bench*.004,1,1,'#674a3b');
           }
-          fill(X(.108),h*.532,w*.14,h*.012,'#704639');
-          fill(X(.108),h*.532,w*.14,2,'#eba362');
+          fill(X(.108),back+bench*.052,w*.14,bench*.012,'#704639');
+          fill(X(.108),back+bench*.052,w*.14,2,'#eba362');
         }
         if (cached) {
           for (let i=0;i<430;i++) {
@@ -302,7 +307,9 @@
       ctx.globalAlpha = Math.max(0,dusk*2-1);
       fill(0,0,w,h*.35,linear(0,h*.32,'#625d90','#ff967c'));
       ctx.globalAlpha = 1;
-      const sun = h*(.137+.14*dusk), r = Math.min(w,h)*.044;
+      const r = Math.min(w,h)*.044;
+      const sunrise = portrait ? Math.max(h*.15, Math.min(h*.23, scoreY+62+r)) : h*.137;
+      const sun = sunrise + (h*.277-sunrise)*dusk;
       for (let i=12;i>0;i--) ellipse(w*.67,sun,r*(1+i*.13),r*(1+i*.13),'#ffe69612');
       ellipse(w*.67,sun,r,r,'#fff5ca');
       for (let i=0;i<5;i++) {
@@ -334,7 +341,7 @@
       }
       // Warm windows along the far shore emerge in the final ten minutes.
       for (let i=0;i<21;i++) {
-        const x = w*(.145+i*.009), y = h*(.335-.014*(1+Math.sin(i*5)));
+        const x = w*(.145+i*.009), y = h*.34-(portrait ? w : h)*(.005+.014*(1+Math.sin(i*5)));
         fill(x,y,w*.009,h*.34-y,'#556b77');
         if (dusk > 2/3) fill(x,y+2,2,2,'rgba(255,209,129,'+(dusk*3-2)+')');
       }
@@ -550,8 +557,9 @@
     }
 
     function smile(shape) {
-      const [cx, cy] = worldPoint([shape.center[0] + .14, 0, shape.center[2]]);
-      const unit = Math.max(24, Math.min(width * .20, height * .215));
+      const [cx, anchorY] = worldPoint([shape.center[0] + .14, 0, shape.center[2]]);
+      const unit = Math.max(24, portrait ? table * .49 : Math.min(width * .20, height * .215));
+      const cy = portrait ? Math.min(anchorY, p(0, 1)[1] - unit * .14) : anchorY;
       const hand = worldPoint(shape.handle[2] || shape.center);
       const grip = [Math.max(-.75,Math.min(.32,(hand[0]-cx)/unit)),Math.max(-.80,Math.min(-.4,(hand[1]-cy)/unit))];
       const g = ctx;
@@ -667,10 +675,11 @@
       aimDepth = view.aimDepth;
       width = w;
       height = h;
-      const portrait = height > width * 1.1;
-      table = Math.min(width * 0.407, height * 0.83);
-      horizon = height * (portrait ? 0.285 : 0.31);
-      baseline = height * (portrait ? 0.72 : 0.81);
+      portrait = height > width;
+      table = Math.min(width * (portrait ? .445 : .407), height * 0.83);
+      baseline = height * (portrait ? .705 : .81);
+      // Cap the projected depth on tall phones. aimAt uses the same projection.
+      horizon = portrait ? baseline - Math.min(height * .41, width * .76) : height * .31;
       scoreY = Math.max(hudTop + 23,Math.min(35,height*.08));
       park(view, started);
       ctx.save();

@@ -97,7 +97,7 @@ var ctx = canvas.getContext('2d');
 var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.createOffscreenCanvas({type:'2d'}) : null, canvas);
 var width, height, previous;
 var insetLeft = 0, insetRight = 0, insetTop = 0, insetBottom = 0;
-var portrait, connectionRight, hudTop;
+var portrait, buttonHeight, connectionRight, hudTop;
 var pointerMode = false, started = false, paused = false, restartAt = null;
 var pointer = {x: 0, y: 0.235};
 function startMatch() {
@@ -130,6 +130,7 @@ function resize(info) {
   insetTop = safeArea ? Math.max(0, safeArea.top) : 0;
   insetBottom = safeArea ? Math.max(0, height - safeArea.bottom) : 0;
   portrait = height > width;
+  buttonHeight = portrait ? 46 : 40;
   hudTop = portrait ? insetTop : 0;
   connectionRight = width - insetRight - 12;
   if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
@@ -203,34 +204,48 @@ wx.onTouchEnd(function (event) {
 if (typeof wx.onTouchCancel === 'function') wx.onTouchCancel(function (event) {
   if (touchStart && (!event.changedTouches || activeTouch(event.changedTouches))) touchStart = null;
 });
+function controlTop() {
+  return height - insetBottom - Math.max(80, Math.min(102, height * .115));
+}
 function buttons() {
   var labels = paddle.actions();
   var connect = retryTimer !== null ? '停止重连' : bluetooth.isRunning() ? '断开球拍' : '连接蓝牙球拍';
-  var top = portrait ? height - insetBottom - 112 : insetTop + 12;
-  var rowWidth = labels.center ? 196 : 108;
-  var right = portrait ? (width + insetLeft - insetRight + rowWidth) / 2 : connectionRight;
+  var ready = pointerMode || paddle.ready;
+  var available = width - insetLeft - insetRight;
+  var mid = insetLeft + available / 2;
+  var playWidth = portrait ? Math.min(192, available * .46) : 154;
+  var connectWidth = portrait ? Math.min(144, available * .38) : 108;
+  var paired = portrait && !paused && !paddle.panel && !ready && !labels.center;
+  var top = portrait ? controlTop() : insetTop + 12;
+  var rowWidth = connectWidth + (labels.center ? 88 : 0);
+  var right = portrait ? mid + rowWidth / 2 : connectionRight;
+  var center = (portrait ? mid : width / 2) - playWidth / 2;
+  if (paired) {
+    center = mid - (playWidth + connectWidth + 12) / 2;
+    right = center + playWidth + 12 + connectWidth;
+  } else if (portrait && labels.center && !ready && !paused && !paddle.panel) {
+    top -= buttonHeight + 8;
+  }
   var primary = [];
   if (!started || paused || paddle.panel || (!paddle.ready && !pointerMode)) {
     if (labels.center) {
       primary.push({id:'center', label:labels.center, left:right-80, top:top, width:80});
       right -= 88;
     }
-    primary.push({id:'connect', label:connect, left:right-108, top:top, width:108});
+    primary.push({id:'connect', label:connect, left:right-connectWidth, top:top, width:connectWidth});
   }
-  var ready = pointerMode || paddle.ready;
-  var center = (width - 154) / 2;
   if (paused && !paddle.panel) return primary.concat([
-    {id:ready ? 'pause' : 'play', label:ready ? '继续对打' : '用触屏继续', accent:true, left:center, top:height/2, width:154}
+    {id:ready ? 'pause' : 'play', label:ready ? '继续对打' : '用触屏继续', accent:true, left:center, top:height/2, width:playWidth}
   ]);
   if (started && !paddle.panel && ready && restartAt === null)
     primary.push({id:'pause',label:'暂停',left:insetLeft+16,top:height-insetBottom-56,width:72});
   if (!paddle.panel && !ready)
-    primary.push({id:'play',label:started?'用触屏继续':'开始 11 分赛',accent:true,left:center,top:height-insetBottom-60,width:154});
+    primary.push({id:'play',label:started?'用触屏继续':'开始 11 分赛',accent:true,left:center,top:portrait ? controlTop() : height-insetBottom-60,width:playWidth});
   return primary;
 }
 function buttonAt(x, y) {
   var item = buttons().find(function (b) {
-    return x >= b.left && x < b.left + b.width && y >= b.top && y < b.top + 40;
+    return x >= b.left && x < b.left + b.width && y >= b.top && y < b.top + buttonHeight;
   });
   return item && item.id;
 }
@@ -244,29 +259,34 @@ function drawControls(panel) {
     ctx.font = 'bold 26px sans-serif';
     ctx.fillText('11 分赛已暂停',width/2,height/2-22);
   }
-  buttons().forEach(function (b) {
+  var controls = buttons();
+  controls.forEach(function (b) {
+    var h = buttonHeight;
     var connect = b.id === 'connect' && !bluetooth.isRunning() && retryTimer === null;
     ctx.fillStyle = b.accent ? '#ffbf83' : connect ? '#8ad5c5' : '#17383aeb';
     ctx.beginPath();
     ctx.moveTo(b.left + 10, b.top);
-    ctx.arcTo(b.left + b.width, b.top, b.left + b.width, b.top + 40, 10);
-    ctx.arcTo(b.left + b.width, b.top + 40, b.left, b.top + 40, 10);
-    ctx.arcTo(b.left, b.top + 40, b.left, b.top, 10);
+    ctx.arcTo(b.left + b.width, b.top, b.left + b.width, b.top + h, 10);
+    ctx.arcTo(b.left + b.width, b.top + h, b.left, b.top + h, 10);
+    ctx.arcTo(b.left, b.top + h, b.left, b.top, 10);
     ctx.arcTo(b.left, b.top, b.left + b.width, b.top, 10);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = b.accent ? '#382431' : connect ? '#17353a' : '#fff3df';
     ctx.font = b.accent ? 'bold 16px sans-serif' : 'bold 13px sans-serif';
-    ctx.fillText(b.label, b.left + b.width / 2, b.top + 25, b.width - 12);
+    ctx.fillText(b.label, b.left + b.width / 2, b.top + h / 2 + 5, b.width - 12);
   });
   ctx.font = '13px sans-serif';
   ctx.fillStyle = '#fff3df';
-  if (!panel && !started) ctx.fillText('滑动屏幕移动球拍，靠近来球自动回击', width / 2, height - insetBottom - 6);
-  if (!panel && (paused || !started || (!pointerMode && !paddle.ready)) && bluetoothStatus !== '等待连接') {
+  if (!panel && !started) ctx.fillText('滑动屏幕移动球拍，靠近来球自动回击',
+    (width + insetLeft - insetRight) / 2, portrait ? controlTop() + 69 : height - insetBottom - 6,
+    width - insetLeft - insetRight - 24);
+  var connection = controls.find(function (b) { return b.id === 'connect'; });
+  if (!panel && connection && bluetoothStatus !== '等待连接') {
     ctx.textAlign = portrait ? 'center' : 'right';
     var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : (paddle.centerNotice || bluetoothStatus);
     var x = portrait ? (width + insetLeft - insetRight) / 2 : width - insetRight - 12;
-    var y = portrait ? height - insetBottom - 122 : insetTop + 70;
+    var y = portrait ? connection.top - 12 : insetTop + 70;
     ctx.fillText(message, x, y, Math.min(260, width - insetRight - insetLeft - 24));
   }
   ctx.restore();
