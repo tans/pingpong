@@ -41,6 +41,7 @@ if (typeof wx.getStorageSync === 'function') {
 }
 shouldConnect = !!selected;
 var bluetooth = require('./src/hardware/wechat-ble.js').createProbe(wx, function (status) {
+  if (status.reason === 'privacy-required') shouldConnect = false;
   if (status.phase === 'error' || status.phase === 'stopped') {
     game.interruptSwing();
     flatSince = null;

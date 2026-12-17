@@ -36,6 +36,14 @@ function createProbe(wx, render, now = Date.now) {
     render(interruption);
   }
   function check() { if (interruption) throw new Error('已停止'); }
+  function privacyError(err) {
+    const message = err.errMsg || err.message || '';
+    if (/open official popup|privacy.*(not declared|not configured)|api scope is not declared/i.test(message)) {
+      end('privacy-required', '球拍隐私授权暂不可用，请联系管理员');
+    } else {
+      end('privacy-required', '请同意隐私指引后连接球拍');
+    }
+  }
 
   async function scan(scanMs) {
     const found = new Map();
@@ -72,6 +80,15 @@ function createProbe(wx, render, now = Date.now) {
         if (typeof wx['on' + name] !== 'function' || typeof wx['off' + name] !== 'function') {
           throw new Error('当前微信不支持完整蓝牙监听，请更新微信后用真机测试。');
         }
+      }
+      if (typeof wx.requirePrivacyAuthorize === 'function') {
+        try {
+          await call('requirePrivacyAuthorize');
+        } catch (err) {
+          privacyError(err);
+          return null;
+        }
+        check();
       }
       await call('openBluetoothAdapter');
       opened = true;
@@ -171,7 +188,9 @@ function createProbe(wx, render, now = Date.now) {
       render({phase:'done', message:'收包完成；请核对静止时约 1 g', ...data});
       return data;
     } catch (err) {
-      end('connection-error', err.message || err.errMsg || '蓝牙连接失败');
+      const message = err.errMsg || err.message || '蓝牙连接失败';
+      if (/privacy|open official popup/i.test(message)) privacyError(err);
+      else end('connection-error', message);
       return null;
     } finally {
       clearTimeout(motionTimer);
