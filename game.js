@@ -1,13 +1,30 @@
 'use strict';
 var Pingpong = require('./src/engine.js');
 var sensor = require('./src/hardware/wt9011dcl.js');
-var sound = require('./src/sound.js')(function () { return wx.createWebAudioContext(); });
+var sound = require('./src/wechat-sound.js')(wx);
 var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
 var game = Pingpong.createGame(gameOptions);
 var paddle = require('./src/hardware/paddle-session.js')({
   get: function (key) { return wx.getStorageSync(key); },
   set: function (key, value) { wx.setStorageSync(key, value); }
 });
+var flatSince = null;
+var lastMotionAt = -Infinity;
+function paddleAtRest(motion, now) {
+  var a = motion.accelerationG;
+  var g = motion.angularVelocityDps;
+  // The module's Z axis is normal to the blade. Either face can rest on the table.
+  var flat = Math.hypot(a.x, a.y) < .25 && Math.abs(Math.abs(a.z) - 1) < .08;
+  var still = Math.hypot(g.x, g.y, g.z) < 6;
+  if (!flat || !still) {
+    flatSince = null;
+    return false;
+  }
+  if (now - lastMotionAt > 250 || now < lastMotionAt) flatSince = null;
+  lastMotionAt = now;
+  if (flatSince === null) flatSince = now;
+  return now - flatSince >= 3000;
+}
 var bluetoothStatus = '等待连接';
 var bluetoothFailure = '';
 var deviceKey = 'pingpong.paddle-device';
@@ -26,6 +43,7 @@ shouldConnect = !!selected;
 var bluetooth = require('./src/hardware/wechat-ble.js').createProbe(wx, function (status) {
   if (status.phase === 'error' || status.phase === 'stopped') {
     game.interruptSwing();
+    flatSince = null;
     paddle.offline(shouldConnect);
     if (!bluetoothFailure || !shouldConnect) bluetoothFailure = status.message;
   }
@@ -51,6 +69,7 @@ async function connectBluetooth() {
     onMotion: function (motion, now, packet) {
       retryDelay = 1500;
       var wasReady = paddle.ready;
+      if (paused || !foreground || paddle.panel || !wasReady) flatSince = null;
       paddle.receive(motion, now, packet, function (control) {
         if (!paddle.ready || paused || !foreground) return;
         if (!started) {
@@ -59,6 +78,13 @@ async function connectBluetooth() {
         } else if (pointerMode) game.interruptSwing();
         pointerMode = false;
         started = true;
+        if (restartAt === null && paddleAtRest(motion, now)) {
+          paused = true;
+          previous = undefined;
+          touchStart = null;
+          game.interruptSwing();
+          return;
+        }
         if (control.aim) game.aim(control.aim, control.predict);
         if (control.stroke) game.swingWithResult(control.stroke);
       });
@@ -93,6 +119,7 @@ if (typeof wx.onHide === 'function') wx.onHide(function () {
 });
 if (typeof wx.onShow === 'function') wx.onShow(function () {
   foreground = true;
+  sound.unlock();
   keepScreenOn();
   if (retryTimer === null && shouldConnect && selected) connectBluetooth();
 });
@@ -107,6 +134,7 @@ var pointer = {x: 0, y: 0.235};
 function startMatch() {
   sound.unlock();
   paused = false;
+  flatSince = null;
   previous = undefined;
   if (started && !paddle.ready) {
     pointerMode = true;
@@ -184,6 +212,7 @@ wx.onTouchEnd(function (event) {
       startMatch();
     } else if (action === 'pause' && action === touchStart.action) {
       paused = !paused;
+      flatSince = null;
       previous = undefined;
       if (!paused) sound.unlock();
     } else if (action === 'connect' && action === touchStart.action) {
