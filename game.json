@@ -1,5 +1,5 @@
 {
   "deviceOrientation": "portrait",
-  "iOSHighPerformance": true,
+  "iOSHighPerformance": false,
   "showStatusBar": false
 }
