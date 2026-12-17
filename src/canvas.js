@@ -10,6 +10,13 @@
   const MUTED = '#e2d6bb';
   const PADDLE = {face: ['#e15d49', '#a22f38'], back: ['#3d403b', '#292c29'], rim: '#b99467'};
 
+  const CLOUDS = Array.from({length: 5}, (_, i) => Array.from({length: 65}, (_, j) => {
+    const u = j / 32 - 1;
+    const rise = (1-u*u)*(.17+.061*Math.sin(u*8+i*4)+.027*Math.cos(u*21+i)
+      +.009*Math.sin(u*57+i));
+    return [u, rise];
+  }));
+
   function renderer(ctx, createBackdrop, surface = ctx.canvas) {
     let width, height, portrait, table, horizon, baseline, scoreY;
     const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -68,7 +75,8 @@
       ctx.fillText(str, x, y, Math.max(1, maxWidth));
     }
 
-    let backdrop, elapsed = 0, breeze = 0, lastClock = 0, motion = 1;
+    let backdrop, tableLayer, netLayer, surfaceWidth, surfaceHeight;
+    let elapsed = 0, breeze = 0, lastClock = 0, motion = 1;
 
     function fill(x, y, w, h, color) {
       ctx.fillStyle = color;
@@ -301,31 +309,29 @@
       motion += ((view.rally >= 2 && view.phase !== 'result' ? .22 : 1)-motion)*Math.min(1,dt);
       if (!reduceMotion?.matches) breeze += dt*motion;
       const t = breeze, dusk = Math.min(1,elapsed/1800);
-      fill(0,0,w,h*.35,linear(0,h*.32,'#69aac7','#ffe5b4'));
-      ctx.globalAlpha = Math.min(1,dusk*2);
-      fill(0,0,w,h*.35,linear(0,h*.32,'#819ec0','#ffbe72'));
-      ctx.globalAlpha = Math.max(0,dusk*2-1);
-      fill(0,0,w,h*.35,linear(0,h*.32,'#625d90','#ff967c'));
+      if (dusk < .5) fill(0,0,w,h*.35,linear(0,h*.32,'#69aac7','#ffe5b4'));
+      if (dusk > 0 && dusk < 1) {
+        ctx.globalAlpha = Math.min(1,dusk*2);
+        fill(0,0,w,h*.35,linear(0,h*.32,'#819ec0','#ffbe72'));
+      }
+      if (dusk > .5) {
+        ctx.globalAlpha = dusk*2-1;
+        fill(0,0,w,h*.35,linear(0,h*.32,'#625d90','#ff967c'));
+      }
       ctx.globalAlpha = 1;
       const r = Math.min(w,h)*.044;
       const sunrise = portrait ? Math.max(h*.15, Math.min(h*.23, scoreY+62+r)) : h*.137;
       const sun = sunrise + (h*.277-sunrise)*dusk;
       for (let i=12;i>0;i--) ellipse(w*.67,sun,r*(1+i*.13),r*(1+i*.13),'#ffe69612');
       ellipse(w*.67,sun,r,r,'#fff5ca');
-      for (let i=0;i<5;i++) {
+      for (let i=0;i<CLOUDS.length;i++) {
         const x = w*((i*.29+t/155)%1.4-.2), y = h*(.066+.042*(i%3));
         const span = Math.min(w*.095,h*.14)*(1+i*.07);
+        if (x + span <= 0 || x - span >= w) continue;
         const cloud = linear(y-span*.33,y+span*.04,'#fff8dd','#f1d7be');
         ctx.globalAlpha = .67;
         ctx.beginPath();
-        // Sample a loose bank of overlapping cloud lobes as one silhouette.
-        ctx.moveTo(x-span,y);
-        for (let j=0;j<=64;j++) {
-          const u = j/32-1;
-          const rise = (1-u*u)*(.17+.061*Math.sin(u*8+i*4)+.027*Math.cos(u*21+i)
-            +.009*Math.sin(u*57+i));
-          ctx.lineTo(x+span*u,y-span*rise);
-        }
+        for (const [u, rise] of CLOUDS[i]) ctx.lineTo(x+span*u,y-span*rise);
         ctx.lineTo(x-span*.2,y+span*.034);
         ctx.fillStyle = cloud;
         ctx.fill();
@@ -333,7 +339,7 @@
         ctx.globalAlpha = 1;
       }
       if (!reduceMotion?.matches) skyTraffic(t);
-      drawLandscape();
+      drawLayer(backdrop, landscape);
       if (dusk>0) {
         ctx.globalAlpha = dusk*.28;
         fill(0,h*.09,w,h*.91,linear(h*.09,h*.46,'#ff966900','#583853'));
@@ -362,22 +368,47 @@
       }
     }
 
-    function drawLandscape() {
-      if (!surface?.width || !surface.height || (!surface.ownerDocument && !createBackdrop)) return landscape();
-      if (!backdrop || backdrop.width !== surface.width || backdrop.height !== surface.height) {
-        backdrop = createBackdrop ? createBackdrop() : surface.ownerDocument.createElement('canvas');
-        backdrop.width = surface.width;
-        backdrop.height = surface.height;
-        const screen = ctx;
-        ctx = backdrop.getContext('2d');
-        try {
-          ctx.scale(surface.width / width, surface.height / height);
-          landscape(true);
-        } finally {
-          ctx = screen;
-        }
+    function cacheLayer(paint, left, top, right, bottom, maxScale = Infinity) {
+      if (!surfaceWidth || !surfaceHeight || (!surface.ownerDocument && !createBackdrop)) return null;
+      const w = right - left, h = bottom - top;
+      const sx = Math.min(maxScale, surfaceWidth / width);
+      const sy = Math.min(maxScale, surfaceHeight / height);
+      let canvas, layerContext;
+      try {
+        canvas = createBackdrop ? createBackdrop() : surface.ownerDocument.createElement('canvas');
+        canvas.width = Math.ceil(w * sx);
+        canvas.height = Math.ceil(h * sy);
+        layerContext = canvas.getContext('2d');
+      } catch (_) {
+        return null;
       }
-      ctx.drawImage(backdrop, 0, 0, width, height);
+      if (!layerContext) return null;
+      const screen = ctx;
+      ctx = layerContext;
+      try {
+        ctx.scale(canvas.width / w, canvas.height / h);
+        if (left || top) ctx.translate(-left, -top);
+        paint();
+      } finally {
+        ctx = screen;
+      }
+      return {canvas, left, top, w, h};
+    }
+
+    function drawLayer(layer, paint) {
+      if (layer) ctx.drawImage(layer.canvas, layer.left, layer.top, layer.w, layer.h);
+      else paint();
+    }
+
+    function cacheScene() {
+      backdrop = cacheLayer(() => landscape(true), 0, 0, width, height, 2);
+      // Leave room for the table legs, shadows, and the net posts' strokes.
+      tableLayer = cacheLayer(tableTop, Math.floor(width/2-table)-4, Math.floor(p(0, 1)[1])-4,
+        Math.ceil(width/2+table)+4, Math.ceil(p(0, .15, court.floor)[1]+table*.025)+4);
+      const [left, top] = p(-NET_WIDTH, NET_DEPTH, court.netHeight + .008);
+      const [right, bottom] = p(NET_WIDTH, NET_DEPTH, -court.tableThickness);
+      netLayer = cacheLayer(net, Math.floor(left)-2, Math.floor(top)-2,
+        Math.ceil(right)+2, Math.ceil(bottom)+2);
     }
 
     function tableTop() {
@@ -673,20 +704,25 @@
     let aimDepth = 0;
     function draw(w, h, view, ready, panel, hudTop = 0, started = ready) {
       aimDepth = view.aimDepth;
-      width = w;
-      height = h;
-      portrait = height > width;
-      table = Math.min(width * (portrait ? .445 : .407), height * 0.83);
-      baseline = height * (portrait ? .705 : .81);
-      // Cap the projected depth on tall phones. aimAt uses the same projection.
-      horizon = portrait ? baseline - Math.min(height * .41, width * .76) : height * .31;
+      if (width !== w || height !== h || surfaceWidth !== surface?.width || surfaceHeight !== surface?.height) {
+        width = w;
+        height = h;
+        surfaceWidth = surface?.width;
+        surfaceHeight = surface?.height;
+        portrait = height > width;
+        table = Math.min(width * (portrait ? .445 : .407), height * .83);
+        baseline = height * (portrait ? .705 : .81);
+        // Cap the projected depth on tall phones. aimAt uses the same projection.
+        horizon = portrait ? baseline - Math.min(height * .41, width * .76) : height * .31;
+        cacheScene();
+      }
       scoreY = Math.max(hudTop + 23,Math.min(35,height*.08));
       park(view, started);
       ctx.save();
       const {ball, opponent, racket: player} = view;
       const below = ball && ball.y < -court.radius && overTable(ball);
       if (below) drawBall(ball, view);
-      tableTop();
+      drawLayer(tableLayer, tableTop);
       bounceMark(view.bounce);
       if (ball && !below) ballShadow(ball);
       const nearBall = ball && !below && ball.depth < NET_DEPTH;
@@ -697,7 +733,7 @@
       smile(opponent);
       racket(opponent);
       if (farBall && !behindOpponent) drawBall(ball, view);
-      net();
+      drawLayer(netLayer, net);
 
       // Keep incoming balls readable even when the player is lined up perfectly.
       const incoming = nearBall && view.phase === 'flight';
