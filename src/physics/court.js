@@ -111,7 +111,7 @@
 
     function step(dt, swing, reply) {
       const contacts = [];
-      const seen = new Set();
+      let seen;
       const active = [];
       for (const [body, motion] of [[paddle, swing], [opponent, reply]]) {
         body.collisionFilterMask = motion ? BALL_GROUP : 0;
@@ -125,6 +125,8 @@
       const bladeSpeed = Math.max(paddle.velocity.length(), opponent.velocity.length());
       const parts = Math.max(1, Math.ceil((speed + bladeSpeed) * dt / MAX_TRAVEL_METERS));
       const part = dt / parts;
+      const spinDecay = Math.pow(1 - ball.angularDamping, part);
+      const clearance = COURT.radius + MAX_TRAVEL_METERS;
       for (let i = 0; i < parts; i++) {
         for (const {body, from} of active) {
           body.position.set(...from);
@@ -139,16 +141,28 @@
           BALL_MASS * (air.y * 0.0028 - drag * velocity.y), BALL_MASS * (air.z * 0.0028 - drag * velocity.z));
         const {x: vx, y: vy, z: vz} = velocity;
         const {x: bx, y: by, z: bz} = ball.position;
-        world.step(part);
+        // In free flight only the ball moves. Keep Cannon's force, damping and
+        // integration order, and let the world clear any previous contacts.
+        const freeFlight = !active.length && !world.contacts.length &&
+          by > clearance && (Math.abs(bz) > netHalfThickness + clearance || by > netHeight + clearance);
+        if (freeFlight) {
+          ball.force.y -= BALL_MASS * GRAVITY;
+          ball.angularVelocity.scale(spinDecay, ball.angularVelocity);
+          ball.integrate(part, true, false);
+          ball.force.setZero();
+        } else {
+          world.step(part);
+        }
         for (const equation of world.contacts) {
           const first = equation.bi === ball;
           const other = first ? equation.bj : equation.bi;
-          if (!equation.enabled || seen.has(other.id)) continue;
+          if (!equation.enabled || seen?.has(other.id)) continue;
           const direction = first ? 1 : -1;
           const normal = equation.ni;
           const impact = direction * ((vx - other.velocity.x) * normal.x + (vy - other.velocity.y) * normal.y +
             (vz - other.velocity.z) * normal.z);
           if (impact < 0.12) continue;
+          if (!seen) seen = new Set();
           seen.add(other.id);
           const offset = first ? equation.ri : equation.rj;
           const name = names.get(other.id);

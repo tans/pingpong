@@ -99,7 +99,7 @@ if (typeof wx.onShow === 'function') wx.onShow(function () {
 var canvas = wx.createCanvas();
 var ctx = canvas.getContext('2d');
 var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.createOffscreenCanvas({type:'2d'}) : null, canvas);
-var width, height, previous;
+var width, height, previous, lastDraw;
 var insetLeft = 0, insetRight = 0, insetTop = 0, insetBottom = 0;
 var portrait, buttonHeight, connectionRight, hudTop;
 var pointerMode = false, started = false, paused = false, restartAt = null;
@@ -124,6 +124,7 @@ function startMatch() {
 }
 function resize(info) {
   touchStart = null;
+  lastDraw = undefined;
   var windowInfo = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync();
   var size = info && (info.size || info) || windowInfo;
   width = size.windowWidth || windowInfo.windowWidth;
@@ -296,13 +297,22 @@ function drawControls(panel) {
   ctx.restore();
 }
 function frame(now) {
+  requestAnimationFrame(frame);
+  if (!foreground) return;
   var elapsed = previous === undefined ? 0 : now - previous;
+  previous = now;
   var panel = paddle.panel;
   var ready = !panel && (pointerMode || paddle.ready);
-  if (foreground && !paused && ready) game.tick(elapsed, Date.now());
-  previous = now;
+  var playing = ready && !paused;
+  // Keep the simulation clock separate from the slower menu and pause redraws.
+  if (!playing && elapsed > 0 && lastDraw !== undefined) {
+    var interval = started || panel ? 100 : 1000 / 30;
+    if (now - lastDraw < interval - 1) return;
+  }
+  lastDraw = now;
+  if (playing) game.tick(elapsed, Date.now());
   var view = game.view();
-  if (foreground && !paused && ready && view.phase === 'finished') {
+  if (playing && view.phase === 'finished') {
     if (restartAt === null) restartAt = now + 1100;
     if (now >= restartAt) {
       game = Pingpong.createGame({...gameOptions, countdownMs:650});
@@ -313,7 +323,6 @@ function frame(now) {
   }
   draw(width, height, view, ready, panel, hudTop, started);
   drawControls(panel);
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 keepScreenOn();
