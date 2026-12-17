@@ -616,14 +616,14 @@
       label('电脑',x+62,scoreY+5,MUTED,14,600,'center');
     }
 
-    function hud(view, ready, panel, inset, started) {
+    function hud(view, ready, panel, started) {
       if (started) scoreboard(view);
       if (!panel) {
         function notice(text, span = 128, size = 15) {
           // Keep the central sightline clear on short landscape screens.
           const beside = ready && height < 480 && width >= 208+2*span;
           const x = width/2 + (beside ? 98+span/2 : 0);
-          const y = !ready ? 102 : scoreY + (!beside ? 40 : 0);
+          const y = !ready ? Math.max(102, scoreY + 40) : scoreY + (!beside ? 40 : 0);
           pill(x,y,span);
           label(text,x,y+size*.35,INK,size,650,'center',span-20);
         }
@@ -663,7 +663,7 @@
     }
 
     let aimDepth = 0;
-    function draw(w, h, view, ready, panel, inset = 0, started = ready) {
+    function draw(w, h, view, ready, panel, hudTop = 0, started = ready) {
       aimDepth = view.aimDepth;
       width = w;
       height = h;
@@ -671,7 +671,7 @@
       table = Math.min(width * 0.407, height * 0.83);
       horizon = height * (portrait ? 0.285 : 0.31);
       baseline = height * (portrait ? 0.72 : 0.81);
-      scoreY = Math.max(23,Math.min(35,height*.08));
+      scoreY = Math.max(hudTop + 23,Math.min(35,height*.08));
       park(view, started);
       ctx.save();
       const {ball, opponent, racket: player} = view;
@@ -699,7 +699,7 @@
       if (nearBall && (incoming || ball.depth < depthAt(player.center[2]))) drawBall(ball, view);
 
       ctx.restore();
-      hud(view, ready, panel, inset, started);
+      hud(view, ready, panel, started);
     }
     draw.aimAt = function (x, y) {
       if (!table) return {x: 0, y: 0.235};

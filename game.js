@@ -97,7 +97,7 @@ var ctx = canvas.getContext('2d');
 var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.createOffscreenCanvas({type:'2d'}) : null, canvas);
 var width, height, previous;
 var insetLeft = 0, insetRight = 0, insetTop = 0, insetBottom = 0;
-var connectionRight = 0;
+var portrait, connectionRight, hudTop;
 var pointerMode = false, started = false, paused = false, restartAt = null;
 var pointer = {x: 0, y: 0.235};
 function startMatch() {
@@ -129,10 +129,15 @@ function resize(info) {
   insetRight = safeArea ? Math.max(0, width - safeArea.right) : 0;
   insetTop = safeArea ? Math.max(0, safeArea.top) : 0;
   insetBottom = safeArea ? Math.max(0, height - safeArea.bottom) : 0;
+  portrait = height > width;
+  hudTop = portrait ? insetTop : 0;
   connectionRight = width - insetRight - 12;
   if (typeof wx.getMenuButtonBoundingClientRect === 'function') {
     var menu = wx.getMenuButtonBoundingClientRect();
-    if (menu && menu.left > width / 2 && menu.left < width) connectionRight = Math.min(connectionRight, menu.left - 8);
+    if (menu && menu.left > width / 2 && menu.left < width) {
+      if (portrait && menu.bottom > 0) hudTop = Math.max(hudTop, menu.bottom);
+      connectionRight = Math.min(connectionRight, menu.left - 8);
+    }
   }
   var ratio = Math.min(3, windowInfo.pixelRatio || 1);
   canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
@@ -201,8 +206,9 @@ if (typeof wx.onTouchCancel === 'function') wx.onTouchCancel(function (event) {
 function buttons() {
   var labels = paddle.actions();
   var connect = retryTimer !== null ? '停止重连' : bluetooth.isRunning() ? '断开球拍' : '连接蓝牙球拍';
-  var top = insetTop + 12;
-  var right = connectionRight;
+  var top = portrait ? height - insetBottom - 112 : insetTop + 12;
+  var rowWidth = labels.center ? 196 : 108;
+  var right = portrait ? (width + insetLeft - insetRight + rowWidth) / 2 : connectionRight;
   var primary = [];
   if (!started || paused || paddle.panel || (!paddle.ready && !pointerMode)) {
     if (labels.center) {
@@ -257,9 +263,11 @@ function drawControls(panel) {
   ctx.fillStyle = '#fff3df';
   if (!panel && !started) ctx.fillText('滑动屏幕移动球拍，靠近来球自动回击', width / 2, height - insetBottom - 6);
   if (!panel && (paused || !started || (!pointerMode && !paddle.ready)) && bluetoothStatus !== '等待连接') {
-    ctx.textAlign = 'right';
+    ctx.textAlign = portrait ? 'center' : 'right';
     var message = bluetoothFailure && shouldConnect ? bluetoothFailure + ' · 重连中' : (paddle.centerNotice || bluetoothStatus);
-    ctx.fillText(message, width - insetRight - 12, insetTop + 70, Math.min(260, width - insetRight - insetLeft - 24));
+    var x = portrait ? (width + insetLeft - insetRight) / 2 : width - insetRight - 12;
+    var y = portrait ? height - insetBottom - 122 : insetTop + 70;
+    ctx.fillText(message, x, y, Math.min(260, width - insetRight - insetLeft - 24));
   }
   ctx.restore();
 }
@@ -279,7 +287,7 @@ function frame(now) {
       view = game.view();
     }
   }
-  draw(width, height, view, ready, panel, insetLeft, started);
+  draw(width, height, view, ready, panel, hudTop, started);
   drawControls(panel);
   requestAnimationFrame(frame);
 }
