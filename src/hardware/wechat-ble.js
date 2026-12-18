@@ -36,12 +36,83 @@ function createProbe(wx, render, now = Date.now) {
     render(interruption);
   }
   function check() { if (interruption) throw new Error('已停止'); }
-  function privacyError(err) {
-    const message = err.errMsg || err.message || '';
-    if (/open official popup|privacy.*(not declared|not configured)|api scope is not declared/i.test(message)) {
-      end('privacy-required', '球拍隐私授权暂不可用，请联系管理员');
+  function logFailure(stage, err) {
+    console.warn('[球拍]', stage, err.errCode ?? err.errno ?? err.code, err.errMsg || err.message || String(err));
+  }
+
+  function privacyError(err, stage) {
+    const message = err.errMsg || err.message || String(err);
+    logFailure(stage, err);
+    if (/not declared|not configured|未声明|未配置/i.test(message)) {
+      end('privacy-required', '隐私指引配置异常，球拍暂不可用');
+    } else if (/deny|denied|reject|cancel|disagree|拒绝|取消/i.test(message)) {
+      end('privacy-required', '未授权连接球拍，可继续用触屏');
+    } else if (/open official popup/i.test(message) || stage === 'showModal') {
+      end('privacy-required', '授权窗口打开失败，请重试');
     } else {
-      end('privacy-required', '请同意隐私指引后连接球拍');
+      end('privacy-required', '隐私授权未完成，请重试');
+    }
+  }
+
+  async function authorizePaddle(interactive) {
+    let stage;
+    try {
+      if (!interactive) {
+        stage = 'getSetting';
+        const {authSetting} = await call(stage);
+        check();
+        if (authSetting && authSetting['scope.bluetooth'] === false) {
+          end('bluetooth-denied', '请在设置中允许蓝牙访问');
+          return false;
+        }
+        if (!authSetting || !authSetting['scope.bluetooth']) {
+          end('privacy-required', '请点击连接球拍，确认蓝牙权限');
+          return false;
+        }
+      }
+      if (typeof wx.getPrivacySetting === 'function') {
+        stage = 'getPrivacySetting';
+        const setting = await call(stage);
+        check();
+        if (setting.needAuthorization === false) return true;
+        if (typeof wx.requirePrivacyAuthorize !== 'function') {
+          end('privacy-required', '请更新微信后再连接球拍');
+          return false;
+        }
+      }
+      // Only an explicit tap may start an authorization dialog.
+      if (!interactive) {
+        end('privacy-required', '连接球拍需要授权，可继续用触屏');
+        return false;
+      }
+      if (typeof wx.showModal === 'function') {
+        stage = 'showModal';
+        const choice = await call(stage, {
+          title: '连接智能球拍',
+          content: '通过蓝牙读取球拍的挥拍动作，用它控制游戏。也可以直接用触屏对打。',
+          confirmText: '继续连接', cancelText: '暂不连接'
+        });
+        check();
+        if (!choice.confirm) {
+          end('privacy-required', '已取消连接，可继续用触屏');
+          return false;
+        }
+      }
+      if (typeof wx.requirePrivacyAuthorize === 'function') {
+        stage = 'requirePrivacyAuthorize';
+        await call(stage);
+        check();
+      }
+      return true;
+    } catch (err) {
+      if (interruption) return false;
+      if (stage === 'getSetting') {
+        logFailure(stage, err);
+        end('privacy-required', '无法确认蓝牙权限，请重新连接');
+      } else {
+        privacyError(err, stage);
+      }
+      return false;
     }
   }
 
@@ -65,7 +136,7 @@ function createProbe(wx, render, now = Date.now) {
     return [...found.values()].sort((a,b) => (b.rssi || -110) - (a.rssi || -110));
   }
 
-  async function start({scanMs = 4500, receiveMs = 8000, onMotion, onRate, onNotification, device, onDevice} = {}) {
+  async function start({interactive = true, scanMs = 4500, receiveMs = 8000, onMotion, onRate, onNotification, device, onDevice} = {}) {
     if (running) return null;
     running = true;
     interruption = null;
@@ -81,15 +152,8 @@ function createProbe(wx, render, now = Date.now) {
           throw new Error('当前微信不支持完整蓝牙监听，请更新微信后用真机测试。');
         }
       }
-      if (typeof wx.requirePrivacyAuthorize === 'function') {
-        try {
-          await call('requirePrivacyAuthorize');
-        } catch (err) {
-          privacyError(err);
-          return null;
-        }
-        check();
-      }
+      if (!(await authorizePaddle(interactive))) return null;
+      check();
       await call('openBluetoothAdapter');
       opened = true;
       check();
@@ -97,7 +161,7 @@ function createProbe(wx, render, now = Date.now) {
         emit('scan','正在找 WT901BLE…');
         const found = await scan(scanMs);
         check();
-        if (!found.length) throw new Error('未找到 WT901BLE。确认传感器已开机，关闭厂商 App 的连接后重试。');
+        if (!found.length) throw new Error('未找到球拍，请开机并靠近手机后重试');
         const {tapIndex} = await call('showActionSheet', {itemList: found.slice(0,6).map(x => x.name)});
         check();
         device = found[tapIndex];
@@ -189,8 +253,18 @@ function createProbe(wx, render, now = Date.now) {
       return data;
     } catch (err) {
       const message = err.errMsg || err.message || '蓝牙连接失败';
-      if (/privacy|open official popup/i.test(message)) privacyError(err);
-      else end('connection-error', message);
+      if (interruption) return null;
+      if (/privacy|open official popup|api scope is not declared/i.test(message)) {
+        privacyError(err, 'bluetooth');
+      } else if (/auth deny|auth denied|scope\.bluetooth|permission denied/i.test(message)) {
+        logFailure('bluetooth', err);
+        end('bluetooth-denied', '请在设置中允许蓝牙访问');
+      } else if (Number(err.errCode) === 10001) {
+        logFailure('bluetooth', err);
+        end('bluetooth-unavailable', '蓝牙不可用，请检查蓝牙开关后重试');
+      } else {
+        end('connection-error', message);
+      }
       return null;
     } finally {
       clearTimeout(motionTimer);

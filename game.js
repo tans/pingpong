@@ -28,6 +28,7 @@ function paddleAtRest(motion, now) {
 }
 var bluetoothStatus = '等待连接';
 var bluetoothFailure = '';
+var connectionBlock = '';
 var deviceKey = 'pingpong.paddle-device';
 var selected = null;
 var foreground = true;
@@ -42,7 +43,11 @@ if (typeof wx.getStorageSync === 'function') {
 }
 shouldConnect = !!selected;
 var bluetooth = require('./src/hardware/wechat-ble.js').createProbe(wx, function (status) {
-  if (status.reason === 'privacy-required') shouldConnect = false;
+  if (status.reason === 'privacy-required' || status.reason === 'bluetooth-unavailable' ||
+      status.reason === 'bluetooth-denied') {
+    shouldConnect = false;
+    connectionBlock = status.reason;
+  }
   if (status.phase === 'error' || status.phase === 'stopped') {
     game.interruptSwing();
     flatSince = null;
@@ -58,10 +63,12 @@ function rememberDevice(device) {
     else wx.removeStorageSync(deviceKey);
   } catch (_) {}
 }
-async function connectBluetooth() {
+async function connectBluetooth(interactive = false) {
   if (!foreground || !shouldConnect || bluetooth.isRunning()) return;
+  connectionBlock = '';
   bluetoothStatus = selected ? '正在连接球拍…' : '正在查找球拍…';
   await bluetooth.start({
+    interactive: interactive,
     device: selected,
     onDevice: function (device) {
       selected = device;
@@ -106,7 +113,7 @@ function pauseBluetooth(reason) {
   clearTimeout(retryTimer);
   retryTimer = null;
   if (bluetooth.isRunning()) bluetooth.stop(reason);
-  else bluetoothStatus = '球拍已断开';
+  else if (!connectionBlock) bluetoothStatus = '球拍已断开';
 }
 function keepScreenOn() {
   if (typeof wx.setKeepScreenOn === 'function') wx.setKeepScreenOn({keepScreenOn: true});
@@ -218,7 +225,20 @@ wx.onTouchEnd(function (event) {
       previous = undefined;
       if (!paused) sound.unlock();
     } else if (action === 'connect' && action === touchStart.action) {
-      if (bluetooth.isRunning() || retryTimer !== null) {
+      if (needsBluetoothSettings()) {
+        wx.openSetting({
+          success: function (result) {
+            if (result.authSetting && result.authSetting['scope.bluetooth'] === false) return;
+            connectionBlock = 'retry';
+            bluetoothStatus = '请重新连接球拍';
+          },
+          fail: function (err) {
+            console.warn('[球拍] openSetting', err.errCode, err.errMsg);
+            connectionBlock = 'retry';
+            bluetoothStatus = '请在手机设置中允许微信使用蓝牙';
+          }
+        });
+      } else if (bluetooth.isRunning() || retryTimer !== null) {
         shouldConnect = false;
         selected = null;
         rememberDevice(null);
@@ -228,7 +248,7 @@ wx.onTouchEnd(function (event) {
         bluetoothFailure = '';
         shouldConnect = true;
         retryDelay = 1500;
-        connectBluetooth();
+        connectBluetooth(true);
       }
     } else if (action === 'center' && action === touchStart.action) {
       game.interruptSwing();
@@ -243,9 +263,16 @@ if (typeof wx.onTouchCancel === 'function') wx.onTouchCancel(function (event) {
 function controlTop() {
   return height - insetBottom - Math.max(80, Math.min(102, height * .115));
 }
+function needsBluetoothSettings() {
+  return connectionBlock === 'bluetooth-denied' && typeof wx.openSetting === 'function';
+}
 function buttons() {
   var labels = paddle.actions();
-  var connect = retryTimer !== null ? '停止重连' : bluetooth.isRunning() ? '断开球拍' : '连接蓝牙球拍';
+  var connect = '连接蓝牙球拍';
+  if (retryTimer !== null) connect = '停止重连';
+  else if (bluetooth.isRunning()) connect = '断开球拍';
+  else if (needsBluetoothSettings()) connect = '打开设置';
+  else if (connectionBlock) connect = '重新连接';
   var ready = pointerMode || paddle.ready;
   var available = width - insetLeft - insetRight;
   var mid = insetLeft + available / 2;
