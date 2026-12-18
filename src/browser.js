@@ -4,7 +4,11 @@
   const ctx = canvas.getContext('2d');
   const sound = PingpongSound(() => new AudioContext());
   const native = !!window.__TAURI__?.core?.invoke;
-  const gameOptions = {strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist: true};
+  const storage = {
+    get: key => localStorage.getItem(key),
+    set: (key, value) => localStorage.setItem(key, value)
+  };
+  const gameOptions = {lake: Pingpong.createLake(storage), strokeAgeMs: PingpongSensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist: true};
   let game = Pingpong.createGame(gameOptions);
   const draw = PingpongCanvas(ctx);
   const button = document.querySelector('#connect-paddle');
@@ -13,10 +17,7 @@
   const play = document.querySelector('#play-match');
   const matchHint = document.querySelector('#match-hint');
   const matchStatus = document.querySelector('#match-status');
-  const paddle = createPaddleSession({
-    get: key => localStorage.getItem(key),
-    set: (key, value) => localStorage.setItem(key, value)
-  });
+  const paddle = createPaddleSession(storage);
   let nativeReady=false;
   const paddleReady=()=>native ? nativeReady : paddle.ready;
   let linkMessage = '等待连接';

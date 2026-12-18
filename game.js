@@ -2,12 +2,13 @@
 var Pingpong = require('./src/engine.js');
 var sensor = require('./src/hardware/wt9011dcl.js');
 var sound = require('./src/wechat-sound.js')(wx);
-var gameOptions = {strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
-var game = Pingpong.createGame(gameOptions);
-var paddle = require('./src/hardware/paddle-session.js')({
+var storage = {
   get: function (key) { return wx.getStorageSync(key); },
   set: function (key, value) { wx.setStorageSync(key, value); }
-});
+};
+var gameOptions = {lake: Pingpong.createLake(storage), strokeAgeMs: sensor.MAX_STROKE_AGE_MS, onContact: sound.contact, bluetoothAssist:true};
+var game = Pingpong.createGame(gameOptions);
+var paddle = require('./src/hardware/paddle-session.js')(storage);
 var flatSince = null;
 var lastMotionAt = -Infinity;
 function paddleAtRest(motion, now) {

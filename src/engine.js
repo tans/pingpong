@@ -31,9 +31,8 @@
   ];
   const RETURN_TARGETS = [0, 0.24, -0.24];
   const WIN_SCORE = 11;
-  const FIRE_AFTER = 20;
+  const FIRE_STREAK = 3;
   const FIRE_SPEED = 5.8; // forward speed in m/s, also reachable with touch controls
-  const FIRE_CHANCE = .35;
   const MISREAD_CHANCE = .8;
   const COUNTDOWN_MS = 3000;
 
@@ -60,7 +59,25 @@
       z * PITCH_COS - y * PITCH_SIN, w * PITCH_COS - x * PITCH_SIN];
   }
 
+  function createLake(storage) {
+    const key = 'pingpong.lake-balls';
+    let count = 0;
+    try {
+      const saved = Number(storage?.get(key));
+      if (Number.isSafeInteger(saved) && saved > 0) count = saved;
+    } catch (_) {} // Keep playing with an in-memory count if storage is unavailable.
+    return {
+      get count() { return count; },
+      add() {
+        count++;
+        try { storage?.set(key, count); } catch (_) {}
+      }
+    };
+  }
+
   function createGame(options = {}) {
+    const lake = options.lake || createLake();
+    let lakeDrop = null, fastReturns = 0;
     const strokeAgeMs = options.strokeAgeMs ?? 180;
     const onContact = options.onContact || function () {};
     const guided = !!options.bluetoothAssist;
@@ -228,10 +245,10 @@
       trail.length = 0;
       state.phase = phase;
       state.legAt = time;
-      // Roll once per outgoing hit. The opponent can read the wrong lane,
-      // but its blade still collides normally and the ball must land in bounds.
-      fire = phase === 'return' && state.rally > FIRE_AFTER &&
-        -court.velocity.z >= FIRE_SPEED && Math.random() < FIRE_CHANCE;
+      if (phase === 'return') {
+        fastReturns = -court.velocity.z >= FIRE_SPEED ? fastReturns + 1 : 0;
+      }
+      fire = phase === 'return' && fastReturns >= FIRE_STREAK;
       misread = 0;
       if (fire && Math.random() < MISREAD_CHANCE) {
         const lane = court.position.x + court.velocity.x * .5;
@@ -255,6 +272,8 @@
       onContact('opponent', .55, court.position.x);
       state.serveAt = time;
       state.rally = 0;
+      fastReturns = 0;
+      lakeDrop = null;
       state.contact = null;
       visualImpact = null;
       state.bounce = null;
@@ -433,6 +452,10 @@
       if (pending) miss(pending);
       if (assistStroke) strokeOutcome(assistStroke.result, '未到接球区');
       assistReceive = assistStroke = null;
+      if (winner === 'player' && fire) {
+        lakeDrop = viewPosition(court.position.toArray());
+        lake.add();
+      }
       state[winner]++;
       state.winner = winner;
       state.feedback = reason;
@@ -518,7 +541,10 @@
     }
 
     function tick(ms, now) {
-      if (state.phase === 'finished') return;
+      if (state.phase === 'finished') {
+        if (lakeDrop) state.clock += clamp(ms || 0, 0, 80);
+        return;
+      }
       elapsed += clamp(ms || 0, 0, 80);
       const projected = target.predict?.(now);
       while (elapsed >= STEP_MS) {
@@ -554,6 +580,7 @@
           ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
         bounce: bounceAge < 190 ? {time: state.bounce.time, position: state.bounce.position, progress: bounceAge / 190} : null,
         player: state.player, opponentScore: state.opponent, rally: state.rally, winner: state.winner,
+        lakeCount: lake.count, lakeDrop,
         pointAge: state.clock - state.pointAt, feedback: state.feedback, contact: state.contact,
         guided: guided && sensorAiming && !pointer,
         swingCue: guided && sensorAiming && !pointer && !!receivePoint && !assistStroke &&
@@ -566,6 +593,6 @@
     return {aim, pointAt, swing, swingWithResult, interruptSwing, tick, view};
   }
 
-  return {createGame};
+  return {createGame, createLake};
 });
 

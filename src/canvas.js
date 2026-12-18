@@ -547,6 +547,56 @@
       ctx.restore();
     }
 
+    function lakeBalls(view) {
+      // Scatter 48 stable positions across the two strips of open water.
+      const slots = 48;
+      const drop = view.lakeDrop;
+      const age = reduceMotion?.matches ? Infinity : view.pointAge;
+      const size = Math.min(width, height);
+      for (let i = Math.max(0, view.lakeCount - slots); i < view.lakeCount; i++) {
+        const slot = (i * 17 + 14) % slots;
+        const row = Math.floor(slot / 12);
+        const side = slot % 2 ? 1 : -1;
+        const column = Math.floor(slot % 12 / 2);
+        const x = width * (.5 + side * (.18 + column * .037 + .009 * Math.sin(slot * 7)));
+        const y = height * (.366 + row * .028 + .006 * Math.cos(slot * 3)) +
+          Math.sin(breeze * 2 + slot) * size * .002;
+        const r = size * (.005 + row * .0012);
+        if (drop && i === view.lakeCount - 1 && age < 960) {
+          if (age < 540) {
+            const [sx, sy] = p(drop.x, drop.depth, drop.y);
+            const flight = t => [sx + (x - sx) * t,
+              sy + (y - sy) * t - size * .52 * t * (1 - t)];
+            const t = Math.max(0, age / 540);
+            for (let j = 5; j >= 0; j--) {
+              const [tx, ty] = flight(Math.max(0, t - j * .025));
+              const radius = (ballRadius(drop) * (1 - t) + r * t) * (1 - j * .14);
+              ellipse(tx, ty, radius, radius, j ? '#ff8827cb' : '#fff4b8');
+            }
+            continue;
+          }
+          const t = (age - 540) / 420;
+          ctx.save();
+          ctx.globalAlpha = 1 - t;
+          const spread = size * (.012 + .063 * t);
+          ctx.beginPath();
+          ctx.ellipse(x, y, spread, spread * .24, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = '#fffde2';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          for (let j = -3; j <= 3; j++) {
+            const rise = size * (.26 - .045 * Math.abs(j)) * t * (1 - t);
+            ellipse(x + spread * j / 4, y - rise, 1, 2, '#e2fff9');
+          }
+          ctx.restore();
+        }
+        ellipse(x, y + r * .55, r * 1.6, r * .4, '#234f5766');
+        ellipse(x, y, r, r, '#ffd283');
+        ellipse(x - r * .16, y - r * .24, r * .82, r * .68, '#fff6d7');
+        fill(x - r * 1.4, y + r * .56, r * 2.8, 1, '#d1eee5');
+      }
+    }
+
     function drawBall(ball, view) {
       const [x, y] = p(ball.x, ball.depth, ball.y);
       const r = ballRadius(ball);
@@ -670,6 +720,9 @@
           if (started) notice('球拍未连接 · 已暂停',174,14);
         } else if (view.countdown) {
           notice((view.guided ? '拍柄朝下持稳' : '11 分赛')+'   ·   '+view.countdown,164,17);
+        } else if (view.lakeDrop) {
+          const result = view.phase === 'finished' ? '你赢了' : '火球得分';
+          notice(result + ' · 湖中 ' + view.lakeCount + ' 球', 186, 15);
         } else if (view.phase === 'finished') {
           notice(view.winner === 'player' ? '你赢了' : '电脑获胜');
         } else if (view.swingCue) {
@@ -718,6 +771,7 @@
       }
       scoreY = Math.max(hudTop + 23,Math.min(35,height*.08));
       park(view, started);
+      if (view.lakeCount) lakeBalls(view);
       ctx.save();
       const {ball, opponent, racket: player} = view;
       const below = ball && ball.y < -court.radius && overTable(ball);
