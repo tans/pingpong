@@ -141,14 +141,6 @@
         const x = w*.67+(random()+random()-1)*unit*(.04+t*.091);
         fill(x-length*.5,y,length,.5+random(),i%3?'#ffdea07a':'#fff5cead');
       }
-      // A single tiny sailboat, away from the flight corridor.
-      const sx = w*.774, sy = h*.398, sail = unit*.047;
-      polygon([[sx-sail*.44,sy],[sx+sail*.53,sy],[sx+sail*.32,sy+sail*.13],
-        [sx-sail*.31,sy+sail*.13]],'#495d61');
-      polygon([[sx,sy-sail],[sx,sy-1],[sx-sail*.38,sy-1]],'#fff0cd');
-      polygon([[sx+1,sy-sail*.78],[sx+sail*.36,sy-1],[sx+1,sy-1]],'#e5ab78');
-      for (let i=0;i<5;i++) fill(sx-sail*.34+random()*sail*.14,sy+sail*(.16+.064*i),
-        sail*(.68-.105*i),.7,'#fff2c98c');
       fill(0,h*.49,w,h*.105,linear(h*.49,h*.595,'#abb36b','#57764f'));
       fill(0,h*.59,w,h*.41,linear(h*.59,h,'#b99378','#554750'));
       for (let i=-6;i<=6;i++) line([[w*(.5+i*.11),h*.59],[w*(.5+i*.28),h]],'#503d4533',1);
