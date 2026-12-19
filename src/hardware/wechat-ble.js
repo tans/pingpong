@@ -143,7 +143,14 @@ function createProbe(wx, render, now = Date.now) {
       }
       if (!(await authorizePaddle(interactive))) return null;
       check();
-      await call('openBluetoothAdapter');
+      try {
+        await call('openBluetoothAdapter');
+      } catch (err) {
+        // DevTools may initialize the adapter before its native picker is cancelled.
+        const message = err.errMsg || err.message || '';
+        if (/cancel/i.test(message)) opened = true;
+        if (!/\balready opened\b/i.test(message)) throw err;
+      }
       opened = true;
       check();
       if (!device) {
@@ -245,6 +252,8 @@ function createProbe(wx, render, now = Date.now) {
       if (interruption) return null;
       if (/privacy|open official popup|api scope is not declared/i.test(message)) {
         privacyError(err, 'bluetooth');
+      } else if (!device && /cancel/i.test(message)) {
+        end('selection-cancelled', '已取消选择球拍', 'stopped');
       } else if (/auth deny|auth denied|scope\.bluetooth|permission denied/i.test(message)) {
         logFailure('bluetooth', err);
         end('bluetooth-denied', '请在设置中允许蓝牙访问');
