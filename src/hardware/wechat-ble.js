@@ -47,8 +47,8 @@ function createProbe(wx, render, now = Date.now) {
       end('privacy-required', '隐私指引配置异常，球拍暂不可用');
     } else if (/deny|denied|reject|cancel|disagree|拒绝|取消/i.test(message)) {
       end('privacy-required', '未授权连接球拍，可继续用触屏');
-    } else if (/open official popup/i.test(message) || stage === 'showModal') {
-      end('privacy-required', '授权窗口打开失败，请重试');
+    } else if (/open official popup/i.test(message)) {
+      end('privacy-required', '微信隐私弹窗未启用，请检查后台配置');
     } else {
       end('privacy-required', '隐私授权未完成，请重试');
     }
@@ -85,23 +85,12 @@ function createProbe(wx, render, now = Date.now) {
         end('privacy-required', '连接球拍需要授权，可继续用触屏');
         return false;
       }
-      if (typeof wx.showModal === 'function') {
-        stage = 'showModal';
-        const choice = await call(stage, {
-          title: '连接智能球拍',
-          content: '通过蓝牙读取球拍的挥拍动作，用它控制游戏。也可以直接用触屏对打。',
-          confirmText: '继续连接', cancelText: '暂不连接'
-        });
-        check();
-        if (!choice.confirm) {
-          end('privacy-required', '已取消连接，可继续用触屏');
-          return false;
-        }
-      }
       if (typeof wx.requirePrivacyAuthorize === 'function') {
+        emit('privacy', '等待确认隐私指引');
         stage = 'requirePrivacyAuthorize';
         await call(stage);
         check();
+        emit('authorized', '正在连接球拍…');
       }
       return true;
     } catch (err) {

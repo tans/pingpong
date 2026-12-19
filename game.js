@@ -29,6 +29,33 @@ function paddleAtRest(motion, now) {
 var bluetoothStatus = '等待连接';
 var bluetoothFailure = '';
 var connectionBlock = '';
+var awaitingPrivacy = false;
+var privacyRequest = null;
+if (typeof wx.onNeedPrivacyAuthorization === 'function' && typeof wx.openPrivacyContract === 'function') {
+  wx.onNeedPrivacyAuthorization(function (resolve) {
+    if (!foreground || !awaitingPrivacy || privacyRequest) {
+      resolve({event: 'disagree'});
+      return;
+    }
+    touchStart = null;
+    privacyRequest = {resolve: resolve, failed: false};
+  });
+}
+function handlePrivacyAction(action) {
+  var request = privacyRequest;
+  if (action === 'contract') {
+    wx.openPrivacyContract({
+      fail: function (err) {
+        console.warn('[球拍] openPrivacyContract', err.errno, err.errMsg);
+        request.failed = true;
+      },
+      success: function () { request.failed = false; }
+    });
+  } else if (action === 'agree' || action === 'disagree') {
+    privacyRequest = null;
+    request.resolve({event: action});
+  }
+}
 var deviceKey = 'pingpong.paddle-device';
 var selected = null;
 var foreground = true;
@@ -43,6 +70,8 @@ if (typeof wx.getStorageSync === 'function') {
 }
 shouldConnect = !!selected;
 var bluetooth = require('./src/hardware/wechat-ble.js').createProbe(wx, function (status) {
+  awaitingPrivacy = status.phase === 'privacy';
+  if (!awaitingPrivacy) privacyRequest = null;
   if (status.reason === 'privacy-required' || status.reason === 'bluetooth-unavailable' ||
       status.reason === 'bluetooth-denied') {
     shouldConnect = false;
@@ -124,7 +153,8 @@ if (typeof wx.onHide === 'function') wx.onHide(function () {
   previous = undefined;
   restartAt = null;
   touchStart = null;
-  pauseBluetooth('background');
+  // Opening the privacy contract may temporarily hide the game.
+  if (!privacyRequest) pauseBluetooth('background');
 });
 if (typeof wx.onShow === 'function') wx.onShow(function () {
   foreground = true;
@@ -193,7 +223,7 @@ function activeTouch(touches) {
   return Array.from(touches).find(function (touch) { return touch.identifier === touchStart.id; });
 }
 function movePaddle(t) {
-  if (paused || !t || !pointerMode || !touchStart || touchStart.action || paddle.panel) return;
+  if (privacyRequest || paused || !t || !pointerMode || !touchStart || touchStart.action || paddle.panel) return;
   pointer = draw.aimAt(t.clientX, t.clientY);
   game.pointAt(pointer.x, pointer.y);
 }
@@ -217,7 +247,9 @@ wx.onTouchEnd(function (event) {
   if (!touchStart.moved &&
       Math.hypot(end.clientX - touchStart.x, end.clientY - touchStart.y) < 20) {
     var action = buttonAt(end.clientX, end.clientY);
-    if (action === 'play' && action === touchStart.action) {
+    if (privacyRequest) {
+      if (action === touchStart.action) handlePrivacyAction(action);
+    } else if (action === 'play' && action === touchStart.action) {
       startMatch();
     } else if (action === 'pause' && action === touchStart.action) {
       paused = !paused;
@@ -267,6 +299,18 @@ function needsBluetoothSettings() {
   return connectionBlock === 'bluetooth-denied' && typeof wx.openSetting === 'function';
 }
 function buttons() {
+  if (privacyRequest) {
+    var half = Math.min(150, (width - 40) / 2);
+    var x = width / 2, y = height / 2;
+    var choices = [
+      {id:'contract', label:'查看《用户隐私保护指引》', left:x-half, top:y-15, width:half*2},
+      {id:'disagree', label:'暂不连接', left:x-half, top:y+42, width:half-5}
+    ];
+    if (!privacyRequest.failed) {
+      choices.push({id:'agree', label:'同意并连接', accent:true, left:x+5, top:y+42, width:half-5});
+    }
+    return choices;
+  }
   var labels = paddle.actions();
   var connect = '连接蓝牙球拍';
   if (retryTimer !== null) connect = '停止重连';
@@ -315,7 +359,17 @@ function buttonAt(x, y) {
 function drawControls(panel) {
   ctx.save();
   ctx.textAlign = 'center';
-  if (paused && !panel) {
+  if (privacyRequest) {
+    ctx.fillStyle = 'rgba(12,39,43,.94)';
+    ctx.fillRect(0,0,width,height);
+    ctx.fillStyle = '#fff3df';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('连接智能球拍', width/2, height/2-88);
+    ctx.font = '14px sans-serif';
+    ctx.fillText('游戏通过蓝牙读取挥拍动作，用于控制球拍。', width/2, height/2-59, width-32);
+    var hint = privacyRequest.failed ? '指引打开失败，请重新查看或取消连接' : '请阅读隐私指引，暂不连接也可用触屏对打。';
+    ctx.fillText(hint, width/2, height/2-35, width-32);
+  } else if (paused && !panel) {
     ctx.fillStyle = 'rgba(16,44,48,.73)';
     ctx.fillRect(0,0,width,height);
     ctx.fillStyle = '#fff3df';
@@ -341,7 +395,7 @@ function drawControls(panel) {
   });
   ctx.font = '13px sans-serif';
   ctx.fillStyle = '#fff3df';
-  if (!panel && !started) ctx.fillText('滑动屏幕移动球拍，靠近来球自动回击',
+  if (!privacyRequest && !panel && !started) ctx.fillText('滑动屏幕移动球拍，靠近来球自动回击',
     (width + insetLeft - insetRight) / 2, portrait ? controlTop() + 69 : height - insetBottom - 6,
     width - insetLeft - insetRight - 24);
   var connection = controls.find(function (b) { return b.id === 'connect'; });
@@ -361,7 +415,7 @@ function frame(now) {
   previous = now;
   var panel = paddle.panel;
   var ready = !panel && (pointerMode || paddle.ready);
-  var playing = ready && !paused;
+  var playing = ready && !paused && !privacyRequest;
   // Keep the simulation clock separate from the slower menu and pause redraws.
   if (!playing && elapsed > 0 && lastDraw !== undefined) {
     var interval = started || panel ? 100 : 1000 / 30;
