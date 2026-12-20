@@ -2,6 +2,8 @@
 
 参考 [Konterball](https://github.com/madebywild/konterball) 的双人玩法：隔网和电脑来回对打，每球计分，先得 11 分获胜，结束后自动开始下一局。暂停时可连接、校正球拍。不需要联网房间、VR 或真人对手。
 
+**在线试玩（H5）：[pingpong.minapp.xin](https://pingpong.minapp.xin/)**
+
 ## 运行
 
 - [单次挥拍复盘](tracking.html) 独立于比赛。运行 `npm start` 后用 Chrome 打开 [本地追踪页](http://127.0.0.1:4173/tracking.html)。
