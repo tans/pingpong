@@ -17,7 +17,12 @@
     return [u, rise];
   }));
 
-  function renderer(ctx, createBackdrop, surface = ctx.canvas) {
+  // 4 × 2, 256 px per frame. Measured red paddle-face center in each cell.
+  // Align this point to the actual projected physics blade, not to the torso.
+  const SMILE_ANCHORS = [[118,180.5],[104,184.5],[68.5,194],[119,143.5],[124,136.5],[154,130],[117.5,179],[118,181]];
+  const SMILE_CELL = 256;
+
+  function renderer(ctx, createBackdrop, surface = ctx.canvas, opponentSprite = null) {
     let width, height, portrait, table, horizon, baseline, scoreY;
     const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -629,6 +634,29 @@
       }
     }
 
+    function drawSmileSprite(shape, frame) {
+      if (!opponentSprite?.ready || !opponentSprite.image) return false;
+      const n = Number.isInteger(frame) && frame >= 0 && frame < SMILE_ANCHORS.length ? frame : 0;
+      const unit = Math.max(24, portrait ? table * .49 : Math.min(width * .20, height * .215));
+      const size = unit * 1.36, scale = size / SMILE_CELL;
+      const [px, py] = worldPoint(shape.center);
+      const [ax, ay] = SMILE_ANCHORS[n];
+      ctx.save();
+      try {
+        // Only hide the lower body behind the far edge. Preserve ball/net ordering.
+        ctx.beginPath();
+        ctx.rect(0, 0, width, p(0, 1)[1]);
+        ctx.clip();
+        ctx.drawImage(opponentSprite.image, n % 4 * SMILE_CELL, Math.floor(n / 4) * SMILE_CELL,
+          SMILE_CELL, SMILE_CELL, px - ax * scale, py - ay * scale, size, size);
+        return true;
+      } catch (_) {
+        // A failed or unavailable texture must never leave the opponent invisible.
+        opponentSprite.ready = false;
+        return false;
+      } finally { ctx.restore(); }
+    }
+
     function smile(shape) {
       const [cx, anchorY] = worldPoint([shape.center[0] + .14, 0, shape.center[2]]);
       const unit = Math.max(24, portrait ? table * .49 : Math.min(width * .20, height * .215));
@@ -776,8 +804,11 @@
       drawTrail(view, true);
       const behindOpponent = farBall && view.phase !== 'waiting' && ball.depth >= depthAt(opponent.center[2]);
       if (behindOpponent) drawBall(ball, view);
-      smile(opponent);
-      racket(opponent);
+      // The atlas includes the one held paddle. Never paint a second one on top.
+      if (!drawSmileSprite(opponent, view.opponentFrame)) {
+        smile(opponent);
+        racket(opponent);
+      }
       if (farBall && !behindOpponent) drawBall(ball, view);
       drawLayer(netLayer, net);
 
