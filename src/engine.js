@@ -97,6 +97,8 @@
     let sensorAiming = false;
     let pending = null, animation = null, elapsed = 0, visualImpact = null;
     let strokeFeedback = null;
+    // Visual-only clock: never changes the physical opponent pose or collision.
+    let opponentHitAt = -Infinity;
     const readyPose = {position: [0, HOME_Y, HOME_Z], rotation: playerRotation()};
     const otherPose = {position: [0, HOME_Y, OPPONENT_HOME_Z], rotation: IDENTITY};
     let target = readyPose, pointer = false;
@@ -135,6 +137,7 @@
     function arcadeReturn(direction, x, time, impact, historical = false) {
       const {position} = court;
       if (direction < 0 && !historical) visualImpact = {position: viewPosition(position.toArray()), time: state.clock};
+      if (direction > 0) opponentHitAt = state.clock;
       // Arcade contacts aim for a bounce on the far half; the physics court still decides whether it lands.
       const speed = Math.min(5.85, 4.65 + state.rally * 0.14);
       const distance = Math.abs(direction * 0.74 - position.z);
@@ -268,6 +271,7 @@
     }
 
     function startServe(time) {
+      opponentHitAt = time;
       court.restore(SERVES[state.index]);
       onContact('opponent', .55, court.position.x);
       state.serveAt = time;
@@ -568,6 +572,21 @@
       return {position: end.map((value, i) => value + (readyPose.position[i] - value) * fraction), rotation: readyPose.rotation};
     }
 
+    function opponentAnimationFrame() {
+      const age = state.clock - opponentHitAt;
+      // The contact frame is selected only by an actual serve or return.
+      if (age >= 0 && age < 300) return 4 + Math.min(3, Math.floor(age / 75));
+      if (state.phase === 'waiting' || state.phase === 'result') {
+        const left = state.next - state.clock;
+        return left > 0 && left <= 225 ? 1 + Math.min(2, Math.floor((225 - left) / 75)) : 0;
+      }
+      if (state.phase === 'return' && state.landed && !state.loss && court.velocity.z < -.4) {
+        const distance = court.position.z - otherPose.position[2];
+        return distance < .30 ? 3 : distance < .60 ? 2 : distance < .95 ? 1 : 0;
+      }
+      return 0;
+    }
+
     function view() {
       const pose = visibleRacket();
       const inPlay = state.phase === 'flight' || state.phase === 'return';
@@ -576,6 +595,7 @@
       const bounceAge = state.bounce ? state.clock - state.bounce.time : Infinity;
       return {phase: state.phase, fire: inPlay && fire, clock: state.clock, speed: court.velocity.length(), ball, trail: inPlay ? trail : [],
         racket: bladeOutline(pose.position, pose.rotation), opponent: bladeOutline(otherPose.position, otherPose.rotation),
+        opponentFrame: opponentAnimationFrame(),
         impact: visualImpact && inPlay && state.clock - visualImpact.time < 205
           ? {position: visualImpact.position, progress: Math.max(0, state.clock - visualImpact.time) / 205} : null,
         bounce: bounceAge < 190 ? {time: state.bounce.time, position: state.bounce.position, progress: bounceAge / 190} : null,

@@ -164,7 +164,20 @@ if (typeof wx.onShow === 'function') wx.onShow(function () {
 });
 var canvas = wx.createCanvas();
 var ctx = canvas.getContext('2d');
-var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.createOffscreenCanvas({type:'2d'}) : null, canvas);
+// Decode the packaged atlas once. Loading and failed-image fallback do not stall play.
+var smileSprite = {image: null, ready: false};
+if (typeof wx.createImage === 'function') {
+  try {
+    var smileImage = wx.createImage();
+    smileSprite.image = smileImage;
+    smileImage.onload = function () {
+      smileSprite.ready = smileImage.width === 1024 && smileImage.height === 512;
+    };
+    smileImage.onerror = function () { smileSprite.ready = false; };
+    smileImage.src = 'assets/smile-forehand.png';
+  } catch (_) { smileSprite.ready = false; }
+}
+var draw = require('./src/canvas.js')(ctx, wx.createOffscreenCanvas ? () => wx.createOffscreenCanvas({type:'2d'}) : null, canvas, smileSprite);
 var width, height, previous, lastDraw;
 var insetLeft = 0, insetRight = 0, insetTop = 0, insetBottom = 0;
 var portrait, buttonHeight, connectionRight, hudTop;
